@@ -7,6 +7,7 @@ Hand-drawn-style diagrams used by the README and `docs/architecture.md`. Each
 
 | Source | Shows |
 | --- | --- |
+| `job-execution-example.d2` | A concrete payment job from submission through leased execution and completion |
 | `architecture.d2` | Processes, data flow, and where each guarantee is enforced |
 | `job-lifecycle.d2` | Job states and transitions |
 | `fencing.d2` | A frozen worker's late report rejected by generation |

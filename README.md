@@ -45,6 +45,27 @@ custom storage engines, and exactly-once guarantees for third-party APIs.
 
 ## Architecture
 
+### One job, end to end
+
+The following concrete example is the normal path. A submitted payment becomes
+job `#42`; worker `w1` leases it, renews that lease while it works, performs a
+deduplicated ledger operation, and completes the exact assignment it received.
+
+![Concrete execution of payment job #42](docs/diagrams/job-execution-example.svg)
+
+The important field is `generation`. Every claim gets a new generation; the
+database accepts renewals, effects, and completion only from the assignment
+whose generation is still current. The worker runs the task locally; the
+coordinator and PostgreSQL own the durable state transitions.
+
+If `w1` dies after step 5, it stops renewing. When its lease expires, the
+reclaimer changes `#42` back to `PENDING`; another worker claims it with
+generation `2`. Repeating `op=job-42` returns the original ledger entry rather
+than charging Alice twice. Any late report from `w1` still carries generation
+`1` and is rejected.
+
+### Components and exceptional effects
+
 ![EpochFlow architecture](docs/diagrams/architecture.svg)
 
 The coordinator assigns work and reclaims expired leases. Workers renew leases
@@ -57,7 +78,9 @@ intent, confirm, or `UNKNOWN` path:
 ![External effect path](docs/diagrams/external-effect.svg)
 
 More diagrams (job lifecycle, fencing) and details:
-[architecture](docs/architecture.md).
+[architecture](docs/architecture.md). To run the exact example, use the
+commands in [Quick start](#quick-start); it submits ten jobs that follow this
+same acquire → lease → execute → complete workflow.
 
 ## Status
 
