@@ -1,0 +1,14 @@
+# External task: simplified path; full branching in external-effect.d2.
+vars: {d2-config: {layout-engine: elk}}
+direction: right
+intent: "1. Save intent\nSTARTED"
+call: "2. Worker calls\nsimulated provider"
+confirm: "3. Record confirmation"
+done: "Job COMPLETED" {style.fill: "#d3f9d8"}
+unknown: "Outcome uncertain\nJob UNKNOWN" {style.fill: "#fff3bf"}
+review: "Operator checks\nand reconciles"
+intent -> call -> confirm
+confirm -> done: "recorded"
+call -> unknown: "timeout"
+confirm -> unknown: "not recorded"
+unknown -> review

@@ -17,6 +17,7 @@ Hand-drawn-style diagrams used by the README and `docs/architecture.md`. Each
 | `job-lifecycle.d2` | Job states and transitions |
 | `fencing.d2` | A frozen worker's late report rejected by generation |
 | `external-effect.d2` | Intent, confirmation, `UNKNOWN`, and reconciliation |
+| `external-summary.d2` | A compact external effect path for the README |
 | `roadmap.d2` | Version 1 milestones and Phase 2 |
 
 ## Prerequisites

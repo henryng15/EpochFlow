@@ -2,12 +2,12 @@
 vars: {d2-config: {layout-engine: elk}}
 direction: right
 cli: "A · Client\nepochflowctl" {style.fill: "#e7f5ff"}
-coord: "B · Coordinator\ngRPC + reclaimer" {style.fill: "#e7f5ff"}
-db: "C · PostgreSQL\njobs · effects" {shape: cylinder}
+coord: "B · Coordinator\ngRPC + reclaimer" {style.fill: "#e7f5ff"; icon: https://icons.terrastruct.com/dev%2Fcplusplus.svg}
+db: "C · PostgreSQL\njobs · effects" {shape: cylinder; icon: https://icons.terrastruct.com/dev%2Fpostgresql.svg}
 workers: "D · Worker processes" {
   direction: down
-  w1: "Worker w1"
-  w2: "Worker w2"
+  w1: "Worker w1" {icon: https://icons.terrastruct.com/dev%2Fcplusplus.svg}
+  w2: "Worker w2" {icon: https://icons.terrastruct.com/dev%2Fcplusplus.svg}
 }
 provider: "E · Provider simulator\n(file log)" {style.fill: "#fff3bf"}
 cli -> coord: "submit / get\ngRPC"

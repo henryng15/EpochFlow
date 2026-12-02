@@ -58,10 +58,31 @@ worker claims and executes it:
 
 ![Concrete execution of payment job #42](docs/diagrams/job-execution-example.svg)
 
-If `w1` crashes, another worker can retry after the lease expires. The new
-generation rejects late results from `w1`; the same operation ID prevents a
-duplicate ledger entry. Retries stop when attempts are exhausted. External
-payments with an uncertain outcome instead need operator reconciliation.
+### Inside a worker
+
+The worker runs the task and renews its lease at the same time.
+
+![Worker polls, executes a task, renews its lease and reports](docs/diagrams/worker-flow.svg)
+
+### Which task runs?
+
+Job `#42` takes the payment path. Other payloads can use the echo or external
+path instead.
+
+![Worker task choices: echo, payment or simulated external provider](docs/diagrams/task-paths.svg)
+
+### What if a worker crashes?
+
+After the lease expires, another worker can retry. Its new generation protects
+the job from a late result from `w1`.
+
+![Lease recovery: worker w1 is replaced by worker w2](docs/diagrams/recovery-flow.svg)
+
+### What if an external payment is uncertain?
+
+EpochFlow holds the job for an operator instead of blindly charging again.
+
+![External effect: intent, provider, confirmation or operator review](docs/diagrams/external-summary.svg)
 
 The [diagram walkthrough](docs/architecture.md#diagram-walkthrough) expands
 the worker, coordinator, recovery and side-effect paths. Use
