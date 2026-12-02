@@ -1,22 +1,19 @@
-# A concrete happy-path execution for the README. Render: scripts/render-diagrams.sh
-vars: {
-  d2-config: {
-    layout-engine: elk
-  }
-}
+# A concrete execution and recovery path for the README.
+vars: {d2-config: {layout-engine: elk}}
 direction: down
 
-submitted: "1. Submit a concrete job\nepochflowctl -> coordinator -> PostgreSQL\ntask=payment; account=alice; amount_cents=500\njob #42 is stored as PENDING"
+submit: "1. Submit payment\nAlice · 500 cents" {style.fill: "#e7f5ff"}
+pending: "Job #42\nPENDING" {shape: cylinder}
+worker: "2. Worker w1 claims job\nLease · generation 1"
+payment: "3. Record payment\nop = job-42"
+done: "4. Job #42\nCOMPLETED" {style.fill: "#d3f9d8"}
+crash: "w1 crashes\nLease expires" {style.fill: "#fff3bf"}
+retry: "Worker w2 retries\nGeneration 2"
 
-leased: "2. Worker w1 claims it\nw1: AcquireJob() -> coordinator -> PostgreSQL\none atomic update: PENDING -> RUNNING\nassignment returned: job #42, generation=1, lease=10 s"
-
-running: "3. w1 executes while it owns the lease\ntask runs locally; LeaseKeeper calls RenewLease(#42, generation=1)\nPostgreSQL extends the lease only while #42 is RUNNING at generation 1"
-
-effect: "4. Record the payment once\nw1: ApplyLedgerOperation(op=job-42, alice, +500 cents)\ncoordinator -> PostgreSQL transaction validates generation 1,\nrecords the operation, and creates the ledger entry"
-
-completed: "5. Finish that assignment\nw1: CompleteJob(#42, generation=1, result=entry-id)\nPostgreSQL changes RUNNING -> COMPLETED only if generation 1 is current\nepochflowctl Get/Wait now shows job #42 as COMPLETED"
-
-submitted -> leased: "job #42 waits for any worker"
-leased -> running: "only w1 owns this attempt"
-running -> effect: "valid lease and generation"
-effect -> completed: "effect is durable"
+submit -> pending
+pending -> worker
+worker -> payment
+payment -> done
+worker -> crash
+crash -> retry: "attempts remain"
+retry -> payment: "same operation ID"

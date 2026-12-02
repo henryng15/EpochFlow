@@ -47,40 +47,18 @@ custom storage engines, and exactly-once guarantees for third-party APIs.
 
 ### One job, end to end
 
-The following concrete example is the normal path. A submitted payment becomes
-job `#42`; worker `w1` leases it, renews that lease while it works, performs a
-deduplicated ledger operation, and completes the exact assignment it received.
+For example, submit a payment for Alice. EpochFlow saves job `#42`, then a
+worker claims and executes it:
 
 ![Concrete execution of payment job #42](docs/diagrams/job-execution-example.svg)
 
-The important field is `generation`. Every claim gets a new generation; the
-database accepts renewals, effects, and completion only from the assignment
-whose generation is still current. The worker runs the task locally; the
-coordinator and PostgreSQL own the durable state transitions.
+If `w1` crashes, another worker can retry after the lease expires. The new
+generation rejects late results from `w1`; the same operation ID prevents a
+duplicate ledger entry. Retries stop when attempts are exhausted. External
+payments with an uncertain outcome instead need operator reconciliation.
 
-If `w1` dies after step 5, it stops renewing. When its lease expires, the
-reclaimer changes `#42` back to `PENDING`; another worker claims it with
-generation `2`. Repeating `op=job-42` returns the original ledger entry rather
-than charging Alice twice. Any late report from `w1` still carries generation
-`1` and is rejected.
-
-### Components and exceptional effects
-
-![EpochFlow architecture](docs/diagrams/architecture.svg)
-
-The coordinator assigns work and reclaims expired leases. Workers renew leases
-on a separate thread, apply side effects through the coordinator, and report
-with their assignment generation. PostgreSQL accepts a change only while the
-job is still `RUNNING` with that generation, and deduplicates effects by
-operation id. External effects the engine cannot deduplicate follow an
-intent, confirm, or `UNKNOWN` path:
-
-![External effect path](docs/diagrams/external-effect.svg)
-
-More diagrams (job lifecycle, fencing) and details:
-[architecture](docs/architecture.md). To run the exact example, use the
-commands in [Quick start](#quick-start); it submits ten jobs that follow this
-same acquire → lease → execute → complete workflow.
+See [architecture](docs/architecture.md) for the components and failure paths,
+or [Quick start](#quick-start) to run the payment example.
 
 ## Status
 
