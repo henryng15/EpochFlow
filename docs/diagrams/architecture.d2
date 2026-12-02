@@ -1,18 +1,17 @@
 # Distributed deployment with PostgreSQL. Render: scripts/render-diagrams.sh
 vars: {d2-config: {layout-engine: elk}}
 direction: right
-cli: "A · Client / operator\nepochflowctl" {style.fill: "#e7f5ff"}
-coord: "B · Coordinator process\ngRPC service + reclaimer" {style.fill: "#e7f5ff"}
-db: "C · PostgreSQL\njobs · leases · operations\nledger · attempts" {shape: cylinder}
-workers: "D · Independent worker processes" {
+cli: "A · Client\nepochflowctl" {style.fill: "#e7f5ff"}
+coord: "B · Coordinator\ngRPC + reclaimer" {style.fill: "#e7f5ff"}
+db: "C · PostgreSQL\njobs · effects" {shape: cylinder}
+workers: "D · Worker processes" {
   direction: down
   w1: "Worker w1"
   w2: "Worker w2"
-  wn: "Worker ..."
 }
-provider: "E · Simulated provider\n(file log)" {style.fill: "#fff3bf"}
-cli -> coord: "submit · get · reconcile\ngRPC"
-workers.w1 -> coord: "poll · renew · report\ngRPC"
-workers.w2 -> coord: "poll · renew · report\ngRPC"
-coord -> db: "atomic state changes\nand lease recovery"
-workers.w1 -> provider: "external task only"
+provider: "E · Provider simulator\n(file log)" {style.fill: "#fff3bf"}
+cli -> coord: "submit / get\ngRPC"
+workers.w1 -> coord: "poll / report\ngRPC"
+workers.w2 -> coord: "gRPC"
+coord -> db: "read / write"
+workers.w1 -> provider: "external task"

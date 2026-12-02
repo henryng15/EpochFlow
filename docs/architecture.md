@@ -28,8 +28,8 @@ and runs the same `Worker` code.
 ### Diagram walkthrough
 
 Read the maps in order: **system A–E → job #42 → component internals →
-failure and effect paths**. The letters refer to the same components in every
-new diagram; arrows between letters identify the communication being expanded.
+failure and effect paths**. Letters in the detailed diagrams refer to the
+components in the system map; the job example spells out their names.
 
 ### 1. System map: A–E
 

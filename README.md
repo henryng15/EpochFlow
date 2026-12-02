@@ -45,13 +45,13 @@ custom storage engines, and exactly-once guarantees for third-party APIs.
 
 ## Architecture
 
-Start with the system map. Letters A–E identify the same components in the
-example and the detailed diagrams below. Workers are independent processes
-that pull work over gRPC; the provider is a file-backed simulator.
+The client submits jobs to the coordinator. Independent workers ask the
+coordinator for work; PostgreSQL stores the jobs and their results. The
+provider is a file-backed simulator for testing external effects.
 
 ![Distributed deployment: client, coordinator, PostgreSQL and independent workers](docs/diagrams/architecture.svg)
 
-### Zoom in: one job through A–D
+### What happens to one job?
 
 For example, submit a payment for Alice. EpochFlow saves job `#42`, then a
 worker claims and executes it:
@@ -63,23 +63,19 @@ generation rejects late results from `w1`; the same operation ID prevents a
 duplicate ledger entry. Retries stop when attempts are exhausted. External
 payments with an uncertain outcome instead need operator reconciliation.
 
-Continue from this example in the [diagram walkthrough](docs/architecture.md#diagram-walkthrough):
-zoom into B–C for assignment, D for execution and task choices, then recovery
-and side effects. Use
+The [diagram walkthrough](docs/architecture.md#diagram-walkthrough) expands
+the worker, coordinator, recovery and side-effect paths. Use
 [Quick start](#quick-start) to run the payment example.
 
 ## Status
 
-![Roadmap: Version 1 (M0-M5) done, Phase 2 P0 and P1 done, P2 deferred](docs/diagrams/roadmap.svg)
+| Status | What it means |
+| --- | --- |
+| **Done** | The job engine, PostgreSQL storage, lease recovery and fault-injection demo work. |
+| **Done** | Uncertain external payments are held for review; an operator can record the confirmed outcome. |
+| **Deferred** | A decision trace and an AI document-processing example. |
 
-Phase 2 P0 and P1 are done ([Phase 2](docs/phase-2.md)):
-
-- **P0:** a worker reports an external effect as done only after its
-  confirmation is durably recorded; otherwise the job is `UNKNOWN` (invariant I8).
-- **P1:** `epochflowctl reconcile --operation` resolves the job and its external
-  operation in one transaction ([ADR 0006](docs/decisions/0006-operation-level-reconciliation.md)),
-  and a seeded benchmark matrix replaces the one-seed sample.
-- **P2** (decision trace, AI example) is deferred.
+See [Phase 2](docs/phase-2.md) for the detailed plan and evidence.
 
 ## Results
 

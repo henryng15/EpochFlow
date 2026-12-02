@@ -2,11 +2,11 @@
 vars: {d2-config: {layout-engine: elk}}
 direction: right
 
-submit: "A → B\nSubmit Alice: 500 cents" {style.fill: "#e7f5ff"}
-pending: "C · Job #42\nPENDING" {shape: cylinder}
-worker: "D → B → C\nw1 claims #42 · gen 1"
-payment: "D → B → C\nLedger: op=job-42"
-done: "C · Job #42\nCOMPLETED" {style.fill: "#d3f9d8"}
+submit: "Client submits\nAlice: 500 cents" {style.fill: "#e7f5ff"}
+pending: "Database saves\njob #42 · PENDING" {shape: cylinder}
+worker: "Worker w1 claims\njob #42 · gen 1"
+payment: "Coordinator records\npayment once"
+done: "Database saves\njob #42 · COMPLETED" {style.fill: "#d3f9d8"}
 
 submit -> pending
 pending -> worker
