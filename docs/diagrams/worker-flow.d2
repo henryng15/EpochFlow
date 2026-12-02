@@ -1,9 +1,9 @@
 # Worker process: one polling iteration and lease renewal.
 vars: {d2-config: {layout-engine: elk}}
 direction: right
-poll: "Poll coordinator\nAcquireJob"
-claim: "Assignment\njob + generation + lease"
-task: "Execute task\necho · ledger · external"
+poll: "D → B · Poll\nAcquireJob"
+claim: "B → D · Assignment\njob #42 · gen 1 · lease"
+task: "D · Execute task\necho · payment · external"
 report: "Report outcome\ncomplete · fail · unknown"
 idle: "No job\nback off and poll again"
 renew: "LeaseKeeper thread\nrenew every lease / 3"

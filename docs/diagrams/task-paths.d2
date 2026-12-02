@@ -1,0 +1,11 @@
+# Task choices within worker D. External provider E is simulated.
+vars: {d2-config: {layout-engine: elk}}
+direction: right
+task: "D · Execute job #42\nchoose task from payload"
+echo: "Echo\nreturn processed payload"
+ledger: "Payment\nB → C: apply op=job-42"
+external: "External\nB → C: record intent\nD → E: call provider"
+report: "D → B → C\nreport if lease retained"
+task -> echo -> report
+task -> ledger -> report
+task -> external -> report

@@ -1,0 +1,15 @@
+# Owned payment effect: all database steps are part of one transaction.
+vars: {d2-config: {layout-engine: elk}}
+direction: right
+request: "D → B · ApplyLedger\n#42 · gen 1 · op=job-42"
+check: "C · Fence check\ncurrent assignment?"
+op: "C · Operation ID\nnew or already recorded?"
+write: "C · New: create\noperation + ledger entry" {style.fill: "#d3f9d8"}
+reuse: "C · Same request:\nreturn existing entry"
+reject: "Stale or conflicting\nreject" {style.fill: "#ffe3e3"}
+request -> check
+check -> op: "current"
+check -> reject: "stale"
+op -> write: "new"
+op -> reuse: "same"
+op -> reject: "different request"

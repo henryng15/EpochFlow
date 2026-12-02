@@ -25,13 +25,28 @@ whose side effects are deduplicated (owned ledger) or guarded against blind
 repetition (external provider). The in-process `LocalRunner` remains for tests
 and runs the same `Worker` code.
 
-### Processes and data flow
+### Diagram walkthrough
+
+Read the maps in order: **system A–E → job #42 → component internals →
+failure and effect paths**. The letters refer to the same components in every
+new diagram; arrows between letters identify the communication being expanded.
+
+### 1. System map: A–E
 
 ![Distributed deployment: CLI, coordinator, workers, PostgreSQL, simulated provider](diagrams/architecture.svg)
 
 The arrows describe communication, not a chronological sequence. Workers poll
 the coordinator independently; the coordinator does not push assignments.
 The provider is a file-backed simulator, not a network payment integration.
+
+### 2. A–D: follow job #42
+
+This is one payment through the system map above. The same job, worker, and
+generation appear in the component and recovery diagrams below.
+
+![Job 42 through client, coordinator, database, and worker](diagrams/job-execution-example.svg)
+
+### 3. B–C: coordinator and store
 
 - **Coordinator:** `CoordinatorService` makes one atomic `JobStore` call per
   RPC; the `Reclaimer` returns expired leases to `PENDING`. Without `--dsn` it
@@ -47,8 +62,6 @@ crash and restart without losing jobs. PostgreSQL uses conditional updates and
 transactions to enforce these rules, and its clock decides lease expiry. Details:
 [protocol.md](protocol.md), [storage.md](storage.md).
 
-### Coordinator and store
-
 ![Worker claim through the coordinator and PostgreSQL](diagrams/coordinator-flow.svg)
 
 On concurrent claims PostgreSQL locks a pending row with `SKIP LOCKED`, then
@@ -57,7 +70,7 @@ coordinator returns the resulting assignment to the requesting worker. Other
 RPCs similarly delegate state changes to the store; the reclaimer runs on a
 separate thread in the coordinator process.
 
-### Worker execution
+### 4. D: worker execution
 
 ![Worker polling, execution, lease renewal, and reporting](diagrams/worker-flow.svg)
 
@@ -67,7 +80,15 @@ after reporting or discarding a result, the worker polls again. Failed reports
 are retried with the same generation; exhausted retries leave recovery to lease
 expiry.
 
-### Lease recovery and fencing
+### 5. D: task choices
+
+This expands “Execute task” above. Job #42 in the README takes the payment path;
+echo and external are alternatives for other payloads. The external path reaches
+E, the simulated provider in the system map.
+
+![Worker task choices: echo, payment, and external](diagrams/task-paths.svg)
+
+### 6. B–D: lease recovery and fencing
 
 ![Lease expiry, reassignment, and stale worker rejection](diagrams/recovery-flow.svg)
 
@@ -76,7 +97,7 @@ The reclaimer marks an expired job `PENDING` if attempts remain, otherwise
 the old worker: a result can still be accepted after the deadline but before
 reclaim changes the state.
 
-### Job lifecycle
+### 7. C: job lifecycle
 
 ![Job lifecycle: PENDING, RUNNING, COMPLETED, FAILED, UNKNOWN](diagrams/job-lifecycle.svg)
 
@@ -92,11 +113,14 @@ A worker that loses its lease keeps running until it notices. Its late report
 carries the old generation, matches no row, and is rejected with
 `FAILED_PRECONDITION`; the newer assignment's result stands (invariant I3).
 
-### Side effects
+### 8. B–E: side effects
 
 - **Payment (owned ledger):** `ApplyLedgerOperation(op)` is one store
   transaction: fence check, operation row, ledger entry. Repeating `op` returns
   the same entry.
+
+![Payment operation checks and deduplication](diagrams/ledger-flow.svg)
+
 - **External provider:** EpochFlow cannot deduplicate the provider, so it
   records intent first and never calls twice when the outcome is unclear:
 

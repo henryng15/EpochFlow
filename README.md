@@ -45,13 +45,13 @@ custom storage engines, and exactly-once guarantees for third-party APIs.
 
 ## Architecture
 
-Workers are independent processes: each pulls work from the coordinator over
-gRPC. The coordinator stores job state in PostgreSQL and reclaims expired
-leases. The external provider shown here is a file-backed simulator.
+Start with the system map. Letters A–E identify the same components in the
+example and the detailed diagrams below. Workers are independent processes
+that pull work over gRPC; the provider is a file-backed simulator.
 
 ![Distributed deployment: client, coordinator, PostgreSQL and independent workers](docs/diagrams/architecture.svg)
 
-### One job, end to end
+### Zoom in: one job through A–D
 
 For example, submit a payment for Alice. EpochFlow saves job `#42`, then a
 worker claims and executes it:
@@ -63,11 +63,9 @@ generation rejects late results from `w1`; the same operation ID prevents a
 duplicate ledger entry. Retries stop when attempts are exhausted. External
 payments with an uncertain outcome instead need operator reconciliation.
 
-Explore the details: [coordinator and store](docs/architecture.md#coordinator-and-store),
-[worker execution](docs/architecture.md#worker-execution),
-[lease recovery and fencing](docs/architecture.md#lease-recovery-and-fencing),
-[job states](docs/architecture.md#job-lifecycle), and
-[side effects](docs/architecture.md#side-effects). Use
+Continue from this example in the [diagram walkthrough](docs/architecture.md#diagram-walkthrough):
+zoom into B–C for assignment, D for execution and task choices, then recovery
+and side effects. Use
 [Quick start](#quick-start) to run the payment example.
 
 ## Status

@@ -11,6 +11,8 @@ Hand-drawn-style diagrams used by the README and `docs/architecture.md`. Each
 | `architecture.d2` | Processes, data flow, and where each guarantee is enforced |
 | `coordinator-flow.d2` | A worker claim through the coordinator and PostgreSQL |
 | `worker-flow.d2` | Worker polling, task execution, renewal and reporting |
+| `task-paths.d2` | Worker task choices and their paths through the system |
+| `ledger-flow.d2` | Fenced ledger transaction and operation deduplication |
 | `recovery-flow.d2` | Lease expiry, reassignment and stale worker rejection |
 | `job-lifecycle.d2` | Job states and transitions |
 | `fencing.d2` | A frozen worker's late report rejected by generation |

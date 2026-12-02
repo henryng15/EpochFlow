@@ -1,16 +1,16 @@
 # Distributed deployment with PostgreSQL. Render: scripts/render-diagrams.sh
 vars: {d2-config: {layout-engine: elk}}
 direction: right
-cli: "Client / operator\nepochflowctl" {style.fill: "#e7f5ff"}
-coord: "Coordinator process\ngRPC service + reclaimer" {style.fill: "#e7f5ff"}
-db: "PostgreSQL\njobs · leases · operations\nledger · attempts" {shape: cylinder}
-workers: "Independent worker processes" {
+cli: "A · Client / operator\nepochflowctl" {style.fill: "#e7f5ff"}
+coord: "B · Coordinator process\ngRPC service + reclaimer" {style.fill: "#e7f5ff"}
+db: "C · PostgreSQL\njobs · leases · operations\nledger · attempts" {shape: cylinder}
+workers: "D · Independent worker processes" {
   direction: down
   w1: "Worker w1"
   w2: "Worker w2"
   wn: "Worker ..."
 }
-provider: "Simulated external provider\n(file log)" {style.fill: "#fff3bf"}
+provider: "E · Simulated provider\n(file log)" {style.fill: "#fff3bf"}
 cli -> coord: "submit · get · reconcile\ngRPC"
 workers.w1 -> coord: "poll · renew · report\ngRPC"
 workers.w2 -> coord: "poll · renew · report\ngRPC"
