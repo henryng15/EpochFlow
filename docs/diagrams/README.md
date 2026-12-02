@@ -9,6 +9,9 @@ Hand-drawn-style diagrams used by the README and `docs/architecture.md`. Each
 | --- | --- |
 | `job-execution-example.d2` | A concrete payment job from submission through leased execution and completion |
 | `architecture.d2` | Processes, data flow, and where each guarantee is enforced |
+| `coordinator-flow.d2` | A worker claim through the coordinator and PostgreSQL |
+| `worker-flow.d2` | Worker polling, task execution, renewal and reporting |
+| `recovery-flow.d2` | Lease expiry, reassignment and stale worker rejection |
 | `job-lifecycle.d2` | Job states and transitions |
 | `fencing.d2` | A frozen worker's late report rejected by generation |
 | `external-effect.d2` | Intent, confirmation, `UNKNOWN`, and reconciliation |

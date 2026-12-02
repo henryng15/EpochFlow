@@ -1,0 +1,16 @@
+# Worker process: one polling iteration and lease renewal.
+vars: {d2-config: {layout-engine: elk}}
+direction: right
+poll: "Poll coordinator\nAcquireJob"
+claim: "Assignment\njob + generation + lease"
+task: "Execute task\necho · ledger · external"
+report: "Report outcome\ncomplete · fail · unknown"
+idle: "No job\nback off and poll again"
+renew: "LeaseKeeper thread\nrenew every lease / 3"
+lost: "Lease lost\nsignal task; discard result" {style.fill: "#fff3bf"}
+poll -> claim: "job available"
+poll -> idle: "empty"
+claim -> task
+task -> report: "lease retained"
+claim -> renew
+renew -> lost: "renew rejected / error"

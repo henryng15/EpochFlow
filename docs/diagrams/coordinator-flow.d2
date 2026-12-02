@@ -1,0 +1,8 @@
+# Coordinator and PostgreSQL responsibilities for a worker claim.
+vars: {d2-config: {layout-engine: elk}}
+direction: right
+rpc: "Worker sends\nAcquireJob"
+service: "Coordinator\ngRPC service"
+store: "PostgreSQL transaction\nclaim PENDING job\nincrement generation + attempt" {shape: cylinder}
+assignment: "Return assignment\njob · generation · lease"
+rpc -> service -> store -> assignment

@@ -1,0 +1,11 @@
+# Lease recovery, illustrating the fenced assignments of one job.
+vars: {d2-config: {layout-engine: elk}}
+direction: right
+first: "w1 owns job #42\ngeneration 1"
+expired: "w1 stops renewing\nlease expires" {style.fill: "#fff3bf"}
+reclaim: "Coordinator reclaims\nPENDING if attempts remain"
+second: "w2 claims job #42\ngeneration 2"
+finish: "w2 completes\nCOMPLETED" {style.fill: "#d3f9d8"}
+stale: "Late generation 1 report\nrejected as stale" {style.fill: "#ffe3e3"}
+first -> expired -> reclaim -> second -> finish
+second -> stale: "if sent"

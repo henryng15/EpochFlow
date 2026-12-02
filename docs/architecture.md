@@ -25,17 +25,13 @@ whose side effects are deduplicated (owned ledger) or guarded against blind
 repetition (external provider). The in-process `LocalRunner` remains for tests
 and runs the same `Worker` code.
 
-### Job lifecycle
-
-![Job lifecycle: PENDING, RUNNING, COMPLETED, FAILED, UNKNOWN](diagrams/job-lifecycle.svg)
-
-Only the current assignment can move a job out of `RUNNING`; only an operator
-moves it out of `UNKNOWN`. Rules and their rationale:
-[ADR 0002](decisions/0002-job-state-model-and-fencing-rules.md).
-
 ### Processes and data flow
 
-![EpochFlow architecture: CLI, coordinator, workers, PostgreSQL, external provider](diagrams/architecture.svg)
+![Distributed deployment: CLI, coordinator, workers, PostgreSQL, simulated provider](diagrams/architecture.svg)
+
+The arrows describe communication, not a chronological sequence. Workers poll
+the coordinator independently; the coordinator does not push assignments.
+The provider is a file-backed simulator, not a network payment integration.
 
 - **Coordinator:** `CoordinatorService` makes one atomic `JobStore` call per
   RPC; the `Reclaimer` returns expired leases to `PENDING`. Without `--dsn` it
@@ -47,11 +43,48 @@ moves it out of `UNKNOWN`. Rules and their rationale:
 
 The store makes every change atomically and enforces fencing; the coordinator
 service, workers, and runner hold no authoritative state, so a coordinator can
-crash and restart without losing jobs. In PostgreSQL each change is one
-conditional statement and the database clock decides lease expiry. Details:
+crash and restart without losing jobs. PostgreSQL uses conditional updates and
+transactions to enforce these rules, and its clock decides lease expiry. Details:
 [protocol.md](protocol.md), [storage.md](storage.md).
 
-### Fencing
+### Coordinator and store
+
+![Worker claim through the coordinator and PostgreSQL](diagrams/coordinator-flow.svg)
+
+On concurrent claims PostgreSQL locks a pending row with `SKIP LOCKED`, then
+atomically marks it running and increments its generation and attempt. The
+coordinator returns the resulting assignment to the requesting worker. Other
+RPCs similarly delegate state changes to the store; the reclaimer runs on a
+separate thread in the coordinator process.
+
+### Worker execution
+
+![Worker polling, execution, lease renewal, and reporting](diagrams/worker-flow.svg)
+
+Each worker runs one job at a time. While its handler runs, a separate
+`LeaseKeeper` thread renews the lease. An empty poll is followed by backoff;
+after reporting or discarding a result, the worker polls again. Failed reports
+are retried with the same generation; exhausted retries leave recovery to lease
+expiry.
+
+### Lease recovery and fencing
+
+![Lease expiry, reassignment, and stale worker rejection](diagrams/recovery-flow.svg)
+
+The reclaimer marks an expired job `PENDING` if attempts remain, otherwise
+`FAILED`. The next claim increments its generation. Expiry alone does not fence
+the old worker: a result can still be accepted after the deadline but before
+reclaim changes the state.
+
+### Job lifecycle
+
+![Job lifecycle: PENDING, RUNNING, COMPLETED, FAILED, UNKNOWN](diagrams/job-lifecycle.svg)
+
+Only the current assignment can move a job out of `RUNNING`; only an operator
+moves it out of `UNKNOWN`. Rules and their rationale:
+[ADR 0002](decisions/0002-job-state-model-and-fencing-rules.md).
+
+### Fencing in detail
 
 ![Fencing: a frozen worker's late CompleteJob is rejected as stale](diagrams/fencing.svg)
 
