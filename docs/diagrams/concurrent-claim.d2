@@ -1,0 +1,14 @@
+# Two workers compete for one pending job. Outcomes are illustrative.
+vars: {d2-config: {layout-engine: elk}}
+direction: right
+w1: "Worker w1\nAcquireJob"
+w2: "Worker w2\nAcquireJob"
+coord: "Coordinator\ngRPC"
+db: "PostgreSQL\nlock + claim #42" {shape: cylinder}
+winner: "w1 gets #42\nRUNNING · gen 1" {style.fill: "#d3f9d8"}
+other: "w2 gets no job\nif no other job is ready"
+w1 -> coord
+w2 -> coord
+coord -> db: "atomic claim"
+db -> winner: "via coordinator"
+db -> other: "via coordinator"

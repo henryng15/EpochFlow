@@ -10,6 +10,8 @@ Hand-drawn-style diagrams used by the README and `docs/architecture.md`. Each
 | `job-execution-example.d2` | A concrete payment job from submission through leased execution and completion |
 | `architecture.d2` | Processes, data flow, and where each guarantee is enforced |
 | `coordinator-flow.d2` | A worker claim through the coordinator and PostgreSQL |
+| `concurrent-claim.d2` | Two workers competing for one pending job |
+| `coordinator-restart.d2` | Durable job state through a coordinator restart |
 | `worker-flow.d2` | Worker polling, task execution, renewal and reporting |
 | `task-paths.d2` | Worker task choices and their paths through the system |
 | `ledger-flow.d2` | Fenced ledger transaction and operation deduplication |

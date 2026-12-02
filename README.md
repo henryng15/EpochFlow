@@ -45,9 +45,9 @@ custom storage engines, and exactly-once guarantees for third-party APIs.
 
 ## Architecture
 
-The client submits jobs to the coordinator. Independent workers ask the
-coordinator for work; PostgreSQL stores the jobs and their results. The
-provider is a file-backed simulator for testing external effects.
+EpochFlow has **one coordinator**, multiple independent worker processes and
+PostgreSQL. Workers pull jobs over gRPC; the database holds the durable state.
+The provider is a file-backed simulator for testing external effects.
 
 ![Distributed deployment: client, coordinator, PostgreSQL and independent workers](docs/diagrams/architecture.svg)
 
@@ -58,18 +58,19 @@ worker claims and executes it:
 
 ![Concrete execution of payment job #42](docs/diagrams/job-execution-example.svg)
 
+### Two workers, one job
+
+Both workers can ask for work at once. PostgreSQL atomically claims a pending
+job for one assignment; the other worker can claim a different job or wait.
+
+![Two workers competing for one job through the coordinator and PostgreSQL](docs/diagrams/concurrent-claim.svg)
+
 ### Inside a worker
 
-The worker runs the task and renews its lease at the same time.
+The lease is a time-limited assignment, not a permanent lock. While a task
+runs, the worker periodically renews it over gRPC.
 
 ![Worker polls, executes a task, renews its lease and reports](docs/diagrams/worker-flow.svg)
-
-### Which task runs?
-
-Job `#42` takes the payment path. Other payloads can use the echo or external
-path instead.
-
-![Worker task choices: echo, payment or simulated external provider](docs/diagrams/task-paths.svg)
 
 ### What if a worker crashes?
 
@@ -77,6 +78,27 @@ After the lease expires, another worker can retry. Its new generation protects
 the job from a late result from `w1`.
 
 ![Lease recovery: worker w1 is replaced by worker w2](docs/diagrams/recovery-flow.svg)
+
+The old assignment is fenced after reclaim changes the job's state. A result
+that arrives after the deadline but *before* reclaim may still be accepted.
+If no attempts remain, the job becomes `FAILED` instead of being retried.
+
+### What if the coordinator stops?
+
+With PostgreSQL, committed jobs and lease deadlines survive a coordinator
+restart. After restart, the reclaimer checks for expired leases.
+
+![Coordinator restart preserves job and lease state in PostgreSQL](docs/diagrams/coordinator-restart.svg)
+
+There is one coordinator, so requests are unavailable while it is down. Without
+`--dsn`, the in-memory store is lost on restart.
+
+### Which task runs?
+
+Job `#42` takes the payment path. Other payloads can use the echo or external
+path instead.
+
+![Worker task choices: echo, payment or simulated external provider](docs/diagrams/task-paths.svg)
 
 ### What if an external payment is uncertain?
 

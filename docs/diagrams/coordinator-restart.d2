@@ -1,0 +1,11 @@
+# PostgreSQL-backed coordinator restart. Expired jobs are reclaimed after restart.
+vars: {d2-config: {layout-engine: elk}}
+direction: right
+running: "Job #42\nRUNNING · gen 1"
+crash: "Coordinator\nstops" {style.fill: "#fff3bf"}
+db: "PostgreSQL keeps\njob + lease deadline" {shape: cylinder}
+restart: "Coordinator\nrestarts"
+reclaim: "Expired lease?\nReclaimer checks"
+pending: "PENDING → new claim\nif attempts remain" {style.fill: "#d3f9d8"}
+running -> crash -> db -> restart -> reclaim
+reclaim -> pending: "yes"
