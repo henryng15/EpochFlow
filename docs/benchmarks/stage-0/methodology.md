@@ -269,3 +269,62 @@ changed five things:
      one client): about 0.17 ms from the WSL host through Docker Desktop's
      forwarded port, against 0.06 ms inside the container. Each job makes
      roughly 8 to 10 round trips, so this host-specific cost is part of H1.
+
+### 2. 2026-12-27, after E1 and part of E2 and E3 (post hoc)
+
+This amendment was written after data existed. Each change below says what
+was found, what changes, and which rows it touches. No row was dropped for
+its value. Rows set aside are kept in a separate file with the reason.
+
+1. **"Host busy" became a flag, not an exclusion.** The pre-run gate
+   (amendment 1, item 3) stays: a run starts only when other processes use at
+   most 1 core. The in-window rule did not work. Its "other" CPU also contains
+   the benchmark's own network softirq and Docker port-forward proxy, which
+   grow with throughput: about 1.1 cores below 300 jobs/s and about 2.0 above
+   1,500. Nearly every fast E1 run tripped it.
+   - Before changing the rule, its effect was checked on the existing data.
+     Dropping flagged runs moved cell medians by 1% (21% at most) in E1 and by
+     0% (7.5% at most) in E3.
+   - The correlation between idle load before a run and that run's deviation
+     from its cell median was -0.14 in E1 and 0.08 in E3.
+   - Each report now counts flagged runs and lists, for every cell that has
+     any, the median with and without them ("Sensitivity: host-busy flag").
+2. **Stale Release binary for the in-memory store.** `build-release` was
+   built before commit `a163b45` (the O(log n) in-memory acquire of
+   amendment 1, item 2) and was not rebuilt until after E1. Every `rel-memory`
+   run therefore measured the old O(n) scan.
+   - Those rows are moved to `e3-ablation/invalid-memory-rows.jsonl`, each
+     with its reason.
+   - The PostgreSQL rows are unaffected. `a163b45` changed only the in-memory
+     store (`src/store/in_memory_job_store.*`), and no other C++ source has
+     changed since the binary was built.
+   - The Release build was rebuilt from `d4311cb` and passed the full suite
+     (234 tests) before any further run.
+3. **The in-memory store needs a larger backlog.** Once fixed, the store runs
+   at about 15,000 to 20,000 jobs/s with 16 workers (Debug, per-second counts
+   from worker logs). It empties a 60,000-job backlog in 3 to 4 s, before most
+   of the 2 s + 8 s window. All `dbg-memory` runs with 16 workers were
+   correctly flagged "backlog exhausted". Their window throughput (about
+   2,000 to 3,900 jobs/s) is the tail of a drain and means nothing; payment
+   looked faster than echo only because its drain ended later.
+   - Every in-memory cell now runs with a 500,000-job backlog, in its own
+     output directory. The harness refuses to mix backlogs in one directory.
+     E3's memory cells move to `e3-ablation-memory/`. E4's memory cells
+     (`rel-memory`, `probe-memory`) move to `e4-memory/`.
+   - The `dbg-memory` runs with 1 worker did not exhaust the backlog. They
+     are set aside with the others, so that one backlog covers every
+     in-memory cell.
+   - A side result: with no database, the coordinator and its gRPC server
+     handled at least 15,000 jobs/s with 16 workers. That bounds H4 and is
+     reported with it.
+4. **Correctness checks refresh planner statistics first.** The backlog is
+   analyzed while `job_attempts` is empty. With those statistics the SQL
+   checker took 43.5 s on 40,000 attempts; after `ANALYZE` it took 0.64 s
+   on the same data. Before the fix, 13 E1 runs and 10 E3 runs failed with a
+   30 s checker timeout, and one cleanup timeout stopped the E3 harness at
+   run 93 of 120.
+   - The harness now runs `ANALYZE` before the checks.
+   - The checker runs under a server-side `statement_timeout` of 600 s.
+   - A cleanup failure is recorded on the row and no longer stops the harness.
+   - Failed runs are retried on resume, as before. No measured value was
+     involved.
