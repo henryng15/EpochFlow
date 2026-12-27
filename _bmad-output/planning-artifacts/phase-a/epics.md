@@ -247,7 +247,7 @@ Covers: FR-A7, I12, I5. Depends on: 2.1.
 4. **Given** an attempt commits only below the high-water mark, **when** it expires, **then** stalled_attempts increases by 1.
 5. **Given** stall limit reached with a STARTED external operation, **when** Fail or reclaim runs, **then** the job is UNKNOWN.
 6. **Given** a non-retryable failure, **when** it is reported, **then** terminal regardless of counters.
-7. **Given** a final Fail caused by the stall limit, acknowledgement lost, **when** the same Fail is retried, **then** kAccepted, and error equals the reason (plus the I5 suffix if UNKNOWN).
+7. **Given** a final Fail caused by the stall limit, acknowledgement lost, **when** the same Fail is retried, **then** kAccepted, and error equals the reason (plus the I5 suffix if UNKNOWN). *Amended 2026-12-27:* when the stall limit (not `max_attempts`) ends the job, error also carries the stall note (`; stall limit reached, attempts without progress: N`) before any I5 suffix, and the duplicate check accepts the retried reason.
 8. **Given** progress_generation is NULL, **when** an attempt ends, **then** stalled_attempts increases and the state uses the new count.
 
 **Failing tests first:** Contract: `DefaultStallLimitMatchesOldBehaviour`, `StallLimitStopsRetries`, `ProgressResetsStallCount`, `RecomputationIsNotProgress`, `StallTerminationWithStartedOperationIsUnknown`, `RetriedFinalFailAfterStallIsAccepted`

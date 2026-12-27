@@ -271,7 +271,7 @@ state   = PENDING if requeue,
           else FAILED
 ```
 
-(`retryable` is true for reclaim.) A stall termination does not change `error`
+(`retryable` is true for reclaim.) *Amended 2026-12-27 during implementation:* a stall termination appends `; stall limit reached, attempts without progress: N` to `error` (before any I5 suffix), and the duplicate check rebuilds that note from the stored counters, so a retried final `Fail` is still `kAccepted`; operators otherwise saw "no attempts left" with attempts remaining. Original text: a stall termination does not change `error`
 beyond the existing rules: the I5 fix recognizes a duplicate final `Fail` by
 exact comparison (`error == reason`, or `reason` plus the unconfirmed suffix),
 so extra text would turn a retry after a lost acknowledgement into
