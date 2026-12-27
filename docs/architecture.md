@@ -153,13 +153,14 @@ size)`. Saving is synchronous and never fatal:
 | Conflict, or coordinator without an artifact store | Log, continue without this checkpoint |
 | Blob missing (`ABORTED`) | Write again, commit once more; then log and continue |
 | Write error (disk full, reserve reached, I/O) | Log, continue |
-| Commit outcome unknown (transport error) | Retry (the commit is idempotent), then log and continue |
+| Commit outcome unknown (transport error) | Retry up to the report retry count (the commit is idempotent), then log and continue |
 
 On the next attempt the assignment carries up to two refs, newest first. The
 worker takes the first whose blob reads back with that size and digest and whose
 header matches the job and the ref's step; it skips a missing or mismatching
 one, and starts from step 0 if none is left. If it cannot read at all (no
-`--blob-dir`, the directory does not open, `EIO`, `EACCES`), it runs no step and
+`--blob-dir`, the directory does not open, `EIO`, `EACCES`, or loading throws,
+for example out of memory), it runs no step and
 reports a retryable failure carrying a backoff (`JobFailed::backoff`): the
 `Worker` waits before reporting, still renewing the lease, and again before its
 next acquire, so that another worker can take the job. A worker with

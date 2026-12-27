@@ -153,7 +153,8 @@ BlobResult Publish(TempFile& file, const fs::path& target,
 // Reads a whole regular file of min_size to max_size bytes, checking the size
 // before allocating. kNotFound if there is none.
 BlobResult ReadFile(const fs::path& path, std::uint64_t min_size,
-                    std::uint64_t max_size, std::vector<std::byte>& out) {
+                    std::uint64_t max_size, std::vector<std::byte>& out,
+                    const std::function<int()>& read_error = {}) {
   // O_NONBLOCK so a FIFO cannot block the open; it has no effect on the regular
   // files the fstat check below lets through. The store never creates symlinks,
   // so one is refused rather than followed.
@@ -174,6 +175,11 @@ BlobResult ReadFile(const fs::path& path, std::uint64_t min_size,
   out.resize(size);
   std::size_t done = 0;
   while (done < out.size()) {
+    if (read_error) {
+      if (const int error = read_error(); error != 0) {
+        return Failure("read", path, error);
+      }
+    }
     const ssize_t n = ::read(fd.get(), out.data() + done, out.size() - done);
     if (n < 0) {
       if (errno == EINTR) continue;
@@ -358,7 +364,7 @@ ReadResult FsBlobStore::Read(const Digest& digest, std::uint64_t size) const {
   const std::string name = ToHex(digest);
   std::vector<std::byte> data;
   BlobResult r = ReadFile(root_ / "sha256" / name.substr(0, 2) / name,
-                          size, size, data);
+                          size, size, data, options_.hooks.read_error);
   if (r.ok() && Sha256Of(data) != digest) {
     r = {BlobStatus::kInvalid, "digest mismatch: " + name};
   }

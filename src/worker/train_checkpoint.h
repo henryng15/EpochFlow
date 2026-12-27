@@ -25,7 +25,8 @@ struct CheckpointOptions {
   blob::BlobStoreOptions store;
   // Set as JobFailed::backoff when the checkpoints of a job cannot be loaded.
   std::chrono::milliseconds load_failure_backoff{5000};
-  // Tries per commit when the source throws (outcome unknown).
+  // Tries per commit when the source throws (outcome unknown). The worker
+  // binary sets both from WorkerOptions::report_attempts and report_backoff.
   int commit_attempts = 3;
   std::chrono::milliseconds commit_backoff{100};
   // Optional event log (skipped saves).
@@ -35,7 +36,8 @@ struct CheckpointOptions {
 // Runs a train assignment. With refs in the assignment it first loads the newest
 // one that reads back and matches the job, falling back to older refs and then
 // to step 0, and logs which. If the refs cannot be read at all (no blob_dir, the
-// directory does not open, or an I/O error such as EIO or EACCES), no step runs
+// directory does not open, an I/O error such as EIO or EACCES, or an exception
+// while loading), no step runs
 // and the result is a retryable failure carrying load_failure_backoff. The
 // result string is the same whether or not the run resumed.
 //

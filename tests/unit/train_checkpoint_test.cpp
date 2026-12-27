@@ -11,10 +11,12 @@
 #include <gtest/gtest.h>
 #include <unistd.h>
 
+#include <cerrno>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <new>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -31,7 +33,16 @@ constexpr Duration kLease = seconds{10};
 // once the script is used up, goes to the store.
 class CheckpointSource final : public WorkSource {
  public:
-  enum class Step { kStore, kConflict, kUnsupported, kStale, kBlobMissing, kApplyThenThrow, kThrow };
+  enum class Step {
+    kStore,
+    kConflict,
+    kUnsupported,
+    kNotFound,
+    kStale,
+    kBlobMissing,
+    kApplyThenThrow,
+    kThrow
+  };
 
   explicit CheckpointSource(JobStore& store) : inner_(store, kLease) {}
 
@@ -39,6 +50,8 @@ class CheckpointSource final : public WorkSource {
   std::vector<std::int64_t> commits;  // step of every call
   // Answers used for calls past the script.
   Step otherwise = Step::kStore;
+  // Runs at the start of every CommitCheckpoint.
+  std::function<void()> on_commit;
   // Runs before a scripted kBlobMissing answers.
   std::function<void(const CheckpointDigest&)> on_blob_missing;
 
@@ -69,6 +82,7 @@ class CheckpointSource final : public WorkSource {
                                     const CheckpointDigest& digest, std::int64_t size) override {
     const std::size_t i = commits.size();
     commits.push_back(step);
+    if (on_commit) on_commit();
     switch (i < script.size() ? script[i] : otherwise) {
       case Step::kStore:
         break;
@@ -76,6 +90,8 @@ class CheckpointSource final : public WorkSource {
         return CheckpointStatus::kConflict;
       case Step::kUnsupported:
         return CheckpointStatus::kUnsupported;
+      case Step::kNotFound:
+        return CheckpointStatus::kNotFound;
       case Step::kStale:
         return CheckpointStatus::kStale;
       case Step::kBlobMissing:
@@ -126,11 +142,11 @@ struct Rig {
   }
 
   // Acquires the next job and runs the task handler for it.
-  HandlerResult RunNext() {
+  HandlerResult RunNext(std::stop_token lease_lost = {}) {
     const auto a = store_.Acquire("w", kLease);
     EXPECT_TRUE(a.has_value());
     last_ = *a;
-    return MakeTaskHandler(source_, options_)(*a, std::stop_token{});
+    return MakeTaskHandler(source_, options_)(*a, lease_lost);
   }
 
   // The refs a later attempt of the current job would be given.
@@ -393,6 +409,68 @@ TEST(Train, UnusableStoreNeverStartsFromScratch) {
     const auto blobs = r.SeedRefs(10, 1, {3, 6});
     std::filesystem::permissions(blobs[1], std::filesystem::perms::none);
     expect_load_failure(r);
+  }
+}
+
+TEST(Train, LostLeaseSavesNothing) {
+  Rig r;
+  r.store_.Submit({Payload(10, 1), 3});
+  std::stop_source lost;
+  lost.request_stop();
+  EXPECT_TRUE(std::holds_alternative<JobFailed>(r.RunNext(lost.get_token())));
+  EXPECT_TRUE(r.source_.commits.empty());
+  EXPECT_EQ(r.puts_, 0);
+}
+
+TEST(Train, CommitRetriesStopOnceTheLeaseIsLost) {
+  Rig r;
+  r.store_.Submit({Payload(10, 3), 3});
+  std::stop_source lost;
+  r.source_.otherwise = Step::kThrow;
+  r.source_.on_commit = [&lost] { lost.request_stop(); };
+  EXPECT_TRUE(std::holds_alternative<JobFailed>(r.RunNext(lost.get_token())));
+  EXPECT_EQ(r.source_.commits, (std::vector<std::int64_t>{3}));
+}
+
+TEST(Train, UnknownJobCommitStopsTask) {
+  Rig r;
+  r.store_.Submit({Payload(10, 3), 3});
+  r.source_.script = {Step::kNotFound};
+  EXPECT_TRUE(std::holds_alternative<JobFailed>(r.RunNext()));
+  EXPECT_EQ(r.source_.commits, (std::vector<std::int64_t>{3}));
+}
+
+TEST(Train, WriteErrorSkipsAndCountsTheCheckpoint) {
+  Rig r;
+  r.options_.checkpoints.store.hooks.write_error = [] { return EIO; };
+  r.store_.Submit({Payload(10, 3), 3});
+  EXPECT_EQ(Result(r.RunNext()), Reference(10));
+  EXPECT_TRUE(r.source_.commits.empty());
+  EXPECT_EQ(r.Logged("skipped checkpoint step="), 3);
+  EXPECT_EQ(r.Logged("skipped_checkpoints=3"), 1);
+}
+
+// Neither a read error nor an exception while loading may restart the job, and
+// both must back off.
+TEST(Train, FailedLoadBacksOffWithoutRunningAStep) {
+  const std::function<int()> cases[] = {
+      [] { return EIO; },
+      []() -> int { throw std::bad_alloc(); },
+  };
+  for (const auto& read_error : cases) {
+    Rig r;
+    r.SeedRefs(10, 1, {3, 6});
+    r.options_.checkpoints.store.hooks.read_error = read_error;
+    r.options_.checkpoints.load_failure_backoff = milliseconds{1234};
+    HandlerResult result;
+    ASSERT_NO_THROW(result = r.RunNext());
+    ASSERT_TRUE(std::holds_alternative<JobFailed>(result));
+    EXPECT_TRUE(std::get<JobFailed>(result).retryable);
+    EXPECT_EQ(std::get<JobFailed>(result).backoff, milliseconds{1234});
+    EXPECT_NE(std::get<JobFailed>(result).reason.find("cannot load checkpoints: "),
+              std::string::npos);
+    EXPECT_TRUE(r.source_.commits.empty());
+    EXPECT_EQ(r.Logged("starting from step 0"), 0);
   }
 }
 

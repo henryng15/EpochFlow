@@ -61,6 +61,7 @@ struct BlobStoreHooks {
   std::function<void(PutStep)> at_step;
   std::function<int()> write_error;
   std::function<int()> fsync_error;  // Put's sync of the temp file
+  std::function<int()> read_error;   // Read's read() of a blob, not the marker
   std::function<int(const std::filesystem::path&)> dir_fsync_error;
   // Replaces st_dev of tmp/ or a shard directory in Open's device check.
   std::function<dev_t(const std::filesystem::path&, dev_t)> device;

@@ -90,10 +90,12 @@ class Saver {
 };
 
 struct Loaded {
-  // Unset: no ref holds a usable state, start from step 0.
-  std::optional<TrainState> state;
-  // Set: a read failed in a way that says nothing about the data.
+  // The load failed in a way that says nothing about the data: run no step.
+  // Kept apart from `error`, so an empty message never means "start over".
+  bool failed = false;
   std::string error;
+  // When not failed; unset if no ref holds a usable state (start from step 0).
+  std::optional<TrainState> state;
 };
 
 // Tries the refs newest first. A missing blob or one that does not match its
@@ -103,20 +105,22 @@ Loaded Load(const CheckpointOptions& options, const Assignment& a, const TrainCo
             const blob::FsBlobStore& blobs) {
   for (const CheckpointRef& ref : a.checkpoints) {
     std::string why;
+    // NFR-A7 (peak RSS <= 2 x state + 100 MiB) relies on read.data being freed
+    // at the end of this block or on return, before the task runs.
     {
       const blob::ReadResult read =
           blobs.Read(ref.digest, static_cast<std::uint64_t>(ref.size_bytes));
       if (read.ok()) {
         std::optional<TrainState> state = DecodeTrainState(config, read.data, why);
         if (state && state->step == static_cast<std::uint64_t>(ref.step)) {
-          return {std::move(state), {}};
+          return {false, {}, std::move(state)};
         }
         if (state) why = std::format("the blob holds step {}", state->step);
       } else if (read.status == blob::BlobStatus::kNotFound ||
                  read.status == blob::BlobStatus::kInvalid) {
         why = read.error;
       } else {
-        return {std::nullopt, read.error};
+        return {true, read.error, std::nullopt};
       }
     }
     LogLine(options, a, std::format("checkpoint step={} unusable: {}", ref.step, why));
@@ -141,8 +145,13 @@ HandlerResult RunCheckpointedTrain(WorkSource& source, const CheckpointOptions& 
 
   Loaded loaded;
   if (!a.checkpoints.empty()) {
-    loaded = blobs ? Load(options, a, config, *blobs) : Loaded{std::nullopt, why};
-    if (!loaded.error.empty()) {
+    try {
+      loaded = blobs ? Load(options, a, config, *blobs) : Loaded{true, why, std::nullopt};
+    } catch (const std::exception& e) {  // for example std::bad_alloc or libcrypto
+      // Left to the Worker this would be a failure without backoff.
+      loaded = Loaded{true, e.what(), std::nullopt};
+    }
+    if (loaded.failed) {
       LogLine(options, a, "cannot load checkpoints: " + loaded.error);
       return JobFailed{"cannot load checkpoints: " + loaded.error, true,
                        options.load_failure_backoff};
