@@ -562,6 +562,89 @@ TEST_F(PgJobStoreTest, ReclaimSkipsAJobRowInUseAndThenSeesItsCommittedIntent) {
   EXPECT_EQ(InvariantViolations(Dsn()), std::vector<std::string>{});
 }
 
+constexpr CheckpointDigest kDigest{1, 2, 3};
+
+// What CommitCheckpoint does, left for the caller to commit: the job row locked
+// FOR UPDATE, the checkpoint inserted, and the progress mark raised.
+void HoldCheckpointCommit(pqxx::work& tx, JobId id, Generation generation) {
+  tx.exec("SELECT 1 FROM jobs WHERE job_id = $1 AND generation = $2 AND state = 'RUNNING' "
+          "FOR UPDATE",
+          pqxx::params{id, generation});
+  tx.exec("INSERT INTO checkpoints (job_id, step, generation, digest, size_bytes) "
+          "VALUES ($1, 10, $2, $3, 100)",
+          pqxx::params{id, generation, pqxx::binary_cast(kDigest)});
+  tx.exec("UPDATE jobs SET progress_step = 10, progress_generation = $2 WHERE job_id = $1",
+          pqxx::params{id, generation});
+}
+
+// Reclaim must count a checkpoint that is committing as it scans: it skips the
+// locked row, then sees the progress (I12). With stall_limit 1, a missed
+// checkpoint would end the job.
+TEST_F(PgJobStoreTest, ReclaimSkipsACommittingCheckpointAndThenCountsItAsProgress) {
+  MigrateDatabase(Dsn());
+  PgJobStore store{Dsn()};
+  const JobId id = store.Submit({"train", 3, 1});
+  const auto a = store.Acquire("w", seconds{30});
+  {
+    pqxx::connection conn{Dsn()};
+    pqxx::work tx{conn};
+    tx.exec("UPDATE jobs SET lease_until = now() - interval '1 second' WHERE job_id = $1",
+            pqxx::params{id});
+    tx.commit();
+  }
+
+  pqxx::connection conn{Dsn()};
+  pqxx::work commit{conn};
+  HoldCheckpointCommit(commit, id, a->generation);
+
+  EXPECT_EQ(store.ReclaimExpired(), 0u);
+  EXPECT_EQ(store.Get(id)->state, JobState::kRunning);
+
+  commit.commit();
+  EXPECT_EQ(store.ReclaimExpired(), 1u);
+  EXPECT_EQ(store.Get(id)->state, JobState::kPending);
+  EXPECT_EQ(store.Get(id)->stalled_attempts, 0);
+  EXPECT_EQ(InvariantViolations(Dsn()), std::vector<std::string>{});
+}
+
+// A Fail that waited behind a checkpoint commit must reset the counter.
+TEST_F(PgJobStoreTest, FailWaitingBehindACheckpointCommitCountsItAsProgress) {
+  MigrateDatabase(Dsn());
+  PgJobStore store{Dsn()};
+  const JobId id = store.Submit({"train", 3, 2});
+  const auto first = store.Acquire("w", seconds{30});
+  ASSERT_EQ(store.Fail(id, first->generation, "boom", /*retryable=*/true),
+            CommitStatus::kAccepted);
+  ASSERT_EQ(store.Get(id)->stalled_attempts, 1);
+  const auto a = store.Acquire("w", seconds{30});
+
+  pqxx::connection conn{Dsn()};
+  pqxx::work commit{conn};
+  HoldCheckpointCommit(commit, id, a->generation);
+
+  CommitStatus failed = CommitStatus::kNotFound;
+  std::thread fail([&] { failed = store.Fail(id, a->generation, "boom", /*retryable=*/true); });
+
+  pqxx::connection probe{Dsn()};
+  bool waiting = false;
+  for (int i = 0; i < 500 && !waiting; ++i) {
+    pqxx::nontransaction q{probe};
+    waiting = q.query_value<std::int64_t>(
+                  "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
+                  "AND application_name = $1 AND wait_event_type = 'Lock'",
+                  pqxx::params{schema_->application_name()}) > 0;
+    if (!waiting) std::this_thread::sleep_for(std::chrono::milliseconds{10});
+  }
+  commit.commit();
+  fail.join();
+  ASSERT_TRUE(waiting) << "Fail never blocked on the job row";
+
+  EXPECT_EQ(failed, CommitStatus::kAccepted);
+  EXPECT_EQ(store.Get(id)->state, JobState::kPending);
+  EXPECT_EQ(store.Get(id)->stalled_attempts, 0);
+  EXPECT_EQ(InvariantViolations(Dsn()), std::vector<std::string>{});
+}
+
 TEST_F(PgJobStoreTest, InvariantCheckerReportsFailedJobWithUnconfirmedExternalOperation) {
   MigrateDatabase(Dsn());
   PgJobStore store{Dsn()};
@@ -584,8 +667,6 @@ TEST_F(PgJobStoreTest, InvariantCheckerReportsFailedJobWithUnconfirmedExternalOp
             std::vector<std::string>{"I5 failed job has unconfirmed external operation|job " +
                                      std::to_string(id) + "|operation charge-1 is STARTED"});
 }
-
-constexpr CheckpointDigest kDigest{1, 2, 3};
 
 // A commit waits behind a BeginExternal in flight; the intent commits while the
 // commit waits for the job row. It must be seen (I13).
