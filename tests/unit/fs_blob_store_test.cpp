@@ -538,5 +538,51 @@ TEST_F(FsBlobStore, StatChecksTypeAndSizeWithoutReading) {
   EXPECT_EQ(store->Stat(put.digest, 3).status, BlobStatus::kInvalid);
 }
 
+// Both processes pass the "no marker yet" check before either publishes: the
+// hook holds each at its sync of the root, the last step before the marker.
+TEST_F(FsBlobStore, ConcurrentInitializersCannotBothSucceed) {
+  int ready[2];
+  int go[2];
+  ASSERT_EQ(::pipe(ready), 0);
+  ASSERT_EQ(::pipe(go), 0);
+  const std::string identities[2] = {"store-a", "store-b"};
+  pid_t children[2];
+  for (int i = 0; i < 2; ++i) {
+    children[i] = ::fork();
+    ASSERT_GE(children[i], 0);
+    if (children[i] == 0) {
+      BlobStoreOptions options = options_;
+      bool waited = false;
+      options.hooks.dir_fsync_error = [&](const fs::path& dir) {
+        if (dir == root_ && !waited) {
+          waited = true;
+          char byte = 0;
+          if (::write(ready[1], &byte, 1) != 1 || ::read(go[0], &byte, 1) != 1) ::_exit(100);
+        }
+        return 0;
+      };
+      ::_exit(static_cast<int>(Store::Initialize(root_, identities[i], options).status));
+    }
+  }
+  char bytes[2] = {};
+  ASSERT_EQ(::read(ready[0], bytes, 1), 1);
+  ASSERT_EQ(::read(ready[0], bytes, 1), 1);
+  ASSERT_EQ(::write(go[1], bytes, 2), 2);
+
+  BlobStatus results[2];
+  for (int i = 0; i < 2; ++i) {
+    int status = 0;
+    ASSERT_EQ(::waitpid(children[i], &status, 0), children[i]);
+    ASSERT_TRUE(WIFEXITED(status));
+    results[i] = static_cast<BlobStatus>(WEXITSTATUS(status));
+  }
+  for (const int fd : {ready[0], ready[1], go[0], go[1]}) ::close(fd);
+
+  const int winner = results[0] == BlobStatus::kOk ? 0 : 1;
+  EXPECT_EQ(results[winner], BlobStatus::kOk);
+  EXPECT_EQ(results[1 - winner], BlobStatus::kIdentityMismatch);
+  EXPECT_TRUE(Store::Open(root_, identities[winner], options_).ok());
+}
+
 }  // namespace
 }  // namespace epochflow::testing

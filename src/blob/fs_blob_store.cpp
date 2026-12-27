@@ -71,6 +71,11 @@ class TempFile {
   int create_error() const { return create_error_; }
   const std::string& path() const { return path_; }
   int Close() { return fd_.Close(); }
+  // Gives the file a second name, failing with EEXIST rather than replacing;
+  // the temporary name is still removed on destruction. Returns errno or 0.
+  int LinkTo(const fs::path& target) {
+    return ::link(path_.c_str(), target.c_str()) == 0 ? 0 : errno;
+  }
   // Returns errno or 0.
   int RenameTo(const fs::path& target) {
     if (::rename(path_.c_str(), target.c_str()) != 0) return errno;
@@ -118,10 +123,8 @@ BlobResult WriteAll(const TempFile& file, std::span<const std::byte> data,
   return {};
 }
 
-// Makes the written temp file durable and gives it its final name. The caller
-// still has to sync the target's directory.
-BlobResult Publish(TempFile& file, const fs::path& target,
-                   const BlobStoreHooks& hooks) {
+// Sets the mode of the written temp file, makes it durable, and closes it.
+BlobResult Sync(TempFile& file, const BlobStoreHooks& hooks) {
   // fsync, not fdatasync, so the mode set by fchmod is durable too: a blob
   // left 0600 would be unreadable to another user.
   int error = hooks.fsync_error ? hooks.fsync_error() : 0;
@@ -131,8 +134,16 @@ BlobResult Publish(TempFile& file, const fs::path& target,
   }
   if (error == 0) error = file.Close();
   if (error != 0) return Failure("sync", file.path(), error);
+  return {};
+}
+
+// Makes the written temp file durable and gives it its final name, replacing
+// any file there. The caller still has to sync the target's directory.
+BlobResult Publish(TempFile& file, const fs::path& target,
+                   const BlobStoreHooks& hooks) {
+  if (BlobResult r = Sync(file, hooks); !r.ok()) return r;
   if (hooks.at_step) hooks.at_step(PutStep::kBeforeRename);
-  if (error = file.RenameTo(target); error != 0) {
+  if (const int error = file.RenameTo(target); error != 0) {
     return Failure("rename to", target, error);
   }
   if (hooks.at_step) hooks.at_step(PutStep::kAfterRename);
@@ -253,8 +264,16 @@ BlobResult FsBlobStore::Initialize(const fs::path& root,
   const auto bytes =
       std::as_bytes(std::span(identity.data(), identity.size()));
   if (BlobResult r = WriteAll(file, bytes, no_hooks, nullptr); !r.ok()) return r;
-  if (BlobResult r = Publish(file, root / kMarker, no_hooks); !r.ok()) return r;
-  return SyncDir(root, options.hooks);
+  // link(), not rename(): of two initializers that both found no marker, only
+  // one can create it, and the other must accept what is there or fail.
+  if (BlobResult r = Sync(file, no_hooks); !r.ok()) return r;
+  const int linked = file.LinkTo(root / kMarker);
+  if (linked != 0 && linked != EEXIST) {
+    return Failure("link to", root / kMarker, linked);
+  }
+  // Also after losing: the winner may not have synced the name yet.
+  if (BlobResult r = SyncDir(root, options.hooks); !r.ok()) return r;
+  return linked == EEXIST ? CheckMarker(root, identity) : BlobResult{};
 }
 
 OpenResult FsBlobStore::Open(const fs::path& root,

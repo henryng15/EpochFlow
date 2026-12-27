@@ -101,11 +101,12 @@ class FsBlobStore {
   // Coordinator side. Makes the existing directory `root` a store for
   // `identity`: creates tmp/ and the 256 shards, syncs root, sha256/ and every
   // shard, and writes the marker last, so an interrupted run is completed by
-  // the next one. With a marker already present it changes nothing and returns
+  // the next one. The marker is created exclusively (link), so of concurrent
+  // initializers with different identities only one succeeds and the others get
+  // kIdentityMismatch. With a marker already present it changes nothing and returns
   // kOk, or kIdentityMismatch. Without one it changes nothing and returns
   // kUnmarkedContent if a shard holds a file (a store that lost its marker);
-  // other entries under `root` are ignored. The caller must be the only initializer (the
-  // coordinator's advisory lock). kInvalid if `identity` or an existing marker
+  // other entries under `root` are ignored. kInvalid if `identity` or an existing marker
   // is longer than kMaxIdentityBytes.
   static BlobResult Initialize(const std::filesystem::path& root,
                                std::string_view identity,
