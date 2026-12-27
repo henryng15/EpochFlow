@@ -33,6 +33,7 @@ own monotonic clock, so worker and coordinator clocks need not agree.
 | `ApplyLedgerOperation` | Ledger entry once per `operation_id` (fenced); returns `entry_id`, `deduplicated` | Safe: returns the original entry |
 | `BeginExternalOperation` | Records intent (fenced); returns `START`, `IN_DOUBT`, or `CONFIRMED` (+ confirmation) | Safe within the same attempt (`START` again) |
 | `ConfirmExternalOperation` | Stores the provider's confirmation (not fenced) | Safe: same confirmation returns `OK` |
+| `CommitCheckpoint` | Records that a stored blob holds the job's state after `step` (fenced) | Safe: an identical commit returns `OK` |
 | `MarkJobUnknown` | `RUNNING` to `UNKNOWN` (fenced) | Safe: same reason returns `OK` |
 | `ReconcileJob` | Operator: `UNKNOWN` to `COMPLETED`/`FAILED` with `detail`; with `operation_id`, the job's external operation becomes `CONFIRMED`/`FAILED` in the same transaction | Safe: same decision returns `OK` |
 
@@ -42,6 +43,29 @@ the worker must not call the provider and reports `UNKNOWN` instead;
 `CONFIRMED` returns the earlier answer for reuse; `FAILED` means an operator
 proved the effect never happened, so the worker fails the job without retry
 (the evidence is in `confirmation`).
+
+### Checkpoints
+
+A worker first makes the blob durable in the artifact directory, then calls
+`CommitCheckpoint(job_id, generation, step, digest, size_bytes)`. The
+coordinator checks only that its directory holds a regular file of that digest
+and size (it does not read it; loads verify the content), then makes one store
+call. `Assignment.checkpoints` returns up to two `CheckpointRef`s (`step`,
+committing `generation`, 32-byte `digest`, `size_bytes`), newest first, so a
+later attempt can resume. Old workers ignore the field.
+
+| `CommitCheckpoint` status | Meaning | Client result (`CheckpointStatus`) |
+| --- | --- | --- |
+| `OK` | Committed, or identical duplicate | `kAccepted` |
+| `NOT_FOUND` | Unknown job | `kNotFound` |
+| `FAILED_PRECONDITION` | Stale assignment | `kStale` |
+| `ALREADY_EXISTS` | The job has an unconfirmed external operation, or `step` does not exceed this generation's newest checkpoint; the message names both | `kConflict` |
+| `ABORTED` | Blob absent, not a regular file, or of another size in the coordinator's directory; nothing recorded | `kBlobMissing` |
+| `UNIMPLEMENTED` | Coordinator has no artifact directory (or is older) | `kUnsupported` |
+| `INVALID_ARGUMENT` | `step < 1`, `size_bytes < 1`, or digest not 32 bytes | throws `RpcError` |
+| `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `INTERNAL` | Outcome unknown, or the coordinator does not hold its artifact lock; safe to retry | throws `RpcError` |
+
+No worker saves checkpoints yet (Phase A Story 4.2).
 
 ### Error model
 
@@ -88,7 +112,7 @@ proved the effect never happened, so the worker fails the job without retry
 | Path | Contents |
 | --- | --- |
 | `proto/epochflow/v1/epochflow.proto` | Schema and per-RPC comments |
-| `src/coordinator/coordinator_service.*` | Server: one store call per RPC, exception-to-status mapping |
+| `src/coordinator/coordinator_service.*` | Server: one store call per RPC, exception-to-status mapping; blob check before `CommitCheckpoint` |
 | `src/coordinator/coordinator.*` | gRPC server plus `Reclaimer` |
 | `src/client/coordinator_client.*` | Client; implements `WorkSource`; throws `RpcError` |
 | `src/rpc/convert.*` | Domain/proto conversion and status mapping, shared by both sides |
