@@ -5,6 +5,7 @@
 
 #include <map>
 #include <mutex>
+#include <vector>
 #include <set>
 
 namespace epochflow {
@@ -38,6 +39,8 @@ class InMemoryJobStore final : public JobStore {
   CommitStatus Reconcile(JobId id, JobState outcome, const std::string& detail) override;
   CommitStatus ReconcileExternal(JobId id, const std::string& operation_id, JobState outcome,
                                  const std::string& evidence) override;
+  CommitStatus CommitCheckpoint(JobId id, Generation generation, std::int64_t step,
+                                const CheckpointDigest& digest, std::int64_t size_bytes) override;
   std::size_t ReclaimExpired() override;
 
  private:
@@ -50,6 +53,14 @@ class InMemoryJobStore final : public JobStore {
     JobId job_id = 0;
     Generation generation = 0;
     std::string result;   // ledger entry id, or provider confirmation
+  };
+
+  // Mirrors a row of the checkpoints table of the PostgreSQL store.
+  struct Checkpoint {
+    std::int64_t step = 0;
+    Generation generation = 0;
+    CheckpointDigest digest{};
+    std::int64_t size_bytes = 0;
   };
 
   // kAccepted if `id` is RUNNING with `generation`; else kStale / kNotFound.
@@ -70,6 +81,8 @@ class InMemoryJobStore final : public JobStore {
   std::set<JobId> pending_;
   JobId next_id_ = 1;
   std::map<std::string, Operation> operations_;
+  // Kept checkpoints per job (at most two), in ascending step order.
+  std::map<JobId, std::vector<Checkpoint>> checkpoints_;
   std::int64_t next_ledger_entry_ = 1;
 };
 

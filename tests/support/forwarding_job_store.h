@@ -46,6 +46,10 @@ class ForwardingJobStore : public JobStore {
                                  const std::string& evidence) override {
     return inner_.ReconcileExternal(id, op, outcome, evidence);
   }
+  CommitStatus CommitCheckpoint(JobId id, Generation g, std::int64_t step,
+                                const CheckpointDigest& digest, std::int64_t size) override {
+    return inner_.CommitCheckpoint(id, g, step, digest, size);
+  }
   std::size_t ReclaimExpired() override { return inner_.ReclaimExpired(); }
 
  protected:

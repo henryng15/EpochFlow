@@ -52,6 +52,8 @@ class PgJobStore final : public JobStore {
   CommitStatus Reconcile(JobId id, JobState outcome, const std::string& detail) override;
   CommitStatus ReconcileExternal(JobId id, const std::string& operation_id, JobState outcome,
                                  const std::string& evidence) override;
+  CommitStatus CommitCheckpoint(JobId id, Generation generation, std::int64_t step,
+                                const CheckpointDigest& digest, std::int64_t size_bytes) override;
   std::size_t ReclaimExpired() override;
 
  private:

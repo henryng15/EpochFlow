@@ -18,7 +18,7 @@ namespace {
 constexpr std::string_view kJobColumns =
     "job_id, state, generation, worker_id, "
     "(extract(epoch FROM lease_until) * 1000000)::bigint AS lease_until_us, "
-    "attempts, max_attempts, payload, result, error";
+    "attempts, max_attempts, payload, result, error, progress_step, progress_generation";
 
 // Claims the oldest PENDING job. SKIP LOCKED makes concurrent claimers pick
 // different rows instead of queueing on the same one; the outer UPDATE
@@ -131,6 +131,31 @@ constexpr std::string_view kReclaimSql =
     "FROM reclaimed r WHERE a.job_id = r.job_id AND a.generation = r.generation"
     ") SELECT count(*) FROM reclaimed";
 
+// CommitCheckpoint (I9, I13; ADR 0008). Like Fail, it locks the job row first
+// (kLockAssignmentSql) and decides in later statements, so an intent committed
+// by a BeginExternal it waited for is visible. All take $1 job.
+
+// The exact checkpoint already stored: $2 step, $3 generation, $4 digest, $5 size.
+constexpr std::string_view kSameCheckpointSql =
+    "SELECT 1 FROM checkpoints WHERE job_id = $1 AND step = $2 AND generation = $3 "
+    "AND digest = $4 AND size_bytes = $5";
+
+constexpr std::string_view kUnconfirmedExternalSql =
+    "SELECT 1 FROM operations WHERE job_id = $1 AND kind = 'EXTERNAL' AND status = 'STARTED'";
+
+constexpr std::string_view kNewestCheckpointSql =
+    "SELECT step, generation FROM checkpoints WHERE job_id = $1 ORDER BY step DESC LIMIT 1";
+
+// Keeps the newest two rows.
+constexpr std::string_view kPruneCheckpointsSql =
+    "DELETE FROM checkpoints WHERE job_id = $1 AND step NOT IN "
+    "(SELECT step FROM checkpoints WHERE job_id = $1 ORDER BY step DESC LIMIT 2)";
+
+// The mark only rises: $2 step, $3 generation.
+constexpr std::string_view kRaiseProgressSql =
+    "UPDATE jobs SET progress_step = $2, progress_generation = $3, updated_at = now() "
+    "WHERE job_id = $1 AND (progress_step IS NULL OR progress_step < $2)";
+
 #undef EPOCHFLOW_NO_UNRESOLVED_EXTERNAL
 #undef EPOCHFLOW_CURRENT_ASSIGNMENT
 
@@ -161,6 +186,10 @@ JobRecord ToRecord(const pqxx::row_ref& r) {
   job.payload = ToString(r["payload"].as<pqxx::bytes>());
   if (!r["result"].is_null()) job.result = ToString(r["result"].as<pqxx::bytes>());
   if (!r["error"].is_null()) job.error = r["error"].as<std::string>();
+  if (!r["progress_step"].is_null()) job.progress_step = r["progress_step"].as<std::int64_t>();
+  if (!r["progress_generation"].is_null()) {
+    job.progress_generation = r["progress_generation"].as<Generation>();
+  }
   return job;
 }
 
@@ -528,6 +557,39 @@ CommitStatus PgJobStore::ReconcileExternal(JobId id, const std::string& operatio
     tx.exec("UPDATE jobs SET state = 'FAILED', error = $2, updated_at = now() WHERE job_id = $1",
             pqxx::params{id, evidence});
   }
+  tx.commit();
+  return CommitStatus::kAccepted;
+}
+
+CommitStatus PgJobStore::CommitCheckpoint(JobId id, Generation generation, std::int64_t step,
+                                          const CheckpointDigest& digest,
+                                          std::int64_t size_bytes) {
+  if (step < 1) throw std::invalid_argument("step must be >= 1");
+  if (size_bytes < 1) throw std::invalid_argument("size_bytes must be >= 1");
+  auto conn = pool_.Acquire();
+  pqxx::work tx{*conn};
+  // Early returns roll back: nothing has been written on those paths.
+  if (tx.exec(kLockAssignmentSql, pqxx::params{id, generation}).empty()) {
+    const bool exists = !tx.exec("SELECT 1 FROM jobs WHERE job_id = $1", pqxx::params{id}).empty();
+    return exists ? CommitStatus::kStale : CommitStatus::kNotFound;
+  }
+  // Separate statements after the lock, in this order (see above).
+  const auto bytes = pqxx::binary_cast(digest);
+  if (!tx.exec(kSameCheckpointSql, pqxx::params{id, step, generation, bytes, size_bytes}).empty()) {
+    return CommitStatus::kAccepted;
+  }
+  if (!tx.exec(kUnconfirmedExternalSql, pqxx::params{id}).empty()) return CommitStatus::kConflict;
+  if (const pqxx::result newest = tx.exec(kNewestCheckpointSql, pqxx::params{id});
+      !newest.empty() && newest[0][1].as<Generation>() == generation &&
+      step <= newest[0][0].as<std::int64_t>()) {
+    return CommitStatus::kConflict;
+  }
+  tx.exec("DELETE FROM checkpoints WHERE job_id = $1 AND step >= $2", pqxx::params{id, step});
+  tx.exec("INSERT INTO checkpoints (job_id, step, generation, digest, size_bytes) "
+          "VALUES ($1, $2, $3, $4, $5)",
+          pqxx::params{id, step, generation, bytes, size_bytes});
+  tx.exec(kPruneCheckpointsSql, pqxx::params{id});
+  tx.exec(kRaiseProgressSql, pqxx::params{id, step, generation});
   tx.commit();
   return CommitStatus::kAccepted;
 }

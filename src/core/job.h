@@ -3,6 +3,7 @@
 #include "core/clock.h"
 #include "core/job_state.h"
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -14,6 +15,9 @@ using JobId = std::int64_t;
 // Fencing token: incremented on every assignment of a job, never reused.
 using Generation = std::int64_t;
 using WorkerId = std::string;
+
+// SHA-256 of a checkpoint blob's bytes; the same type as blob::Digest.
+using CheckpointDigest = std::array<std::uint8_t, 32>;
 
 // Input for a new job.
 struct JobSpec {
@@ -40,6 +44,11 @@ struct JobRecord {
   std::optional<std::string> result;
   // Reason for the most recent failure or recovery, if any.
   std::optional<std::string> error;
+  // Progress high-water mark: the largest step ever committed with
+  // CommitCheckpoint. Never decreases; unset until the first commit.
+  std::optional<std::int64_t> progress_step;
+  // Generation that last raised progress_step; set exactly when it is.
+  std::optional<Generation> progress_generation;
 };
 
 // What a worker receives from a successful acquire. The generation must be

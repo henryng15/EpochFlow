@@ -1,5 +1,6 @@
 #include "store/in_memory_job_store.h"
 
+#include <algorithm>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -283,6 +284,36 @@ CommitStatus InMemoryJobStore::ReconcileExternal(JobId id, const std::string& op
   }
   TransitionTo(job, outcome);
   (completed ? job.result : job.error) = evidence;
+  return CommitStatus::kAccepted;
+}
+
+CommitStatus InMemoryJobStore::CommitCheckpoint(JobId id, Generation generation,
+                                                std::int64_t step, const CheckpointDigest& digest,
+                                                std::int64_t size_bytes) {
+  if (step < 1) throw std::invalid_argument("step must be >= 1");
+  if (size_bytes < 1) throw std::invalid_argument("size_bytes must be >= 1");
+  // One lock for the fence, the checks, and the change (invariants I9, I13).
+  std::lock_guard lock(mu_);
+  if (const CommitStatus s = CheckCurrent(id, generation); s != CommitStatus::kAccepted) return s;
+  auto& rows = checkpoints_[id];
+  const bool duplicate = std::ranges::any_of(rows, [&](const Checkpoint& c) {
+    return c.step == step && c.generation == generation && c.digest == digest &&
+           c.size_bytes == size_bytes;
+  });
+  if (duplicate) return CommitStatus::kAccepted;
+  if (HasUnresolvedExternal(id)) return CommitStatus::kConflict;
+  if (!rows.empty() && rows.back().generation == generation && step <= rows.back().step) {
+    return CommitStatus::kConflict;
+  }
+  // Rows at or above `step` belong to an earlier generation and are superseded.
+  std::erase_if(rows, [&](const Checkpoint& c) { return c.step >= step; });
+  rows.push_back({step, generation, digest, size_bytes});
+  if (rows.size() > 2) rows.erase(rows.begin());
+  JobRecord& job = jobs_.at(id);
+  if (!job.progress_step || step > *job.progress_step) {
+    job.progress_step = step;
+    job.progress_generation = generation;
+  }
   return CommitStatus::kAccepted;
 }
 

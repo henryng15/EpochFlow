@@ -134,6 +134,29 @@ class JobStore {
   virtual CommitStatus ReconcileExternal(JobId id, const std::string& operation_id,
                                          JobState outcome, const std::string& evidence) = 0;
 
+  // Records that the current assignment saved its state after `step` as the
+  // blob `digest` of `size_bytes` bytes (invariants I9, I13). The store does not
+  // look at the blob: the caller makes sure it is durable first. In one atomic
+  // step, with the job held against reclaim, reassignment, completion, and
+  // BeginExternal:
+  //  - kStale / kNotFound unless the job is RUNNING with `generation`, checked
+  //    before anything else. A passed lease deadline alone is not stale;
+  //  - a stored checkpoint with the same step, generation, digest, and size:
+  //    kAccepted, nothing changes (a retried request);
+  //  - the job has a STARTED external operation: kConflict (I13);
+  //  - the newest checkpoint was written by this generation and `step` does not
+  //    exceed it: kConflict;
+  //  - otherwise kAccepted: stored checkpoints with a step >= `step` (left by an
+  //    earlier generation) are removed, this one is added, only the newest two
+  //    are kept, and progress_step / progress_generation are raised if `step`
+  //    is above the mark.
+  // Only kAccepted on the last path changes anything. Checkpoints survive
+  // reclaim, retries, and terminal states. Throws std::invalid_argument for
+  // step < 1 or size_bytes < 1.
+  virtual CommitStatus CommitCheckpoint(JobId id, Generation generation, std::int64_t step,
+                                        const CheckpointDigest& digest,
+                                        std::int64_t size_bytes) = 0;
+
   // Recovers every RUNNING job whose lease deadline is strictly in the past:
   // PENDING if attempts remain, otherwise FAILED, or UNKNOWN if the job owns a
   // STARTED external operation (invariant I5). The generation is unchanged;

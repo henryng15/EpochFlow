@@ -585,5 +585,104 @@ TEST_F(PgJobStoreTest, InvariantCheckerReportsFailedJobWithUnconfirmedExternalOp
                                      std::to_string(id) + "|operation charge-1 is STARTED"});
 }
 
+constexpr CheckpointDigest kDigest{1, 2, 3};
+
+// A commit waits behind a BeginExternal in flight; the intent commits while the
+// commit waits for the job row. It must be seen (I13).
+TEST_F(PgJobStoreTest, CheckpointRacingBeginExternalIsOrdered) {
+  MigrateDatabase(Dsn());
+  PgJobStore store{Dsn()};
+  const JobId id = store.Submit({"charge", 1});
+  const auto a = store.Acquire("w", seconds{30});
+
+  pqxx::connection conn{Dsn()};
+  pqxx::work begin{conn};
+  // What BeginExternal does, held open.
+  begin.exec(
+      "SELECT 1 FROM jobs WHERE job_id = $1 AND generation = $2 AND state = 'RUNNING' FOR SHARE",
+      pqxx::params{id, a->generation});
+  begin.exec(
+      "INSERT INTO operations (operation_id, kind, request, status, job_id, generation) "
+      "VALUES ('charge-1', 'EXTERNAL', 'req', 'STARTED', $1, $2)",
+      pqxx::params{id, a->generation});
+
+  CommitStatus committed = CommitStatus::kNotFound;
+  std::thread commit(
+      [&] { committed = store.CommitCheckpoint(id, a->generation, 10, kDigest, 100); });
+
+  pqxx::connection probe{Dsn()};
+  bool waiting = false;
+  for (int i = 0; i < 500 && !waiting; ++i) {
+    pqxx::nontransaction q{probe};
+    waiting = q.query_value<std::int64_t>(
+                  "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
+                  "AND application_name = $1 AND wait_event_type = 'Lock'",
+                  pqxx::params{schema_->application_name()}) > 0;
+    if (!waiting) std::this_thread::sleep_for(std::chrono::milliseconds{10});
+  }
+  begin.commit();
+  commit.join();
+  ASSERT_TRUE(waiting) << "CommitCheckpoint never blocked on the job row";
+
+  EXPECT_EQ(committed, CommitStatus::kConflict);
+  EXPECT_FALSE(store.Get(id)->progress_step.has_value());
+  EXPECT_EQ(InvariantViolations(Dsn()), std::vector<std::string>{});
+}
+
+TEST_F(PgJobStoreTest, KeepsNewestTwo) {
+  MigrateDatabase(Dsn());
+  PgJobStore store{Dsn()};
+  const JobId id = store.Submit({"a", 3});
+  const auto a = store.Acquire("w", seconds{30});
+  for (const std::int64_t step : {10, 20, 30}) {
+    ASSERT_EQ(store.CommitCheckpoint(id, a->generation, step, kDigest, 100),
+              CommitStatus::kAccepted);
+  }
+  // A duplicate adds no row.
+  ASSERT_EQ(store.CommitCheckpoint(id, a->generation, 30, kDigest, 100), CommitStatus::kAccepted);
+
+  pqxx::connection conn{Dsn()};
+  pqxx::read_transaction tx{conn};
+  std::vector<std::int64_t> steps;
+  for (const auto& [step] :
+       tx.query<std::int64_t>("SELECT step FROM checkpoints ORDER BY step")) {
+    steps.push_back(step);
+  }
+  EXPECT_EQ(steps, (std::vector<std::int64_t>{20, 30}));
+}
+
+TEST_F(PgJobStoreTest, MigrationFiveKeepsExistingRows) {
+  {
+    // A schema at version 4 holding a running job, as before the upgrade.
+    pqxx::connection conn{Dsn()};
+    pqxx::work tx{conn};
+    tx.exec(
+        "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, "
+        "applied_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+    for (const Migration& m : EmbeddedMigrations()) {
+      if (m.version > 4) break;
+      tx.exec(m.sql);
+      tx.exec("INSERT INTO schema_migrations (version, name) VALUES ($1, $2)",
+              pqxx::params{m.version, std::string(m.name)});
+    }
+    tx.exec(
+        "INSERT INTO jobs (state, generation, attempts, max_attempts, payload, worker_id, "
+        "lease_until) VALUES ('RUNNING', 1, 1, 3, 'old', 'w', now() + interval '1 minute')");
+    tx.exec("INSERT INTO job_attempts (job_id, generation, worker_id) VALUES (1, 1, 'w')");
+    tx.commit();
+  }
+
+  MigrateDatabase(Dsn());
+
+  PgJobStore store{Dsn()};
+  const auto job = store.Get(1);
+  ASSERT_TRUE(job.has_value());
+  EXPECT_EQ(job->payload, "old");
+  EXPECT_EQ(job->state, JobState::kRunning);
+  EXPECT_FALSE(job->progress_step.has_value());
+  EXPECT_EQ(store.CommitCheckpoint(1, 1, 10, kDigest, 100), CommitStatus::kAccepted);
+  EXPECT_EQ(InvariantViolations(Dsn()), std::vector<std::string>{});
+}
+
 }  // namespace
 }  // namespace epochflow::testing

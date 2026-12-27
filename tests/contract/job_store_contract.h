@@ -48,7 +48,6 @@ class JobStoreContractTest : public ::testing::TestWithParam<StoreHarnessFactory
   JobStore& store() { return harness_->store(); }
   void AdvanceTime(Duration by) { harness_->AdvanceTime(by); }
 
- private:
   std::unique_ptr<StoreHarness> harness_;
 };
 

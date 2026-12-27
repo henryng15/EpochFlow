@@ -951,5 +951,173 @@ TEST_P(JobStoreContractTest, ParkedFailureIsResolvedByReconcileExternal) {
   EXPECT_EQ(BeginFromNewJob(store()).state, ExternalState::kFailed);
 }
 
+// --- Checkpoints (I9, I13) ----------------------------------------------------
+
+CheckpointDigest DigestOf(std::uint8_t fill) {
+  CheckpointDigest digest;
+  digest.fill(fill);
+  return digest;
+}
+
+// Commits `step` with a digest and size derived from it.
+CommitStatus Commit(JobStore& store, const Assignment& a, std::int64_t step) {
+  return store.CommitCheckpoint(a.job_id, a.generation, step,
+                                DigestOf(static_cast<std::uint8_t>(step)), 100 + step);
+}
+
+// Lets the current lease run out and reclaims the job.
+void Expire(StoreHarness& harness) {
+  harness.AdvanceTime(kLease + seconds{1});
+  ASSERT_EQ(harness.store().ReclaimExpired(), 1u);
+}
+
+TEST_P(JobStoreContractTest, CommitRaisesTheProgressMark) {
+  const JobId id = store().Submit(Spec("a"));
+  const auto a = store().Acquire("w1", kLease);
+  EXPECT_FALSE(store().Get(id)->progress_step.has_value());
+
+  EXPECT_EQ(Commit(store(), *a, 10), CommitStatus::kAccepted);
+
+  const auto job = store().Get(id);
+  EXPECT_EQ(job->progress_step, 10);
+  EXPECT_EQ(job->progress_generation, a->generation);
+  EXPECT_EQ(job->state, JobState::kRunning);
+}
+
+TEST_P(JobStoreContractTest, CommitCheckpointRejectsBadArgumentsAndUnknownJobs) {
+  store().Submit(Spec("a"));
+  const auto a = store().Acquire("w1", kLease);
+  EXPECT_THROW(store().CommitCheckpoint(a->job_id, a->generation, 0, DigestOf(1), 1),
+               std::invalid_argument);
+  EXPECT_THROW(store().CommitCheckpoint(a->job_id, a->generation, 1, DigestOf(1), 0),
+               std::invalid_argument);
+  EXPECT_EQ(store().CommitCheckpoint(987654, 1, 1, DigestOf(1), 1), CommitStatus::kNotFound);
+}
+
+TEST_P(JobStoreContractTest, StaleGenerationCannotCommitCheckpoint) {
+  const JobId id = store().Submit(Spec("a"));
+  const auto first = store().Acquire("w1", kLease);
+  ASSERT_EQ(Commit(store(), *first, 10), CommitStatus::kAccepted);
+  Expire(*harness_);
+  const auto second = store().Acquire("w2", kLease);
+
+  EXPECT_EQ(Commit(store(), *first, 20), CommitStatus::kStale);
+  // Not even as a duplicate of what it committed while current.
+  EXPECT_EQ(Commit(store(), *first, 10), CommitStatus::kStale);
+  EXPECT_EQ(store().Get(id)->progress_step, 10);
+  EXPECT_EQ(store().Get(id)->progress_generation, first->generation);
+  // The rejected step 20 left no row that would block the successor.
+  EXPECT_EQ(Commit(store(), *second, 11), CommitStatus::kAccepted);
+}
+
+TEST_P(JobStoreContractTest, CommitAfterReclaimIsStale) {
+  const JobId id = store().Submit(Spec("a"));
+  const auto a = store().Acquire("w1", kLease);
+  // A passed deadline alone does not end the assignment (ADR 0002).
+  AdvanceTime(kLease + seconds{1});
+  ASSERT_EQ(Commit(store(), *a, 10), CommitStatus::kAccepted);
+  ASSERT_EQ(store().ReclaimExpired(), 1u);
+
+  EXPECT_EQ(Commit(store(), *a, 20), CommitStatus::kStale);
+  EXPECT_EQ(store().Get(id)->progress_step, 10);
+}
+
+TEST_P(JobStoreContractTest, DuplicateCheckpointIsIdempotent) {
+  const JobId id = store().Submit(Spec("a"));
+  const auto a = store().Acquire("w1", kLease);
+  ASSERT_EQ(Commit(store(), *a, 10), CommitStatus::kAccepted);
+  ASSERT_EQ(Commit(store(), *a, 20), CommitStatus::kAccepted);
+
+  EXPECT_EQ(Commit(store(), *a, 20), CommitStatus::kAccepted);
+  // An older row that is still kept is recognized too.
+  EXPECT_EQ(Commit(store(), *a, 10), CommitStatus::kAccepted);
+  EXPECT_EQ(store().Get(id)->progress_step, 20);
+}
+
+TEST_P(JobStoreContractTest, NonIncreasingStepConflicts) {
+  const JobId id = store().Submit(Spec("a"));
+  const auto a = store().Acquire("w1", kLease);
+  ASSERT_EQ(Commit(store(), *a, 10), CommitStatus::kAccepted);
+
+  EXPECT_EQ(store().CommitCheckpoint(id, a->generation, 10, DigestOf(99), 110),
+            CommitStatus::kConflict);
+  EXPECT_EQ(store().CommitCheckpoint(id, a->generation, 10, DigestOf(10), 999),
+            CommitStatus::kConflict);
+  EXPECT_EQ(Commit(store(), *a, 9), CommitStatus::kConflict);
+  EXPECT_EQ(store().Get(id)->progress_step, 10);
+  // The original row is unchanged: it is still an exact duplicate.
+  EXPECT_EQ(Commit(store(), *a, 10), CommitStatus::kAccepted);
+}
+
+TEST_P(JobStoreContractTest, NewerGenerationSupersedesHigherSteps) {
+  const JobId id = store().Submit(Spec("a"));
+  const auto first = store().Acquire("w1", kLease);
+  ASSERT_EQ(Commit(store(), *first, 10), CommitStatus::kAccepted);
+  ASSERT_EQ(Commit(store(), *first, 20), CommitStatus::kAccepted);
+  Expire(*harness_);
+  const auto second = store().Acquire("w2", kLease);
+
+  EXPECT_EQ(Commit(store(), *second, 15), CommitStatus::kAccepted);
+
+  // The mark stays, and is still credited to the generation that raised it.
+  EXPECT_EQ(store().Get(id)->progress_step, 20);
+  EXPECT_EQ(store().Get(id)->progress_generation, first->generation);
+  // Row 20 is gone: the newest row is 15, so 16 is an increase.
+  EXPECT_EQ(Commit(store(), *second, 16), CommitStatus::kAccepted);
+}
+
+TEST_P(JobStoreContractTest, ProgressNeverDecreases) {
+  const JobId id = store().Submit(Spec("a"));
+  const auto first = store().Acquire("w1", kLease);
+  ASSERT_EQ(Commit(store(), *first, 20), CommitStatus::kAccepted);
+  Expire(*harness_);
+  const auto second = store().Acquire("w2", kLease);
+
+  ASSERT_EQ(Commit(store(), *second, 5), CommitStatus::kAccepted);
+  EXPECT_EQ(store().Get(id)->progress_step, 20);
+  ASSERT_EQ(Commit(store(), *second, 30), CommitStatus::kAccepted);
+  EXPECT_EQ(store().Get(id)->progress_step, 30);
+  EXPECT_EQ(store().Get(id)->progress_generation, second->generation);
+}
+
+TEST_P(JobStoreContractTest, CheckpointRejectedWhileExternalUnresolved) {
+  const JobId id = store().Submit(Spec("a"));
+  const auto a = store().Acquire("w1", kLease);
+  ASSERT_EQ(Commit(store(), *a, 10), CommitStatus::kAccepted);
+  ASSERT_EQ(store().BeginExternal(id, a->generation, "ext-1", "req").status,
+            CommitStatus::kAccepted);
+
+  EXPECT_EQ(Commit(store(), *a, 20), CommitStatus::kConflict);
+  EXPECT_EQ(store().Get(id)->progress_step, 10);
+  // A retry of an already applied commit is still acknowledged.
+  EXPECT_EQ(Commit(store(), *a, 10), CommitStatus::kAccepted);
+
+  // A later attempt is blocked by the same unresolved intent.
+  Expire(*harness_);
+  const auto next = store().Acquire("w2", kLease);
+  EXPECT_EQ(Commit(store(), *next, 20), CommitStatus::kConflict);
+}
+
+TEST_P(JobStoreContractTest, CheckpointAllowedAfterConfirm) {
+  const JobId id = store().Submit(Spec("a"));
+  const auto a = store().Acquire("w1", kLease);
+  ASSERT_EQ(store().BeginExternal(id, a->generation, "ext-1", "req").status,
+            CommitStatus::kAccepted);
+  ASSERT_EQ(store().ConfirmExternal("ext-1", "req", "ch_1"), CommitStatus::kAccepted);
+
+  EXPECT_EQ(Commit(store(), *a, 10), CommitStatus::kAccepted);
+}
+
+TEST_P(JobStoreContractTest, AnotherJobsUnresolvedOperationDoesNotBlockACheckpoint) {
+  store().Submit(Spec("a"));
+  store().Submit(Spec("b"));
+  const auto a = store().Acquire("w1", kLease);
+  const auto b = store().Acquire("w2", kLease);
+  ASSERT_EQ(store().BeginExternal(a->job_id, a->generation, "ext-1", "req").status,
+            CommitStatus::kAccepted);
+
+  EXPECT_EQ(Commit(store(), *b, 1), CommitStatus::kAccepted);
+}
+
 }  // namespace
 }  // namespace epochflow::testing
