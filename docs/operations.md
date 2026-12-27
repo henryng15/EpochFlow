@@ -10,6 +10,15 @@ tell whether recovery is working.
 A build (`cmake --preset dev && cmake --build --preset dev`; binaries in
 `build/bin/`), or only Docker for the Compose deployment.
 
+| Preset | Directory | Use |
+| --- | --- | --- |
+| `dev` | `build/` | Debug build for development and tests |
+| `release` | `build-release/` | Optimized (`-O3 -DNDEBUG`) build; use it for every benchmark |
+| `tsan` | `build-tsan/` | ThreadSanitizer unit tests |
+
+`cmake --preset release && cmake --build --preset release`, then
+`ctest --preset release` runs the full suite on the optimized binaries.
+
 ## Steps
 
 Start PostgreSQL (the disposable test database works for local use), a

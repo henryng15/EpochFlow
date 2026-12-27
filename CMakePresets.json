@@ -11,6 +11,15 @@
       }
     },
     {
+      "name": "release",
+      "displayName": "Optimized build for benchmarks (-O3, NDEBUG)",
+      "inherits": "dev",
+      "binaryDir": "${sourceDir}/build-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
       "name": "tsan",
       "displayName": "Debug build with ThreadSanitizer",
       "inherits": "dev",
@@ -28,6 +37,11 @@
       "jobs": 2
     },
     {
+      "name": "release",
+      "configurePreset": "release",
+      "jobs": 2
+    },
+    {
       "name": "tsan",
       "configurePreset": "tsan",
       "jobs": 2,
@@ -40,6 +54,13 @@
     {
       "name": "dev",
       "configurePreset": "dev",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "release",
+      "configurePreset": "release",
       "output": {
         "outputOnFailure": true
       }
