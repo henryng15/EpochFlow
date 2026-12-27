@@ -406,12 +406,12 @@ def run_one(a, config, task, workers, pool):
                           pool_size=pool if dsn else None, pg_options=options)
         result = measure(cluster, a, dsn, a.pg_container.get(name), task, workers)
     except Exception as e:  # recorded and retried on the next resume
-        result = {"error": str(e).strip()[:500] or type(e).__name__}
+        result = {"error": bench_matrix.redact(str(e).strip())[:500] or type(e).__name__}
     if cluster:
         try:
             cluster.close()
         except Exception as e:  # the measurement stands; a schema may be left behind
-            result["cleanup_error"] = str(e).strip()[:500] or type(e).__name__
+            result["cleanup_error"] = bench_matrix.redact(str(e).strip())[:500] or type(e).__name__
     return result
 
 

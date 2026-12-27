@@ -28,6 +28,7 @@ import datetime
 import json
 import os
 import platform
+import re
 import statistics
 import subprocess
 import sys
@@ -527,6 +528,11 @@ def host_environment(out):
     }
 
 
+def redact(text):
+    """`text` with any DSN password replaced, so error rows can be committed."""
+    return re.sub(r"(password=)\S+?(?=[\s'\"]|$)", r"\1***", text)
+
+
 def database_identity(dsn):
     """The host, port, and database name of a key=value DSN: enough to say
     which database a run used, without credentials."""
@@ -605,7 +611,7 @@ def cmd_run(a):
         try:
             result = bench.run(args, mode, seed)
         except Exception as e:  # recorded and retried on the next resume
-            result = {"error": str(e).splitlines()[0][:500]}
+            result = {"error": redact(str(e).splitlines()[0])[:500]}
         row = {"seed": seed, "workers": workers, "jobs": jobs, **result, "mode": mode,
                "host_busy_cores_before": round(idle_load, 2),
                "wall_s": round(time.monotonic() - started, 1)}

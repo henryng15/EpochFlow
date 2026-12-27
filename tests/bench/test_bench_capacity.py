@@ -336,6 +336,22 @@ class CleanupTest(unittest.TestCase):
         self.assertIn("DROP SCHEMA timed out", result["cleanup_error"])
         self.assertNotIn("error", result)
 
+    def test_error_rows_never_record_a_password(self):
+        class FakeCluster:
+            def __init__(self, *args, **kwargs):
+                raise RuntimeError("psql 'host=h password=s3cret dbname=d' timed out")
+
+        saved = cap.Cluster
+        cap.Cluster = FakeCluster
+        try:
+            class A:
+                pg_options, pg_container, diagnose = {}, {}, False
+            result = cap.run_one(A(), ("pg", "bin", "dsn"), "echo", 1, 1)
+        finally:
+            cap.Cluster = saved
+        self.assertNotIn("s3cret", result["error"])
+        self.assertIn("password=***", result["error"])
+
     def test_checker_is_cancelled_by_the_server_when_it_times_out(self):
         # Killing psql leaves its backend running and holding locks, which
         # then blocks DROP SCHEMA; a server-side timeout ends both.
