@@ -1,0 +1,44 @@
+# After Phase A: checkpointing and resumable execution. PROPOSED, not implemented.
+# Colours are relative to today. Shared legend: lib/evolution-style.d2
+# Render: scripts/render-diagrams.sh
+...@lib/evolution-style
+
+title: "Phase A: checkpoints and resumable execution (proposed design, not implemented)" {class: title}
+direction: down
+
+cli: "epochflowctl\n(client process)" {class: existing}
+
+worker: "Worker process" {
+  class: process-mod
+  loop: "Worker loop\npoll, run, report" {class: existing}
+  keeper: "LeaseKeeper thread\nrenews every lease/3" {class: existing}
+  task: "Task handler\n+ train: resume from step k" {class: modified}
+  blob: "FsBlobStore (src/blob)\nPut, Get with verification" {class: new}
+  loop -> task: "call with\ncheckpoint refs" {class: call-mod}
+  keeper -> task: "lease lost:\nrequest stop" {class: call}
+  task -> blob: "save / load\nstate" {class: call-new}
+}
+
+coord: "Coordinator process" {
+  class: process-mod
+  svc: "CoordinatorService\n+ CommitCheckpoint RPC" {class: modified}
+  rec: "Reclaimer thread\nexpired lease recovery" {class: existing}
+  gc: "BlobGc thread\nunreferenced and older than 2 min\none coordinator (advisory lock)" {class: new}
+  pgs: "PgJobStore\nfenced checkpoint commit,\nprogress-aware retries" {class: modified}
+  svc -> pgs {class: call}
+  rec -> pgs {class: call}
+  gc -> pgs: "live digests" {class: call-new}
+}
+
+db: "PostgreSQL\n+ checkpoints table\n+ jobs.progress_step / generation" {class: [store; modified]}
+vol: "Shared volume \"artifacts\"\ntmp/ and sha256/00..ff/\nblob name = SHA-256" {class: [directory; new]}
+provider: "Provider simulator\nfile log" {class: existing}
+
+cli -> coord.svc: "gRPC: Submit,\nGet, Reconcile" {class: call}
+worker -> coord.svc: "gRPC: Acquire\n+ 2 checkpoint refs" {class: call-mod}
+worker.keeper -> coord.svc: "gRPC: RenewLease" {class: call}
+worker.task -> coord.svc: "gRPC: CommitCheckpoint (new),\nApplyLedger, Begin / Confirm" {class: call-mod}
+worker -> provider: "task: charge" {class: call}
+worker.blob -> vol: "filesystem: temp, fdatasync,\nrename, fsync dir / read" {class: call-new}
+coord.gc -> vol: "filesystem:\ndelete" {class: call-new}
+coord.pgs -> db: "SQL (libpq)" {class: call-mod}

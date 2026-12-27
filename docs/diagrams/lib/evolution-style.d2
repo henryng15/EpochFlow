@@ -1,0 +1,46 @@
+# Shared look of every evolution-*.d2 and proposed flow-*.d2 diagram. Import it
+# with `...@lib/evolution-style`; it lives in lib/ so it is not rendered itself.
+#
+# Colour = what changes: blue existing, orange modified, green new.
+# Border = whether it is in the code: dashed = proposed (not implemented).
+# Red = failure path or limitation.
+vars: {
+  d2-config: {layout-engine: elk}
+  d2-legend: {
+    e: "existing" {style: {fill: "#e7f5ff"; stroke: "#1c7ed6"}}
+    m: "modified" {style: {fill: "#ffe8cc"; stroke: "#e8590c"}}
+    n: "new" {style: {fill: "#d3f9d8"; stroke: "#2f9e44"}}
+    p: "dashed = proposed" {style: {fill: "#ffffff"; stroke: "#495057"; stroke-dash: 5}}
+    f: "failure / limitation" {style: {fill: "#ffe3e3"; stroke: "#e03131"}}
+    e -> m: "existing call" {style: {stroke: "#1c7ed6"}}
+    e -> n: "proposed call" {style: {stroke: "#2f9e44"; stroke-dash: 5}}
+  }
+}
+
+classes: {
+  title: {shape: text; near: top-center; style: {font-size: 28; bold: true}}
+
+  # Components. The *-p variants are "as of an earlier proposed phase".
+  existing: {style: {fill: "#e7f5ff"; stroke: "#1c7ed6"}}
+  existing-p: {style: {fill: "#e7f5ff"; stroke: "#1c7ed6"; stroke-dash: 5}}
+  modified: {style: {fill: "#ffe8cc"; stroke: "#e8590c"; stroke-dash: 5}}
+  new: {style: {fill: "#d3f9d8"; stroke: "#2f9e44"; stroke-dash: 5}}
+  limit: {style: {fill: "#ffe3e3"; stroke: "#e03131"; font-color: "#c92a2a"}}
+
+  # Process boundaries (containers).
+  process: {style: {fill: "#f8f9fa"; stroke: "#495057"; stroke-width: 3; bold: true; font-size: 22}}
+  process-mod: {style: {fill: "#fff9f2"; stroke: "#e8590c"; stroke-width: 3; stroke-dash: 5; bold: true; font-size: 22}}
+  process-new: {style: {fill: "#f4fcf5"; stroke: "#2f9e44"; stroke-width: 3; stroke-dash: 5; bold: true; font-size: 22}}
+
+  # Data stores: a cylinder for the database, a folder for the filesystem.
+  store: {shape: cylinder}
+  directory: {shape: package}
+
+  # Calls and messages.
+  call: {style: {stroke: "#1c7ed6"; font-color: "#1864ab"}}
+  call-p: {style: {stroke: "#1c7ed6"; font-color: "#1864ab"; stroke-dash: 5}}
+  call-mod: {style: {stroke: "#e8590c"; font-color: "#c2410c"; stroke-dash: 5}}
+  call-new: {style: {stroke: "#2f9e44"; font-color: "#1e7a34"; stroke-dash: 5}}
+  fail: {style: {stroke: "#e03131"; font-color: "#c92a2a"; stroke-dash: 5}}
+  fail-now: {style: {stroke: "#e03131"; font-color: "#c92a2a"}}
+}

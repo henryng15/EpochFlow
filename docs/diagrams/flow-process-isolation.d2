@@ -1,0 +1,42 @@
+# Running one job in an isolated child process. PROPOSED (Phase B), not
+# implemented. Shared legend: lib/evolution-style.d2
+# Render: scripts/render-diagrams.sh
+...@lib/evolution-style
+
+title: "Process isolation: one job (proposed design, not implemented)" {class: title}
+shape: sequence_diagram
+
+c: "Coordinator\nprocess" {class: modified}
+s: "Supervisor\n(Worker process)" {class: new}
+t: "Task process\n(isolated child)" {class: new}
+vol: "Volume\n\"artifacts\"" {class: [directory; new]}
+
+start: "1. Spawn" {
+  s -> c: "gRPC AcquireJob" {class: call}
+  c -> s: "Assignment (gen, checkpoint refs)" {class: call-mod}
+  s -> s: "socketpair(); worker is\nchild subreaper" {class: call-new}
+  s -> t: "posix_spawn: new process group,\nempty signal mask, only fd 3 kept" {class: call-new}
+  s -> s: "pidfd_open(child)" {class: call-new}
+  t -> t: "PDEATHSIG SIGKILL, non-dumpable,\nRLIMIT_CORE=0, RLIMIT_AS" {class: call-new}
+  s -> t: "IPC: assignment frame\n(u32 BE length + protobuf)" {class: call-new}
+}
+
+run: "2. Run: every fenced RPC goes through the supervisor" {
+  t -> vol: "filesystem: load / save checkpoint blob" {class: call-new}
+  t -> s: "IPC: CommitCheckpoint (seq n)" {class: call-new}
+  s -> c: "gRPC CommitCheckpoint,\njob + generation injected" {class: call-new}
+  c -> s: "OK or stale" {class: call-new}
+  s -> t: "IPC: reply (seq n)" {class: call-new}
+  t -> s: "IPC: ApplyLedger / Begin /\nConfirmExternal (one outstanding)" {class: call-new}
+  s -> c: "gRPC, proxied (fenced)" {class: call-new}
+  c -> s: "reply" {class: call-new}
+  s -> t: "IPC: reply" {class: call-new}
+  s -> c: "gRPC RenewLease (LeaseKeeper thread)" {class: call}
+  t."the child never opens a gRPC channel;\nbad frame or sequence = protocol violation" {class: limit}
+}
+
+finish: "3. Finish" {
+  t -> s: "IPC: result frame, then exit" {class: call-new}
+  s -> s: "poll: pidfd readable; reap" {class: call-new}
+  s -> c: "gRPC CompleteJob / FailJob /\nMarkJobUnknown (generation)" {class: call}
+}

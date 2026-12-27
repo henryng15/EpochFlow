@@ -1,0 +1,40 @@
+# A task child crashes and the job resumes. PROPOSED (Phases A and B), not
+# implemented. Shared legend: lib/evolution-style.d2
+# Render: scripts/render-diagrams.sh
+...@lib/evolution-style
+
+title: "Task crash and fast recovery (proposed design, not implemented)" {class: title}
+shape: sequence_diagram
+
+c: "Coordinator\nprocess" {class: modified}
+s: "Supervisor\n(Worker process)" {class: new}
+t1: "Task process\nattempt 1" {class: new}
+vol: "Volume\n\"artifacts\"" {class: [directory; new]}
+t2: "Task process\nattempt 2" {class: new}
+
+today: "Today (implemented)" {
+  s."a task crash kills the whole worker; the job waits\nabout one lease for reclaim, then restarts from scratch" {class: limit}
+}
+
+crash: "1. Crash" {
+  t1 -> vol: "save checkpoint, step k" {class: call-new}
+  t1 -> s: "IPC: CommitCheckpoint" {class: call-new}
+  s -> c: "gRPC CommitCheckpoint (gen 1)" {class: call-new}
+  t1."SIGSEGV, or allocation\nfails under RLIMIT_AS" {class: limit}
+  t1 -> s: "pidfd readable" {class: fail}
+  s -> s: "reap, classify by signal\nor exit status" {class: call-new}
+  s -> c: "gRPC FailJob(gen 1, signal, retryable)\ntens of ms after the crash" {class: fail}
+}
+
+unknown: "If an external intent is open instead" {
+  s -> c: "gRPC MarkJobUnknown(gen 1):\nno automatic retry" {class: fail}
+}
+
+retry: "2. Retry, bounded by max_attempts and stall_limit" {
+  c -> c: "PENDING, or FAILED\nwhen a bound is hit" {class: call-mod}
+  s -> c: "gRPC AcquireJob\n(this or another worker)" {class: call}
+  c -> s: "Assignment (gen 2, checkpoint refs)" {class: call-mod}
+  s -> t2: "posix_spawn + assignment frame" {class: call-new}
+  t2 -> vol: "load and verify checkpoint" {class: call-new}
+  t2."resume from step k + 1" {class: new}
+}

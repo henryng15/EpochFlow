@@ -196,6 +196,40 @@ See [invariants.md](invariants.md).
 - `LocalRunner::Stop` and worker shutdown wait for the in-flight job; a task
   that ignores its stop token can delay shutdown indefinitely.
 
+## Planned evolution (proposed, not implemented)
+
+Nothing in this section exists in the code yet; the sections above describe the
+implemented system. The starting point, with the limitations the two phases
+address, is [evolution-0-current](diagrams/evolution-0-current.svg). Colour and
+dash conventions: [diagrams/README.md](diagrams/README.md).
+
+### Phase A: checkpoints and resumable execution
+
+Workers save content-addressed checkpoints to a shared volume and commit them
+under the generation fence, so a later attempt resumes instead of restarting.
+
+![Proposed Phase A: blob store, checkpoint commit and blob garbage collection](diagrams/evolution-1-phase-a.svg)
+
+Flows: [checkpoint and recovery](diagrams/flow-checkpoint-recovery.svg),
+[stale worker rejection](diagrams/flow-stale-worker-rejection.svg).
+
+### Phase B: process isolation and enforced cancellation
+
+A supervisor in the worker runs each job in a separate task process, proxies its
+fenced requests, and kills it when the lease is lost.
+
+![Proposed Phase B: supervisor and an isolated task process](diagrams/evolution-2-phase-b.svg)
+
+Flows: [process isolation](diagrams/flow-process-isolation.svg),
+[cancellation](diagrams/flow-cancellation.svg),
+[crash recovery](diagrams/flow-crash-recovery.svg).
+
+### End state
+
+All processes, the protocols between them, and the data stores after both phases.
+
+![Proposed end-to-end architecture after Phases A and B](diagrams/evolution-3-final.svg)
+
 ## Related documents
 
 - [Invariants](invariants.md)

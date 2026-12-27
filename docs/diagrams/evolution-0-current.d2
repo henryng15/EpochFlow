@@ -1,59 +1,39 @@
 # Architecture before Phase A (implemented, Stage 0 baseline).
-# Colour legend shared by every evolution-*.d2 diagram:
-#   blue = existing, orange = modified, green = new, dashed border = proposed
-#   (not implemented), red = failure path or limitation.
+# Shared colours and legend: lib/evolution-style.d2
 # Render: scripts/render-diagrams.sh
-vars: {d2-config: {layout-engine: elk}}
-direction: right
+...@lib/evolution-style
 
-classes: {
-  existing: {style: {fill: "#e7f5ff"; stroke: "#1c7ed6"}}
-  limit: {style: {fill: "#ffe3e3"; stroke: "#e03131"; font-color: "#c92a2a"}}
-  store: {shape: cylinder; style: {fill: "#e7f5ff"; stroke: "#1c7ed6"}}
-}
+title: "Today: implemented architecture and the two limitations Phases A and B address" {class: title}
+direction: down
 
-legend: "Legend" {
-  grid-columns: 1
-  e: "existing" {class: existing}
-  m: "modified" {style: {fill: "#ffe8cc"; stroke: "#e8590c"}}
-  n: "new" {style: {fill: "#d3f9d8"; stroke: "#2f9e44"}}
-  p: "proposed" {style: {fill: "#ffffff"; stroke-dash: 5}}
-  f: "failure / limitation" {class: limit}
-}
-
-cli: "epochflowctl\n(process)" {class: existing}
-
-coord: "Coordinator process" {
-  direction: down
-  svc: "CoordinatorService\none store call per RPC" {class: existing}
-  rec: "Reclaimer thread\nexpired lease -> PENDING / FAILED" {class: existing}
-  pgs: "PgJobStore\nconnection pool (P)" {class: existing}
-  svc -> pgs
-  rec -> pgs
-}
-
-db: "PostgreSQL\njobs · job_attempts\noperations · ledger_entries" {class: store}
+cli: "epochflowctl\n(client process)" {class: existing}
 
 worker: "Worker process (one job at a time)" {
-  direction: down
-  loop: "Worker loop\npoll -> run -> report" {class: existing}
-  keeper: "LeaseKeeper thread\nrenew every lease/3" {class: existing}
+  class: process
+  loop: "Worker loop\npoll, run, report" {class: existing}
+  keeper: "LeaseKeeper thread\nstarted by the loop" {class: existing}
   task: "Task handler (same process)\necho · payment · external" {class: existing}
-  loop -> keeper: "start"
-  loop -> task: "call with stop token"
-  keeper -> task: "lease lost:\nrequest stop" {style.stroke-dash: 3}
+  loop -> task: "call with\nstop token" {class: call}
+  keeper -> task: "lease lost:\nrequest stop" {class: call}
+  gaps: "Limitation A: no checkpoint, a retry restarts from scratch\nLimitation B: no isolation, a crash kills the worker; cancel is only a request" {class: limit}
+  task -- gaps {class: fail-now}
 }
 
-provider: "Provider simulator\n(file log, no idempotency key)" {class: existing}
+coord: "Coordinator process" {
+  class: process
+  svc: "CoordinatorService\none store call per RPC" {class: existing}
+  rec: "Reclaimer thread\nexpired lease: PENDING / FAILED" {class: existing}
+  pgs: "PgJobStore\nconnection pool" {class: existing}
+  svc -> pgs {class: call}
+  rec -> pgs {class: call}
+}
 
-cli -> coord.svc: "Submit / Get / Reconcile\ngRPC (HTTP/2, protobuf)"
-worker.loop -> coord.svc: "Acquire / Complete / Fail\ngRPC, generation on every call"
-worker.keeper -> coord.svc: "RenewLease\ngRPC"
-worker.task -> coord.svc: "ApplyLedger / BeginExternal\nConfirmExternal (fenced)"
-coord.pgs -> db: "SQL transactions\n(libpq)"
-worker.task -> provider: "charge"
+db: "PostgreSQL\njobs · job_attempts\noperations · ledger_entries" {class: [store; existing]}
+provider: "Provider simulator\nfile log, no idempotency key" {class: existing}
 
-gap1: "Limitation A\nA retry restarts the job from scratch:\nno checkpoint, all progress lost" {class: limit}
-gap2: "Limitation B\nTask runs inside the worker: a crash kills the worker,\nand cancellation is only a request (stop token)" {class: limit}
-gap1 -> worker.task {style.stroke-dash: 3; style.stroke: "#e03131"}
-gap2 -> worker.task {style.stroke-dash: 3; style.stroke: "#e03131"}
+cli -> coord.svc: "gRPC: Submit,\nGet, Reconcile" {class: call}
+worker.loop -> coord.svc: "gRPC: Acquire, Complete,\nFail, MarkUnknown" {class: call}
+worker.task -> coord.svc: "gRPC: ApplyLedger,\nBegin / ConfirmExternal" {class: call}
+worker.keeper -> coord.svc: "gRPC: RenewLease\nevery lease/3" {class: call}
+coord.pgs -> db: "SQL transactions (libpq)" {class: call}
+worker.task -> provider: "charge" {class: call}

@@ -1,0 +1,43 @@
+# Checkpoint, worker death and resume. PROPOSED (Phase A), not implemented.
+# Shared legend: lib/evolution-style.d2. Render: scripts/render-diagrams.sh
+...@lib/evolution-style
+
+title: "Checkpoint and recovery (proposed design, not implemented)" {class: title}
+shape: sequence_diagram
+
+a: "Worker A\nprocess" {class: modified}
+c: "Coordinator\nprocess" {class: modified}
+db: "PostgreSQL" {class: [store; modified]}
+vol: "Volume\n\"artifacts\"" {class: [directory; new]}
+b: "Worker B\n(replacement)" {class: modified}
+
+first: "1. Train and checkpoint" {
+  a -> c: "gRPC AcquireJob" {class: call}
+  c -> db: "SQL: RUNNING, generation 1" {class: call}
+  c -> a: "Assignment (gen 1, no checkpoint)" {class: call-mod}
+  a."train steps 1..k" {class: modified}
+  a -> vol: "temp (O_EXCL), write, fdatasync" {class: call-new}
+  a -> vol: "rename to sha256/xx/, fsync dir" {class: call-new}
+  a -> c: "gRPC CommitCheckpoint\n(job, gen 1, step k, digest, size)" {class: call-new}
+  c -> db: "SQL: fenced insert checkpoint,\nprogress_step = k" {class: call-new}
+  c -> a: "OK (durable before referenced)" {class: call-new}
+}
+
+death: "2. Worker dies" {
+  a."process dies (SIGKILL):\nrenewals stop" {class: limit}
+  c -> db: "reclaim: lease expired -> PENDING\n(checkpoints kept)" {class: fail}
+}
+
+resume: "3. Replacement resumes" {
+  b -> c: "gRPC AcquireJob" {class: call}
+  c -> db: "SQL: RUNNING, generation 2,\nread newest 2 refs (same tx)" {class: call-mod}
+  c -> b: "Assignment (gen 2, up to 2 refs)" {class: call-mod}
+  b -> vol: "read newest blob" {class: call-new}
+  b -> b: "verify size, SHA-256,\ncodec header" {class: call-new}
+  b -> vol: "bad or missing: try the older one" {class: fail}
+  b."none usable: start from scratch" {class: limit}
+  b."store root unusable: retryable\nfailure, never silent scratch" {class: limit}
+  b."resume from step k + 1\n(result equals an uninterrupted run)" {class: new}
+  b -> c: "gRPC CompleteJob(gen 2)" {class: call}
+  c -> db: "SQL: COMPLETED" {class: call}
+}

@@ -1,0 +1,44 @@
+# After Phase B: process isolation and enforced cancellation, on top of Phase A.
+# PROPOSED, not implemented. Colours are relative to Phase A; dashed means not
+# in the code today. Shared legend: lib/evolution-style.d2
+# Render: scripts/render-diagrams.sh
+...@lib/evolution-style
+
+title: "Phase B: process isolation and enforced cancellation (proposed design, not implemented)" {class: title}
+direction: down
+
+worker: "Worker process (child subreaper)" {
+  class: process-mod
+  loop: "Worker loop\npoll, run, report" {class: existing}
+  keeper: "LeaseKeeper thread\nlease lost: eventfd" {class: modified}
+  sup: "Supervisor\npoll: pidfd, IPC, eventfd\nflag --isolation=process|thread" {class: new}
+  loop -> sup: "run one job" {class: call-new}
+  keeper -> sup: "eventfd:\nlease lost" {class: call-new}
+}
+
+task: "Task process (isolated child: own group, rlimits)" {
+  class: process-new
+  box: "epochflow-task binary, no gRPC\nown process group, rlimits,\nPDEATHSIG, non-dumpable" {class: new}
+  ipc: "IpcWorkSource\none request at a time" {class: new}
+  handler: "Task handler\necho · payment · external · train" {class: modified}
+  blob: "FsBlobStore\ncheckpoint save / load" {class: existing-p}
+  handler -> ipc: "fenced\noperations" {class: call-new}
+  handler -> blob: "state" {class: call-p}
+}
+
+coord: "Coordinator process (as after Phase A)" {
+  class: process-mod
+  svc: "CoordinatorService" {class: existing-p}
+}
+
+db: "PostgreSQL" {class: [store; existing-p]}
+vol: "Shared volume\n\"artifacts\"" {class: [directory; existing-p]}
+provider: "Provider simulator\nfile log" {class: existing}
+
+worker.sup -> task.ipc: "posix_spawn + pidfd_open\nframed protobuf, fd 3" {class: call-new}
+worker.loop -> coord.svc: "gRPC: Acquire" {class: call-p}
+worker.keeper -> coord.svc: "gRPC: RenewLease" {class: call}
+worker.sup -> coord.svc: "gRPC: proxied fenced RPCs\n+ Complete / Fail / Unknown" {class: call-new}
+coord.svc -> db: "SQL (libpq)" {class: call-p}
+task.blob -> vol: "filesystem" {class: call-p}
+task.handler -> provider: "charge" {class: call}

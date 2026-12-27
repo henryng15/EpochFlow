@@ -1,0 +1,36 @@
+# Enforced cancellation after lease loss. PROPOSED (Phase B), not implemented.
+# Shared legend: lib/evolution-style.d2. Render: scripts/render-diagrams.sh
+...@lib/evolution-style
+
+title: "Enforced cancellation on lease loss (proposed design, not implemented)" {class: title}
+shape: sequence_diagram
+
+c: "Coordinator\nprocess" {class: modified}
+k: "LeaseKeeper\n(Worker process)" {class: modified}
+s: "Supervisor\n(Worker process)" {class: new}
+t: "Task process group\n(child + descendants)" {class: new}
+
+today: "Today (implemented): cancellation is cooperative" {
+  k."request_stop() on a stop token; a handler\nthat ignores it keeps running" {class: limit}
+}
+
+lost: "Proposed: lease lost" {
+  k -> c: "gRPC RenewLease" {class: call}
+  c -> k: "FAILED_PRECONDITION or RPC error" {class: fail-now}
+  k -> s: "write eventfd" {class: call-new}
+  s -> s: "refuse new fenced requests;\nstill forward ConfirmExternal" {class: call-new}
+}
+
+kill: "Escalation" {
+  s -> t: "SIGTERM to the process group" {class: fail}
+  t."1 s grace period" {class: new}
+  s -> t: "SIGKILL to the process group" {class: fail}
+  t -> s: "pidfd readable" {class: call-new}
+  s -> s: "wait4, then waitid(P_PGID)\nuntil ECHILD" {class: call-new}
+  s."no report: the generation\nis already stale" {class: limit}
+}
+
+other: "Different case: abnormal exit while the lease is still held (e.g. task timeout)" {
+  s -> c: "external intent open:\ngRPC MarkJobUnknown(generation)" {class: fail}
+  s -> c: "otherwise:\ngRPC FailJob(retryable, reason)" {class: fail}
+}

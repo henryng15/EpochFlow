@@ -22,10 +22,22 @@ Hand-drawn-style diagrams used by the README and `docs/architecture.md`. Each
 | `external-summary.d2` | A compact external effect path for the README |
 | `roadmap.d2` | Version 1 milestones and Phase 2 |
 | `evolution-0-current.d2` | Architecture before Phase A, with the limitations Phases A and B address |
+| `evolution-1-phase-a.d2` | Proposed: checkpoints and resumable execution |
+| `evolution-2-phase-b.d2` | Proposed: process isolation and enforced cancellation, on top of Phase A |
+| `evolution-3-final.d2` | Proposed: end-to-end processes, protocols and data stores |
+| `flow-checkpoint-recovery.d2` | Proposed: checkpoint, worker death, verified resume |
+| `flow-stale-worker-rejection.d2` | Proposed: stale checkpoint, ledger and completion requests rejected |
+| `flow-process-isolation.d2` | Proposed: one job in an isolated task process (process group, rlimits; no namespaces or seccomp) |
+| `flow-cancellation.d2` | Proposed: lease loss to process group kill and reap |
+| `flow-crash-recovery.d2` | Proposed: task crash, immediate failure report, resume |
 
-The `evolution-*.d2` diagrams share one colour legend: blue is existing,
-orange modified, green new, a dashed border marks a proposed (not yet
-implemented) component, and red marks a failure path or limitation.
+The `evolution-*.d2` diagrams and the proposed `flow-*.d2` diagrams share one
+style, [lib/evolution-style.d2](lib/evolution-style.d2), which holds the classes
+and the legend: blue is existing, orange modified, green new, a dashed border or
+line marks something proposed (not yet implemented), and red marks a failure
+path or limitation. Colours are relative to today, except in
+`evolution-2-phase-b.d2`, where they are relative to Phase A, so blue dashed
+means "planned in Phase A, unchanged by Phase B".
 
 ## Prerequisites
 
