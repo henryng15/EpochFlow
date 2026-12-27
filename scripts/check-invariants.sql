@@ -130,6 +130,16 @@ violations AS (
   FROM checkpoints GROUP BY job_id HAVING count(*) > 2
 
   UNION ALL
+  -- I12: fail and reclaim never leave a job runnable once its consecutive
+  -- attempts without progress reach its limit (NULL means max_attempts).
+  SELECT 'I12 stall limit reached but job still runnable', 'job ' || job_id,
+         format('state=%s stalled_attempts=%s limit=%s',
+                state, stalled_attempts, coalesce(stall_limit, max_attempts))
+  FROM jobs
+  WHERE state IN ('PENDING', 'RUNNING')
+    AND stalled_attempts >= coalesce(stall_limit, max_attempts)
+
+  UNION ALL
   -- I13: nothing was checkpointed past an intent that is still unresolved. Both
   -- timestamps are clock_timestamp() taken while holding the job-row lock
   -- (CommitCheckpoint FOR UPDATE, BeginExternal FOR SHARE, which conflict), so

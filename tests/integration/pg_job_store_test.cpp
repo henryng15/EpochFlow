@@ -738,6 +738,8 @@ TEST_F(PgJobStoreTest, MigrationFiveKeepsExistingRows) {
   EXPECT_EQ(job->payload, "old");
   EXPECT_EQ(job->state, JobState::kRunning);
   EXPECT_FALSE(job->progress_step.has_value());
+  EXPECT_EQ(job->stall_limit, 3);
+  EXPECT_EQ(job->stalled_attempts, 0);
   EXPECT_EQ(store.CommitCheckpoint(1, 1, 10, kDigest, 100), CommitStatus::kAccepted);
   EXPECT_EQ(InvariantViolations(Dsn()), std::vector<std::string>{});
 }
@@ -808,6 +810,33 @@ TEST_F(PgJobStoreTest, InvariantCheckerReportsCheckpointViolations) {
   EXPECT_TRUE(has("I9 more than two checkpoints" + job(crowded) + "3 rows"));
   EXPECT_TRUE(has("I13 checkpoint while external operation unresolved" + job(uncertain) +
                   "step 5 created after operation charge-1, still STARTED"));
+}
+
+TEST_F(PgJobStoreTest, InvariantCheckerReportsStallLimitViolations) {
+  MigrateDatabase(Dsn());
+  PgJobStore store{Dsn()};
+  const JobId running = store.Submit({"running", 3, 1});
+  const JobId pending = store.Submit({"pending", 3});
+  ASSERT_EQ(store.Acquire("w", seconds{30})->job_id, running);
+  const auto a = store.Acquire("w", seconds{30});
+  ASSERT_EQ(a->job_id, pending);
+  ASSERT_EQ(store.Fail(pending, a->generation, "boom", true), CommitStatus::kAccepted);
+  ASSERT_EQ(InvariantViolations(Dsn()), std::vector<std::string>{});
+  {
+    // Forge what a store that re-queued past the limit would leave behind.
+    pqxx::connection conn{Dsn()};
+    pqxx::work tx{conn};
+    tx.exec("UPDATE jobs SET stalled_attempts = 1 WHERE job_id = $1", pqxx::params{running});
+    tx.exec("UPDATE jobs SET stall_limit = 1 WHERE job_id = $1", pqxx::params{pending});
+    tx.commit();
+  }
+
+  EXPECT_EQ(InvariantViolations(Dsn()),
+            (std::vector<std::string>{
+                "I12 stall limit reached but job still runnable|job " + std::to_string(running) +
+                    "|state=RUNNING stalled_attempts=1 limit=1",
+                "I12 stall limit reached but job still runnable|job " + std::to_string(pending) +
+                    "|state=PENDING stalled_attempts=1 limit=1"}));
 }
 
 }  // namespace
