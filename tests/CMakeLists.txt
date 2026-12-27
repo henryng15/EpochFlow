@@ -71,6 +71,13 @@ add_test(NAME e2e.restart
   COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/e2e/restart_test.sh ${PROJECT_BINARY_DIR}/bin)
 set_tests_properties(e2e.restart PROPERTIES LABELS "e2e;db" TIMEOUT 120 SKIP_RETURN_CODE 77)
 
+# SIGKILL of a train worker after a checkpoint: another worker resumes and gets
+# the digest of an uninterrupted run. Same prerequisites as e2e.restart.
+add_test(NAME e2e.checkpoint_resume
+  COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/e2e/checkpoint_resume_test.sh ${PROJECT_BINARY_DIR}/bin)
+set_tests_properties(e2e.checkpoint_resume PROPERTIES
+  LABELS "e2e;db" TIMEOUT 120 SKIP_RETURN_CODE 77)
+
 # Fault injection with real processes and PostgreSQL (Python standard library
 # unittest). Exits 77 (skipped) without EPOCHFLOW_DSN or psql. Labels "faults",
 # "db".
