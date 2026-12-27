@@ -24,18 +24,25 @@ own monotonic clock, so worker and coordinator clocks need not agree.
 
 | RPC | Effect | Retry after ambiguous outcome |
 | --- | --- | --- |
-| `SubmitJob` | New `PENDING` job; `max_attempts` 0 means default 3 | **Not idempotent**: may create a duplicate job |
+| `SubmitJob` | New `PENDING` job; `max_attempts` 0 means default 3, `stall_limit` 0 means `max_attempts` | **Not idempotent**: may create a duplicate job |
 | `GetJob` | Read a job snapshot | Safe |
 | `AcquireJob` | Oldest `PENDING` job becomes `RUNNING` with generation + 1; empty response if none | May assign a second job; the orphan is reclaimed after its lease |
 | `RenewLease` | Lease deadline = now + lease | Safe |
 | `CompleteJob` | `RUNNING` to `COMPLETED` | Safe: a duplicate with the same result returns `OK` |
-| `FailJob` | Re-queue (retryable, attempts left), else `FAILED`, or `UNKNOWN` if the job has an unconfirmed external operation | Safe: final failure duplicate returns `OK`; re-queued duplicate returns `FAILED_PRECONDITION` |
+| `FailJob` | Re-queue (retryable, attempts left, stall limit not reached), else `FAILED`, or `UNKNOWN` if the job has an unconfirmed external operation | Safe: final failure duplicate returns `OK`; re-queued duplicate returns `FAILED_PRECONDITION` |
 | `ApplyLedgerOperation` | Ledger entry once per `operation_id` (fenced); returns `entry_id`, `deduplicated` | Safe: returns the original entry |
 | `BeginExternalOperation` | Records intent (fenced); returns `START`, `IN_DOUBT`, or `CONFIRMED` (+ confirmation) | Safe within the same attempt (`START` again) |
 | `ConfirmExternalOperation` | Stores the provider's confirmation (not fenced) | Safe: same confirmation returns `OK` |
 | `CommitCheckpoint` | Records that a stored blob holds the job's state after `step` (fenced) | Safe: an identical commit returns `OK` |
 | `MarkJobUnknown` | `RUNNING` to `UNKNOWN` (fenced) | Safe: same reason returns `OK` |
 | `ReconcileJob` | Operator: `UNKNOWN` to `COMPLETED`/`FAILED` with `detail`; with `operation_id`, the job's external operation becomes `CONFIRMED`/`FAILED` in the same transaction | Safe: same decision returns `OK` |
+
+**Retry limits.** `Job.stall_limit` is the effective limit on consecutive
+attempts that end (failure or lease expiry) without committing a step above
+`progress_step`; `stalled_attempts` is the current count and `progress_step` is
+0 until the first checkpoint. A job stopped by this limit has the same state and
+`error` as one that ran out of attempts; compare the counters to tell them apart
+(invariant I12).
 
 **External operation states:** `START` means call the provider, then confirm;
 `IN_DOUBT` means another attempt recorded the intent and never confirmed, so
@@ -72,7 +79,7 @@ No worker saves checkpoints yet (Phase A Story 4.2).
 | Code | Meaning | Worker action |
 | --- | --- | --- |
 | `OK` | Applied, or identical duplicate recognized | Continue |
-| `INVALID_ARGUMENT` | Malformed request (negative `max_attempts`, empty `worker_id` or `operation_id`, non-terminal reconcile outcome) | Fix the request |
+| `INVALID_ARGUMENT` | Malformed request (negative `max_attempts` or `stall_limit`, empty `worker_id` or `operation_id`, non-terminal reconcile outcome) | Fix the request |
 | `NOT_FOUND` | Unknown job id (reconcile: or unknown `operation_id`) | Drop |
 | `FAILED_PRECONDITION` | Stale assignment: job not `RUNNING` with this generation (reconcile: job not `UNKNOWN`, or no `operation_id` while the job has an unconfirmed external operation) | **Stop work, discard result** |
 | `ALREADY_EXISTS` | Duplicate of the finishing request with different content, or an `operation_id` reused with different content or kind (reconcile: not this job's external operation, or the decision contradicts its recorded confirmation) | Drop; outcome unchanged; for operations, fail the job without retry |

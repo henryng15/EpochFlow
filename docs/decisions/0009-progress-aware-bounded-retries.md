@@ -5,6 +5,11 @@
 Accepted (2026-12-27). Proposed the same day; open questions OQ-1 to OQ-7
 were decided by the project owner before acceptance.
 
+Implemented in both stores (migration `0006_stall_limit.sql`) and exposed as
+`SubmitJobRequest.stall_limit` and `epochflowctl submit --stall-limit`. No
+shipped task commits checkpoints yet, so until it does every attempt counts as
+stalled.
+
 ## Context
 
 `max_attempts` counts every assignment. With checkpoints, a long job can

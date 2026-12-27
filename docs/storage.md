@@ -18,10 +18,11 @@ handling. It also covers the artifact store that holds checkpoint bytes.
 
 ### Schema
 
-Five migrations: `0001_jobs.sql` (jobs), `0002_operations.sql` (operations
+Six migrations: `0001_jobs.sql` (jobs), `0002_operations.sql` (operations
 and ledger), `0003_job_attempts.sql` (attempt trace),
 `0004_operation_reconciliation.sql` (operator-resolved external operations),
-`0005_checkpoints.sql` (checkpoint references and the progress mark).
+`0005_checkpoints.sql` (checkpoint references and the progress mark),
+`0006_stall_limit.sql` (stall limit and counter).
 
 **`jobs`**
 
@@ -35,11 +36,14 @@ and ledger), `0003_job_attempts.sql` (attempt trace),
 | `payload`, `result` | `BYTEA` | Input; output once `COMPLETED` (never changed afterwards) |
 | `error` | `TEXT` | Most recent failure or recovery reason |
 | `progress_step`, `progress_generation` | `BIGINT` | Largest step ever checkpointed and the generation that last raised it; both `NULL` until the first commit, never lowered |
+| `stall_limit` | `INTEGER` | Consecutive attempts allowed to end without raising `progress_step`; `NULL` means `max_attempts` |
+| `stalled_attempts` | `INTEGER` | Consecutive such attempts so far, counted by fail and reclaim |
 | `created_at`, `updated_at` | `TIMESTAMPTZ` | Bookkeeping |
 
 `CHECK` constraints reject rows no valid transition can produce: a lease
 without `RUNNING` (or the reverse), a result without `COMPLETED`, attempts
-above the limit, a non-`PENDING` job with generation 0, unknown states. Partial
+above the limit, a stall limit below 1 or a stall counter outside `0..attempts`,
+a non-`PENDING` job with generation 0, unknown states. Partial
 indexes serve the two hot queries: `PENDING` by id (acquire) and `RUNNING` by
 deadline (reclaim).
 
@@ -117,8 +121,8 @@ isolation:
 | ReferencedDigests | `SELECT DISTINCT digest FROM checkpoints` in a read transaction |
 | CommitCheckpoint | Fenced `SELECT ... FOR UPDATE` on the job, then, each in its own statement: identical row (accepted), `STARTED` external operation (conflict), newest row of this generation with `step <=` it (conflict), `DELETE` rows with `step >=` it, `INSERT`, delete all but the newest two, raise `progress_step` if higher |
 | Complete | Fenced `UPDATE ... SET state='COMPLETED', result=$3`, clear lease |
-| Fail | Fenced `SELECT ... FOR UPDATE`, then a second statement `UPDATE ... SET state`: `PENDING` if retryable with attempts left, else `UNKNOWN` if the job has a `STARTED` external operation, else `FAILED` |
-| Reclaim | `SELECT job_id ... WHERE state='RUNNING' AND lease_until < now() FOR UPDATE SKIP LOCKED` (a row in use waits for the next pass), then a second statement updating those rows: `PENDING` with attempts left, else `UNKNOWN` (`STARTED` external operation) or `FAILED` |
+| Fail | Fenced `SELECT ... FOR UPDATE`, then a second statement `UPDATE ... SET state`: `PENDING` if retryable and both limits allow another attempt, else `UNKNOWN` if the job has a `STARTED` external operation, else `FAILED`; the same `UPDATE` sets `stalled_attempts` |
+| Reclaim | `SELECT job_id ... WHERE state='RUNNING' AND lease_until < now() FOR UPDATE SKIP LOCKED` (a row in use waits for the next pass), then a second statement updating those rows: `PENDING` if both limits allow it, else `UNKNOWN` (`STARTED` external operation) or `FAILED`, setting `stalled_attempts` |
 | MarkUnknown | Fenced `UPDATE ... SET state='UNKNOWN', error=$3`, clear lease |
 | Reconcile | `UPDATE ... WHERE job_id=$1 AND state='UNKNOWN' AND NOT EXISTS (a STARTED external operation of this job)` to `COMPLETED` (result) or `FAILED` (error) |
 | ReconcileExternal | One transaction: `SELECT ... FOR UPDATE` on the job, then on the operation (the only path holding both, so no lock-order cycle); check ownership and states; `UPDATE operations` to `CONFIRMED`/`FAILED` with the evidence and `reconciled_at`; `UPDATE jobs` to `COMPLETED`/`FAILED`. Any error rolls both back |
@@ -137,6 +141,28 @@ the job. Under `READ COMMITTED`, one `UPDATE` that waited for that lock would
 re-read only the job row and test `operations` with its older snapshot. Locking
 first and deciding in a new statement sees every committed intent, so a job is
 never `FAILED` with one (invariant I5).
+
+**Stall accounting (invariant I12, [ADR 0009](decisions/0009-progress-aware-bounded-retries.md)).**
+An attempt that ends by fail or reclaim resets `stalled_attempts` to 0 if it
+raised the progress mark (`progress_generation = generation`), and otherwise
+adds one, including when the job has no checkpoint (`NULL`) or the attempt only
+committed at or below the mark:
+
+```sql
+CASE WHEN progress_generation IS NOT DISTINCT FROM generation
+     THEN 0 ELSE stalled_attempts + 1 END
+```
+
+The job is re-queued only if `attempts < max_attempts` and that new count is
+below `coalesce(stall_limit, max_attempts)` (fail also needs a retryable
+failure). `SET` expressions of one `UPDATE` see the old row, so the `state` and
+`error` expressions repeat the `CASE`. It runs in the second statement
+described above, under the job-row lock, so it cannot race a commit; a rejected
+or duplicate report matches no row and counts nothing. `MarkUnknown`, complete,
+and reconciliation leave the counter unchanged. A stall termination adds
+nothing to `error`, because duplicate final failures are recognized by exact
+text; a reclaim that stops on the stall limit therefore also records
+`lease expired; no attempts left`.
 
 **Checkpoint refs on acquire.** The claim returns `progress_step`; only when it
 is not `NULL` does the same transaction read the job's two newest checkpoint
@@ -204,6 +230,12 @@ need no backfill. `ADD CONSTRAINT progress_valid` scans `jobs` under `ACCESS
 EXCLUSIVE`, which is acceptable at this project's scale; if `jobs` grows large
 enough for that pause to matter, use `NOT VALID` then `VALIDATE`, with one
 transaction per migration.
+
+**Upgrading to version 6.** Restart coordinators with the new binary, which
+migrates at startup. Existing rows keep their behaviour (`stall_limit` `NULL`,
+counter 0) and need no backfill. A coordinator still running the old binary
+keeps working without stall accounting until restarted. `ADD CONSTRAINT
+stall_valid` scans `jobs` under `ACCESS EXCLUSIVE`, like `progress_valid`.
 
 **Rollback.** Migrations are forward-only, and an old binary refuses the newer
 schema on restart. Roll back by restoring a backup taken before the upgrade, or

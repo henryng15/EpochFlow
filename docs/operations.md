@@ -163,6 +163,8 @@ Do not build or run other heavy work meanwhile: it changes the numbers.
 | worker | `--rpc-timeout-ms` | 5000 | Deadline per RPC |
 | worker | `--idle-backoff-ms` | 200 | Wait when no job is available |
 | epochflowctl | `--coordinator` | `127.0.0.1:50051` | Coordinator address |
+| `epochflowctl submit` | `--max-attempts` | 0 | Attempts allowed; 0 = coordinator default (3) |
+| `epochflowctl submit` | `--stall-limit` | 0 | Attempts in a row that may end without new checkpoint progress; 0 = `max_attempts` |
 
 All binaries take `--help`. Exit status: 0 success, 1 runtime failure, 2 usage
 error.
@@ -173,6 +175,17 @@ renewal can take up to `rpc-timeout`, so it lands in time only if
 `lease / 3 + rpc-timeout < lease`, that is `--rpc-timeout-ms` below two thirds
 of `--lease-ms` (the defaults, 5000 and 10000, satisfy this). Leave headroom
 for slow networks.
+
+### Why a job stopped
+
+`epochflowctl get JOB_ID` prints `attempts`, `max_attempts`, `stall_limit`,
+`stalled_attempts`, and `progress_step` (empty if nothing was checkpointed). A
+`FAILED` or `UNKNOWN` job with `stalled_attempts >= stall_limit` and `attempts <
+max_attempts` was stopped by the stall limit; its `error` is the last failure
+reason (for an expired lease, `lease expired; no attempts left`). To give long
+jobs room for interruptions, submit a larger `--max-attempts` with a small
+`--stall-limit`. No shipped task commits checkpoints yet, so today every attempt
+counts as stalled.
 
 ### Artifact free-space reserve
 
