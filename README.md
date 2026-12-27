@@ -25,6 +25,9 @@ operation.
   stale worker cannot commit a result after a newer assignment exists.
 - **Idempotent operations:** retryable logical side effects use an operation ID
   so a retry returns the existing outcome instead of creating another one.
+- **Resumable execution:** a long task can save checkpoints, committed under
+  its generation, so a later attempt resumes instead of starting over
+  (`task=train`).
 - **Explicit uncertainty:** an unconfirmed external request is not automatically
   treated as failed. It may be marked `UNKNOWN` until reconciliation is possible.
 
@@ -37,8 +40,8 @@ effects it owns and makes unsupported external guarantees visible.
 One C++20 coordinator, independent C++20 workers, gRPC/Protobuf between them,
 and PostgreSQL for durable jobs, leases, generations, and operations. Job
 states: `PENDING`, `RUNNING`, `COMPLETED`, `FAILED`, `UNKNOWN`. Fault-injection
-tests cover crashes, pauses, duplicate delivery, coordinator restarts, and lost
-acknowledgements.
+tests cover crashes, pauses, duplicate delivery, coordinator restarts, lost
+acknowledgements, and damaged or missing checkpoints.
 
 Out of scope: multi-region consensus, autoscaling, Kubernetes scheduling,
 custom storage engines, and exactly-once guarantees for third-party APIs.
@@ -47,9 +50,10 @@ custom storage engines, and exactly-once guarantees for third-party APIs.
 
 EpochFlow has **one coordinator**, multiple independent worker processes and
 PostgreSQL. Workers pull jobs over gRPC; the database holds the durable state.
-The provider is a file-backed simulator for testing external effects.
+The provider is a file-backed simulator for testing external effects. With
+`--blob-dir`, a shared artifact directory holds checkpoint blobs.
 
-![Distributed deployment: client, coordinator, PostgreSQL and independent workers](docs/diagrams/architecture.svg)
+![Distributed deployment: client, coordinator, PostgreSQL, independent workers and the artifact directory](docs/diagrams/architecture.svg)
 
 ### What happens to one job?
 
@@ -122,7 +126,9 @@ the worker, coordinator, recovery and side-effect paths. Use
 | Status | What it means |
 | --- | --- |
 | **Done** | The job engine, PostgreSQL storage, lease recovery and fault-injection demo work. |
+| **Done** | Phase A: checkpoints, resumable execution, artifact garbage collection and the stall limit. |
 | **Done** | Uncertain external payments are held for review; an operator can record the confirmed outcome. |
+| **Proposed** | [Phase B](docs/architecture.md#planned-evolution-phase-b-proposed-not-implemented): process isolation and enforced cancellation. |
 | **Deferred** | A decision trace and an AI document-processing example. |
 
 See [Phase 2](docs/phase-2.md) for the detailed plan and evidence.
@@ -186,6 +192,21 @@ none, at 3.7 to 4.3 jobs/s in both modes. A few runs in both modes end with one
 job `FAILED` after its three attempts were all interrupted. See the summary for
 p95, spread, and limitations.
 
+### Checkpoints (Phase A)
+
+Same laptop, Release build, persistent PostgreSQL
+([methodology](docs/benchmarks/phase-a/methodology.md)). Many runs were flagged
+as having other CPU load on the host.
+
+- **Faults:** 300 of 300 fault-injection runs passed
+  ([E-A4](docs/benchmarks/phase-a/e-a4/summary.md); 73 flagged).
+- **No checkpointing:** echo throughput relative to the pre-Phase-A build
+  (`e077807`) had a median paired ratio of 1.006 with 1 worker and 0.995 with 16
+  (5 repetitions each; 10 of 20 runs flagged, including every 16-worker run;
+  [E-A0](docs/benchmarks/phase-a/e-a0/summary.md)).
+- **Checkpoint overhead, recovery and goodput** (E-A1 to E-A3): results are
+  recorded in the [Phase A summary](docs/benchmarks/phase-a/summary.md).
+
 ## Quick start
 
 Requires Ubuntu 24.04 (or WSL2), Docker, and the apt packages listed in
@@ -233,6 +254,7 @@ runbook, and the benchmark.
 - [Phase 2](docs/phase-2.md): confirmation and reconciliation fixes, benchmark matrix
 - [Benchmark results](docs/benchmarks/phase-2/summary.md): Phase 2 matrix, raw runs, environment
 - [Stage 0 capacity](docs/benchmarks/stage-0/summary.md): dispatch capacity and bottleneck
+- [Phase A results](docs/benchmarks/phase-a/summary.md): acceptance criteria, faults, capacity
 - [Decisions](docs/decisions/): ADRs
 - [Diagrams](docs/diagrams/README.md): D2 sources and how to re-render them
 
