@@ -41,6 +41,14 @@ bool CountStall(JobRecord& job) {
   return job.attempts < job.max_attempts && job.stalled_attempts < job.stall_limit;
 }
 
+// What a job ended by the stall limit, with attempts left, adds to its error;
+// empty otherwise. Stable once the job is terminal, so Fail can rebuild it to
+// recognize a duplicate.
+std::string StallNote(const JobRecord& job) {
+  if (job.attempts >= job.max_attempts || job.stalled_attempts < job.stall_limit) return {};
+  return std::string(kStallLimitNote) + std::to_string(job.stalled_attempts);
+}
+
 void ValidateLease(Duration lease) {
   if (lease <= Duration::zero()) throw std::invalid_argument("lease must be positive");
 }
@@ -128,12 +136,16 @@ CommitStatus InMemoryJobStore::Fail(JobId id, Generation generation, const std::
   if (it == jobs_.end()) return CommitStatus::kNotFound;
   JobRecord& job = it->second;
   if (job.state == JobState::kFailed && job.generation == generation) {
-    return job.error == reason ? CommitStatus::kAccepted : CommitStatus::kConflict;
+    // A non-retryable failure never carries the note, so both forms match.
+    return job.error == reason || job.error == reason + StallNote(job) ? CommitStatus::kAccepted
+                                                                       : CommitStatus::kConflict;
   }
   // A duplicate of the failure that parked the job UNKNOWN.
   if (job.state == JobState::kUnknown && job.generation == generation) {
-    return job.error == reason + std::string(kUnconfirmedSuffix) ? CommitStatus::kAccepted
-                                                                 : CommitStatus::kConflict;
+    const std::string suffix{kUnconfirmedSuffix};
+    return job.error == reason + suffix || job.error == reason + StallNote(job) + suffix
+               ? CommitStatus::kAccepted
+               : CommitStatus::kConflict;
   }
   if (!IsCurrentAssignment(job, generation)) return CommitStatus::kStale;
   const bool may_requeue = CountStall(job);
@@ -144,7 +156,8 @@ CommitStatus InMemoryJobStore::Fail(JobId id, Generation generation, const std::
                     : park  ? JobState::kUnknown
                             : JobState::kFailed);
   if (requeue) pending_.insert(id);
-  job.error = park ? reason + std::string(kUnconfirmedSuffix) : reason;
+  job.error = retryable && !requeue ? reason + StallNote(job) : reason;
+  if (park) *job.error += kUnconfirmedSuffix;
   ReleaseLease(job);
   return CommitStatus::kAccepted;
 }
@@ -366,7 +379,10 @@ std::size_t InMemoryJobStore::ReclaimExpired() {
                       : park  ? JobState::kUnknown
                               : JobState::kFailed);
     if (requeue) pending_.insert(id);
-    job.error = requeue ? "lease expired" : "lease expired; no attempts left";
+    job.error = "lease expired";
+    if (!requeue) {
+      *job.error += job.attempts < job.max_attempts ? StallNote(job) : "; no attempts left";
+    }
     if (park) *job.error += kUnconfirmedSuffix;
     ReleaseLease(job);
     ++reclaimed;

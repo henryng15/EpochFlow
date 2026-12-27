@@ -40,8 +40,8 @@ own monotonic clock, so worker and coordinator clocks need not agree.
 **Retry limits.** `Job.stall_limit` is the effective limit on consecutive
 attempts that end (failure or lease expiry) without committing a step above
 `progress_step`; `stalled_attempts` is the current count and `progress_step` is
-0 until the first checkpoint. A job stopped by this limit has the same state and
-`error` as one that ran out of attempts; compare the counters to tell them apart
+0 until the first checkpoint. A job stopped by this limit while it still had
+attempts says `stall limit reached, attempts without progress: N` in `error`
 (invariant I12).
 
 **External operation states:** `START` means call the provider, then confirm;

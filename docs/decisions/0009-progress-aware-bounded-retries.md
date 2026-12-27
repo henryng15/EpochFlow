@@ -27,8 +27,10 @@ point every time many useless retries.
    max_attempts`, **and** `stalled_attempts < stall_limit`.
 4. A job that is not re-queued ends `FAILED`, or `UNKNOWN` if it owns a
    `STARTED` external operation (invariant I5).
-5. A stall termination **adds nothing to `error`**: duplicate final failures
-   are recognized by exact text. The counters and the log explain it.
+5. When the stall limit ends a job that still has attempts, `error` says so
+   (`...; stall limit reached, attempts without progress: N`). Duplicate final
+   failures are recognized by exact text, so the duplicate check rebuilds that
+   note from the terminal row's counters.
 
 ## Consequences
 

@@ -159,10 +159,20 @@ failure). `SET` expressions of one `UPDATE` see the old row, so the `state` and
 `error` expressions repeat the `CASE`. It runs in the second statement
 described above, under the job-row lock, so it cannot race a commit; a rejected
 or duplicate report matches no row and counts nothing. `MarkUnknown`, complete,
-and reconciliation leave the counter unchanged. A stall termination adds
-nothing to `error`, because duplicate final failures are recognized by exact
-text; a reclaim that stops on the stall limit therefore also records
-`lease expired; no attempts left`.
+and reconciliation leave the counter unchanged.
+
+When the stall limit ends a job that still has attempts (reclaim, or a
+retryable fail), `error` says so, with N the new count; the I5 suffix follows it
+for a job that ends `UNKNOWN`:
+
+- reclaim: `lease expired; stall limit reached, attempts without progress: N`
+- fail: `<reason>; stall limit reached, attempts without progress: N`
+
+If `max_attempts` is reached, also at the same time as the stall limit, the text
+is unchanged (`lease expired; no attempts left`, or the bare reason), and a
+non-retryable failure records its bare reason. Duplicate final failures are
+recognized by exact text, so `Fail` rebuilds the note from the terminal row's
+counters and accepts the stored error with or without it.
 
 **Checkpoint refs on acquire.** The claim returns `progress_step`; only when it
 is not `NULL` does the same transaction read the job's two newest checkpoint

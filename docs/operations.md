@@ -180,11 +180,11 @@ for slow networks.
 
 `epochflowctl get JOB_ID` prints `attempts`, `max_attempts`, `stall_limit`,
 `stalled_attempts`, and `progress_step` (empty if nothing was checkpointed). A
-`FAILED` or `UNKNOWN` job with `stalled_attempts >= stall_limit` and `attempts <
-max_attempts` was stopped by the stall limit; its `error` is the last failure
-reason (for an expired lease, `lease expired; no attempts left`). To give long
-jobs room for interruptions, submit a larger `--max-attempts` with a small
-`--stall-limit`. No shipped task commits checkpoints yet, so today every attempt
+job stopped by the stall limit while it still had attempts says `stall limit
+reached, attempts without progress: N` in `error`, after the failure reason or
+`lease expired`.
+To give long jobs room for interruptions, submit a larger `--max-attempts` with
+a small `--stall-limit`. No shipped task commits checkpoints yet, so today every attempt
 counts as stalled.
 
 ### Artifact free-space reserve

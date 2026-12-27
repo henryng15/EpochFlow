@@ -1196,6 +1196,11 @@ TEST_P(JobStoreContractTest, SharedDigestStaysReferenced) {
 
 // --- Stall limit (I12) --------------------------------------------------------
 
+// Added to the error when the stall limit, not max_attempts, ends a job.
+std::string StallNote(int stalled) {
+  return "; stall limit reached, attempts without progress: " + std::to_string(stalled);
+}
+
 JobId SubmitStallLimited(JobStore& store, int max_attempts, int stall_limit) {
   return store.Submit(JobSpec{"train", max_attempts, stall_limit});
 }
@@ -1240,7 +1245,7 @@ TEST_P(JobStoreContractTest, StallLimitStopsRetries) {
   EXPECT_EQ(job->state, JobState::kFailed);
   EXPECT_EQ(job->attempts, 2);
   EXPECT_EQ(job->stalled_attempts, 2);
-  EXPECT_EQ(job->error, "lease expired; no attempts left");
+  EXPECT_EQ(job->error, "lease expired" + StallNote(2));
   EXPECT_FALSE(store().Acquire("w3", kLease).has_value());
 
   // Reported failures count the same way.
@@ -1251,6 +1256,13 @@ TEST_P(JobStoreContractTest, StallLimitStopsRetries) {
   }
   EXPECT_EQ(store().Get(reported)->state, JobState::kFailed);
   EXPECT_EQ(store().Get(reported)->attempts, 2);
+  EXPECT_EQ(store().Get(reported)->error, "boom" + StallNote(2));
+
+  // With both limits reached at once, max_attempts is the reason.
+  const JobId both = SubmitStallLimited(store(), 1, 1);
+  const auto last = store().Acquire("w1", kLease);
+  ASSERT_EQ(store().Fail(both, last->generation, "boom", true), CommitStatus::kAccepted);
+  EXPECT_EQ(store().Get(both)->error, "boom");
 
   // A non-retryable failure is terminal whatever the counters say.
   const JobId fatal = SubmitStallLimited(store(), 10, 5);
@@ -1260,6 +1272,15 @@ TEST_P(JobStoreContractTest, StallLimitStopsRetries) {
   job = store().Get(fatal);
   EXPECT_EQ(job->state, JobState::kFailed);
   EXPECT_EQ(job->stalled_attempts, 0);
+
+  // Its own reason ends it, even on the attempt that also reaches the limit.
+  const JobId stalled_fatal = SubmitStallLimited(store(), 10, 1);
+  const auto b = store().Acquire("w1", kLease);
+  ASSERT_EQ(store().Fail(stalled_fatal, b->generation, "bad payload", false),
+            CommitStatus::kAccepted);
+  EXPECT_EQ(store().Get(stalled_fatal)->error, "bad payload");
+  EXPECT_EQ(store().Fail(stalled_fatal, b->generation, "bad payload", false),
+            CommitStatus::kAccepted);
 }
 
 TEST_P(JobStoreContractTest, ProgressResetsStallCount) {
@@ -1315,9 +1336,9 @@ TEST_P(JobStoreContractTest, StallTerminationWithStartedOperationIsUnknown) {
   Expire(harness());
 
   EXPECT_EQ(store().Get(reported)->state, JobState::kUnknown);
-  EXPECT_EQ(store().Get(reported)->error, "boom" + kUnconfirmedSuffix);
+  EXPECT_EQ(store().Get(reported)->error, "boom" + StallNote(1) + kUnconfirmedSuffix);
   EXPECT_EQ(store().Get(expired)->state, JobState::kUnknown);
-  EXPECT_EQ(store().Get(expired)->error, "lease expired; no attempts left" + kUnconfirmedSuffix);
+  EXPECT_EQ(store().Get(expired)->error, "lease expired" + StallNote(1) + kUnconfirmedSuffix);
   EXPECT_EQ(store().Get(expired)->stalled_attempts, 1);
 }
 
@@ -1334,7 +1355,7 @@ TEST_P(JobStoreContractTest, RetriedFinalFailAfterStallIsAccepted) {
 
   EXPECT_EQ(store().Fail(id, second->generation, "boom", true), CommitStatus::kAccepted);
   EXPECT_EQ(store().Fail(id, second->generation, "other", true), CommitStatus::kConflict);
-  EXPECT_EQ(store().Get(id)->error, "boom");
+  EXPECT_EQ(store().Get(id)->error, "boom" + StallNote(2));
   EXPECT_EQ(store().Get(id)->stalled_attempts, 2);
 
   const JobId parked = SubmitStallLimited(store(), 10, 1);
@@ -1344,7 +1365,8 @@ TEST_P(JobStoreContractTest, RetriedFinalFailAfterStallIsAccepted) {
   ASSERT_EQ(store().Fail(parked, a->generation, "boom", true), CommitStatus::kAccepted);
   EXPECT_EQ(store().Fail(parked, a->generation, "boom", true), CommitStatus::kAccepted);
   EXPECT_EQ(store().Get(parked)->state, JobState::kUnknown);
-  EXPECT_EQ(store().Get(parked)->error, "boom" + kUnconfirmedSuffix);
+  EXPECT_EQ(store().Fail(parked, a->generation, "other", true), CommitStatus::kConflict);
+  EXPECT_EQ(store().Get(parked)->error, "boom" + StallNote(1) + kUnconfirmedSuffix);
   EXPECT_EQ(store().Get(parked)->stalled_attempts, 1);
 }
 

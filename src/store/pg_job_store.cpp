@@ -107,17 +107,20 @@ constexpr std::string_view kUnconfirmedSuffix =
   " < coalesce(stall_limit, max_attempts))"
 
 // Fail, step 2: RUNNING -> PENDING (retryable, both limits allow it), else
-// UNKNOWN (unresolved intent) or FAILED. A stall termination adds nothing to the
-// error: duplicates are recognized by exact text (ClassifyRejected).
-// $1 job, $2 generation, $3 reason, $4 retryable, $5 suffix.
+// UNKNOWN (unresolved intent) or FAILED. The error says when the stall limit,
+// not max_attempts, ended a retryable failure. $1 job, $2 generation,
+// $3 reason, $4 retryable, $5 suffix, $6 stall note.
 constexpr std::string_view kFailSql =
     "UPDATE jobs SET state = CASE "
     "WHEN $4 AND " EPOCHFLOW_MAY_REQUEUE " THEN 'PENDING' "
     "WHEN " EPOCHFLOW_NO_UNRESOLVED_EXTERNAL " THEN 'FAILED' "
     "ELSE 'UNKNOWN' END, "
     "error = CASE "
-    "WHEN ($4 AND " EPOCHFLOW_MAY_REQUEUE ") OR " EPOCHFLOW_NO_UNRESOLVED_EXTERNAL
-    " THEN $3::text ELSE $3::text || $5::text END, "
+    "WHEN $4 AND " EPOCHFLOW_MAY_REQUEUE " THEN $3::text "
+    "ELSE $3::text "
+    "|| CASE WHEN $4 AND attempts < max_attempts "
+    "THEN $6::text || " EPOCHFLOW_NEW_STALLED "::text ELSE '' END "
+    "|| CASE WHEN " EPOCHFLOW_NO_UNRESOLVED_EXTERNAL " THEN '' ELSE $5::text END END, "
     "stalled_attempts = " EPOCHFLOW_NEW_STALLED ", "
     "worker_id = NULL, lease_until = NULL, updated_at = now() "
     "WHERE " EPOCHFLOW_CURRENT_ASSIGNMENT " RETURNING state";
@@ -131,7 +134,8 @@ constexpr std::string_view kLockExpiredSql =
     "SELECT job_id FROM jobs WHERE state = 'RUNNING' AND lease_until < now() "
     "FOR UPDATE SKIP LOCKED";
 
-// Reclaim, step 2, on the rows locked above ($1 ids, $2 suffix): RUNNING ->
+// Reclaim, step 2, on the rows locked above ($1 ids, $2 suffix, $3 stall note):
+// RUNNING ->
 // PENDING (both limits allow it), else UNKNOWN (unresolved intent) or FAILED; the open
 // attempt closes as LEASE_EXPIRED, or UNKNOWN for a parked job.
 constexpr std::string_view kReclaimSql =
@@ -142,8 +146,10 @@ constexpr std::string_view kReclaimSql =
     "ELSE 'UNKNOWN' END, "
     "error = CASE "
     "WHEN " EPOCHFLOW_MAY_REQUEUE " THEN 'lease expired' "
-    "WHEN " EPOCHFLOW_NO_UNRESOLVED_EXTERNAL " THEN 'lease expired; no attempts left' "
-    "ELSE 'lease expired; no attempts left' || $2::text END, "
+    "ELSE 'lease expired' "
+    "|| CASE WHEN attempts < max_attempts "
+    "THEN $3::text || " EPOCHFLOW_NEW_STALLED "::text ELSE '; no attempts left' END "
+    "|| CASE WHEN " EPOCHFLOW_NO_UNRESOLVED_EXTERNAL " THEN '' ELSE $2::text END END, "
     "stalled_attempts = " EPOCHFLOW_NEW_STALLED ", "
     "worker_id = NULL, lease_until = NULL, updated_at = now() "
     "WHERE job_id = ANY($1::bigint[]) AND state = 'RUNNING' "
@@ -246,7 +252,8 @@ void ValidateLease(Duration lease) {
 // the state that request would have produced.
 CommitStatus ClassifyRejected(pqxx::work& tx, JobId id, Generation generation,
                               std::string_view final_state, std::string_view outcome_column,
-                              const std::string& outcome) {
+                              const std::string& outcome,
+                              const std::optional<std::string>& also = std::nullopt) {
   const pqxx::result rows = tx.exec(
       "SELECT state, generation, " + std::string(outcome_column) + " FROM jobs WHERE job_id = $1",
       pqxx::params{id});
@@ -255,9 +262,21 @@ CommitStatus ClassifyRejected(pqxx::work& tx, JobId id, Generation generation,
   if (r[0].view() != final_state || r[1].as<Generation>() != generation) {
     return CommitStatus::kStale;
   }
-  const bool same = outcome_column == "result" ? ToString(r[2].as<pqxx::bytes>()) == outcome
-                                               : r[2].as<std::string>() == outcome;
+  const std::string stored =
+      outcome_column == "result" ? ToString(r[2].as<pqxx::bytes>()) : r[2].as<std::string>();
+  const bool same = stored == outcome || stored == also;
   return same ? CommitStatus::kAccepted : CommitStatus::kConflict;
+}
+
+// What a job ended by the stall limit, with attempts left, added to its error;
+// empty otherwise (the same rule as kFailSql). Stable once the job is terminal.
+std::string StallNote(pqxx::work& tx, JobId id) {
+  const pqxx::result rows = tx.exec(
+      "SELECT stalled_attempts FROM jobs WHERE job_id = $1 AND attempts < max_attempts "
+      "AND stalled_attempts >= coalesce(stall_limit, max_attempts)",
+      pqxx::params{id});
+  if (rows.empty()) return {};
+  return std::string(kStallLimitNote) + rows[0][0].as<std::string>();
 }
 
 // Closes the attempt row of an assignment with `outcome`, in the caller's
@@ -383,15 +402,19 @@ CommitStatus PgJobStore::Fail(JobId id, Generation generation, const std::string
   // Two statements on purpose: see the comment above kLockAssignmentSql.
   if (!tx.exec(kLockAssignmentSql, pqxx::params{id, generation}).empty()) {
     const pqxx::result updated = tx.exec(
-        kFailSql, pqxx::params{id, generation, reason, retryable, kUnconfirmedSuffix});
+        kFailSql, pqxx::params{id, generation, reason, retryable, kUnconfirmedSuffix,
+                               kStallLimitNote});
     const std::string_view state = updated[0][0].view();
     FinishAttempt(tx, id, generation, state == "PENDING" ? "REQUEUED" : state);
   } else {
-    status = ClassifyRejected(tx, id, generation, "FAILED", "error", reason);
+    // A non-retryable failure never carries the note, so both forms match.
+    const std::string noted = reason + StallNote(tx, id);
+    status = ClassifyRejected(tx, id, generation, "FAILED", "error", reason, noted);
     if (status == CommitStatus::kStale) {
       // A duplicate of the failure that parked the job UNKNOWN.
-      status = ClassifyRejected(tx, id, generation, "UNKNOWN", "error",
-                                reason + std::string(kUnconfirmedSuffix));
+      const std::string suffix{kUnconfirmedSuffix};
+      status = ClassifyRejected(tx, id, generation, "UNKNOWN", "error", reason + suffix,
+                                noted + suffix);
     }
   }
   tx.commit();
@@ -678,7 +701,7 @@ std::size_t PgJobStore::ReclaimExpired() {
   for (const auto& [id] : tx.query<JobId>(kLockExpiredSql)) expired.push_back(id);
   if (expired.empty()) return 0;
   const auto reclaimed = tx.query_value<std::int64_t>(
-      kReclaimSql, pqxx::params{expired, kUnconfirmedSuffix});
+      kReclaimSql, pqxx::params{expired, kUnconfirmedSuffix, kStallLimitNote});
   tx.commit();
   return static_cast<std::size_t>(reclaimed);
 }

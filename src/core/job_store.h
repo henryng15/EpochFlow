@@ -55,7 +55,9 @@ class JobStore {
   // Retryable, with attempts left and the new count below stall_limit: RUNNING
   // -> PENDING. Otherwise RUNNING -> FAILED, or, if the job owns a STARTED external
   // operation, RUNNING -> UNKNOWN with a fixed suffix appended to `reason`
-  // (invariant I5; resolve with ReconcileExternal). A duplicate for the
+  // (invariant I5; resolve with ReconcileExternal). A retryable failure ended by
+  // the stall limit while attempts remain also records kStallLimitNote and the
+  // count after `reason`; duplicates are still matched on `reason`. A duplicate for the
   // generation that failed or parked the job returns kAccepted if `reason`
   // matches, else kConflict. A duplicate of a retryable failure that re-queued
   // the job returns kStale.

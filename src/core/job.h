@@ -31,6 +31,11 @@ struct CheckpointRef {
   bool operator==(const CheckpointRef&) const = default;
 };
 
+// Both stores add this, followed by stalled_attempts, to the error of a job that
+// the stall limit ended while attempts remained (invariant I12).
+inline constexpr std::string_view kStallLimitNote =
+    "; stall limit reached, attempts without progress: ";
+
 // Input for a new job.
 struct JobSpec {
   std::string payload;
