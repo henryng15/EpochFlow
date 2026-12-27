@@ -5,6 +5,7 @@
 
 #include <map>
 #include <mutex>
+#include <set>
 
 namespace epochflow {
 
@@ -59,6 +60,11 @@ class InMemoryJobStore final : public JobStore {
   mutable std::mutex mu_;
   // Ordered by id, which is submission order.
   std::map<JobId, JobRecord> jobs_;
+  // Ids of the PENDING jobs, oldest first, so Acquire need not scan finished
+  // jobs. Kept in step with every transition into or out of PENDING: Submit
+  // and the two requeue paths (retryable Fail, ReclaimExpired) insert;
+  // Acquire erases. Requires mu_.
+  std::set<JobId> pending_;
   JobId next_id_ = 1;
   std::map<std::string, Operation> operations_;
   std::int64_t next_ledger_entry_ = 1;

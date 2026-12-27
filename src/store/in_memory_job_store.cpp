@@ -42,6 +42,7 @@ JobId InMemoryJobStore::Submit(const JobSpec& spec) {
   job.max_attempts = spec.max_attempts;
   job.payload = spec.payload;
   jobs_.emplace(id, std::move(job));
+  pending_.insert(id);
   return id;
 }
 
@@ -55,18 +56,18 @@ std::optional<JobRecord> InMemoryJobStore::Get(JobId id) const {
 std::optional<Assignment> InMemoryJobStore::Acquire(const WorkerId& worker, Duration lease) {
   ValidateLease(lease);
   std::lock_guard lock(mu_);
-  for (auto& [id, job] : jobs_) {
-    if (job.state != JobState::kPending) continue;
-    // Claim and generation bump happen under one lock, so no two callers can
-    // hold the same generation (invariant I2).
-    TransitionTo(job, JobState::kRunning);
-    ++job.generation;
-    ++job.attempts;
-    job.worker_id = worker;
-    job.lease_until = clock_.Now() + lease;
-    return Assignment{id, job.generation, job.payload, *job.lease_until, lease, job.attempts};
-  }
-  return std::nullopt;
+  if (pending_.empty()) return std::nullopt;
+  const JobId id = *pending_.begin();
+  JobRecord& job = jobs_.at(id);
+  // Claim and generation bump happen under one lock, so no two callers can
+  // hold the same generation (invariant I2).
+  TransitionTo(job, JobState::kRunning);
+  pending_.erase(pending_.begin());
+  ++job.generation;
+  ++job.attempts;
+  job.worker_id = worker;
+  job.lease_until = clock_.Now() + lease;
+  return Assignment{id, job.generation, job.payload, *job.lease_until, lease, job.attempts};
 }
 
 RenewResult InMemoryJobStore::Renew(JobId id, Generation generation, Duration lease) {
@@ -110,6 +111,7 @@ CommitStatus InMemoryJobStore::Fail(JobId id, Generation generation, const std::
   if (!IsCurrentAssignment(job, generation)) return CommitStatus::kStale;
   const bool requeue = retryable && job.attempts < job.max_attempts;
   TransitionTo(job, requeue ? JobState::kPending : JobState::kFailed);
+  if (requeue) pending_.insert(id);
   job.error = reason;
   ReleaseLease(job);
   return CommitStatus::kAccepted;
@@ -273,6 +275,7 @@ std::size_t InMemoryJobStore::ReclaimExpired() {
     if (job.state != JobState::kRunning || !(now > *job.lease_until)) continue;
     const bool requeue = job.attempts < job.max_attempts;
     TransitionTo(job, requeue ? JobState::kPending : JobState::kFailed);
+    if (requeue) pending_.insert(id);
     job.error = requeue ? "lease expired" : "lease expired; no attempts left";
     ReleaseLease(job);
     ++reclaimed;
