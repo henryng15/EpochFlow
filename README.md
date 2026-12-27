@@ -101,8 +101,10 @@ path instead.
 ![Worker task choices: echo, payment or simulated external provider](docs/diagrams/task-paths.svg)
 
 A further task, `task=train`, runs a deterministic training-like computation
-(not shown above; [payload](docs/operations.md#job-payloads)). Saving and
-resuming its checkpoints is planned. Upgrade all workers together before using a
+(not shown above; [payload](docs/operations.md#job-payloads)). With `--blob-dir`
+on the coordinator and workers, pointing at one directory, it saves checkpoints
+and a later attempt resumes from the newest valid one; wiring that directory
+into the Compose demo is planned. Upgrade all workers together before using a
 build that changes its codec version.
 
 ### What if an external payment is uncertain?

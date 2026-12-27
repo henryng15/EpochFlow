@@ -1,5 +1,6 @@
 #include "worker/worker.h"
 #include "store/in_memory_job_store.h"
+#include "support/forwarding_work_source.h"
 #include "support/manual_clock.h"
 #include "support/wait.h"
 #include "worker/work_source.h"
@@ -188,6 +189,117 @@ TEST_F(WorkerTest, HooksRunAfterAcquireAndBeforeReport) {
   EXPECT_EQ(events, (std::vector<std::string>{"acquired " + std::to_string(id), "handler",
                                               "reporting " + std::to_string(id) + " state=RUNNING"}));
   EXPECT_EQ(store_.Get(id)->state, JobState::kCompleted);
+}
+
+using SteadyClock = std::chrono::steady_clock;
+
+// Times the calls the backoff sits between.
+class TimedSource final : public ForwardingWorkSource {
+ public:
+  using ForwardingWorkSource::ForwardingWorkSource;
+  std::vector<SteadyClock::time_point> acquired, failed;
+  std::atomic<int> acquires{0}, fails{0}, renewals{0};
+  std::atomic<bool> reject_renewal{false};
+  int renewals_at_fail = 0;
+  CommitStatus fail_status = CommitStatus::kConflict;
+
+  std::optional<Assignment> Acquire(const WorkerId& w) override {
+    auto a = ForwardingWorkSource::Acquire(w);
+    if (a) {
+      acquired.push_back(SteadyClock::now());
+      ++acquires;
+    }
+    return a;
+  }
+  CommitStatus Renew(JobId id, Generation g) override {
+    ++renewals;
+    return reject_renewal ? CommitStatus::kStale : ForwardingWorkSource::Renew(id, g);
+  }
+  CommitStatus Fail(JobId id, Generation g, const std::string& r, bool retry) override {
+    failed.push_back(SteadyClock::now());
+    renewals_at_fail = renewals;
+    fail_status = ForwardingWorkSource::Fail(id, g, r, retry);
+    ++fails;
+    return fail_status;
+  }
+};
+
+TEST(Worker, BacksOffBeforeReportAndNextAcquire) {
+  ManualClock clock;
+  InMemoryJobStore store{clock};
+  StoreWorkSource inner{store, milliseconds{60}};
+  TimedSource source{inner};
+  store.Submit({"a", 2});
+  constexpr milliseconds kBackoff{200};
+  std::vector<SteadyClock::time_point> finished;
+  Worker worker(source, [&](const Assignment&, std::stop_token) -> HandlerResult {
+    finished.push_back(SteadyClock::now());
+    return JobFailed{"cannot load", true, kBackoff};
+  }, "w1", FastOptions());
+
+  std::jthread thread([&](std::stop_token stop) { worker.Run(stop); });
+  ASSERT_TRUE(WaitUntil([&] { return source.acquires == 2; }));
+  thread.request_stop();
+  thread.join();
+  ASSERT_GE(source.failed.size(), 1u);
+  EXPECT_GE(source.failed[0] - finished[0], kBackoff);
+  EXPECT_GE(source.acquired[1] - source.failed[0], kBackoff);
+  // The lease (60 ms, renewed every 20) outlived the wait.
+  EXPECT_GE(source.renewals_at_fail, 3);
+}
+
+TEST(Worker, ZeroBackoffDoesNotWait) {
+  ManualClock clock;
+  InMemoryJobStore store{clock};
+  StoreWorkSource source{store, seconds{10}};
+  const JobId id = store.Submit({"a", 2});
+  Worker worker(source, [](const Assignment&, std::stop_token) -> HandlerResult {
+    return JobFailed{"boom", true};
+  }, "w1", FastOptions());
+
+  const auto start = SteadyClock::now();
+  worker.RunOnce();
+  worker.RunOnce();
+  EXPECT_LT(SteadyClock::now() - start, seconds{1});
+  EXPECT_EQ(store.Get(id)->state, JobState::kFailed);
+}
+
+TEST(Worker, BackoffEndsEarlyOnShutdownAndStillReports) {
+  ManualClock clock;
+  InMemoryJobStore store{clock};
+  StoreWorkSource source{store, seconds{10}};
+  const JobId id = store.Submit({"a", 2});
+  std::atomic<bool> handled{false};
+  Worker worker(source, [&](const Assignment&, std::stop_token) -> HandlerResult {
+    handled = true;
+    return JobFailed{"cannot load", true, seconds{60}};
+  }, "w1", FastOptions());
+
+  std::jthread thread([&](std::stop_token stop) { worker.Run(stop); });
+  ASSERT_TRUE(WaitUntil([&] { return handled.load(); }));
+  const auto start = SteadyClock::now();
+  thread.request_stop();
+  thread.join();
+  EXPECT_LT(SteadyClock::now() - start, seconds{5});
+  EXPECT_EQ(store.Get(id)->state, JobState::kPending);
+  EXPECT_EQ(store.Get(id)->error, "cannot load");
+}
+
+TEST(Worker, BackoffEndsEarlyOnLostLease) {
+  ManualClock clock;
+  InMemoryJobStore store{clock};
+  StoreWorkSource inner{store, milliseconds{60}};
+  TimedSource source{inner};
+  source.reject_renewal = true;
+  store.Submit({"a", 2});
+  Worker worker(source, [](const Assignment&, std::stop_token) -> HandlerResult {
+    return JobFailed{"cannot load", true, seconds{60}};
+  }, "w1", FastOptions());
+
+  const auto start = SteadyClock::now();
+  worker.RunOnce();
+  EXPECT_LT(SteadyClock::now() - start, seconds{5});
+  EXPECT_EQ(source.fails.load(), 0);
 }
 
 }  // namespace

@@ -160,7 +160,11 @@ worker takes the first whose blob reads back with that size and digest and whose
 header matches the job and the ref's step; it skips a missing or mismatching
 one, and starts from step 0 if none is left. If it cannot read at all (no
 `--blob-dir`, the directory does not open, `EIO`, `EACCES`), it runs no step and
-reports a retryable failure.
+reports a retryable failure carrying a backoff (`JobFailed::backoff`): the
+`Worker` waits before reporting, still renewing the lease, and again before its
+next acquire, so that another worker can take the job. A worker with
+`--blob-dir` also checks the directory before its first acquire and exits if it
+cannot use it.
 
 ### In-process mode
 
@@ -213,6 +217,7 @@ See [invariants.md](invariants.md).
 | `src/client/coordinator_client.*` | gRPC client (`WorkSource`) |
 | `src/rpc/convert.*` | Wire conversion and status mapping |
 | `src/worker/tasks.*`, `src/worker/external_provider.*` | Demonstration tasks and the simulated provider |
+| `src/worker/train.*`, `src/worker/train_checkpoint.*` | `task=train` workload; saving and resuming its checkpoints |
 | `src/runner/local_runner.*` | In-process workers and reclaimer |
 | `scripts/check-invariants.sql` | SQL invariant checker |
 | `apps/` | `epochflow-coordinator`, `epochflow-worker`, `epochflowctl` |

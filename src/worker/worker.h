@@ -68,6 +68,10 @@ struct WorkerOptions {
 //   until its lease expires and it is reclaimed.
 // - kStale / kConflict report: logged and dropped; a newer assignment owns the
 //   job.
+// - JobFailed with a backoff: the worker waits that long before reporting, with
+//   the lease still renewed, and again before its next acquire, so that another
+//   worker can take the job. Both waits end early on a stop request (the result
+//   is still reported); the first also on lease loss.
 //
 // Not thread-safe: one Worker is driven by one thread.
 class Worker {
@@ -80,13 +84,13 @@ class Worker {
   void Run(std::stop_token stop);
 
   // Acquires and runs at most one job. Returns false if none was available.
-  // Throws if Acquire throws.
-  bool RunOnce();
+  // Throws if Acquire throws. `stop` only cuts a failure backoff short.
+  bool RunOnce(std::stop_token stop = {});
 
   const WorkerId& id() const { return id_; }
 
  private:
-  void Execute(const Assignment& assignment);
+  void Execute(const Assignment& assignment, std::stop_token stop);
   void Report(const Assignment& assignment, const HandlerResult& outcome);
   void Log(const std::string& line) const;
 

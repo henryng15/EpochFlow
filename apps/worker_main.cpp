@@ -12,12 +12,15 @@
 #include "worker/worker.h"
 
 #include <signal.h>
+#include <stdlib.h>
 #include <unistd.h>
 
 #include <algorithm>
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <exception>
+#include <filesystem>
 #include <format>
 #include <functional>
 #include <iostream>
@@ -25,6 +28,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <thread>
 
 namespace {
@@ -54,10 +58,15 @@ constexpr const char* kUsage = R"(usage: epochflow-worker [flags]
                                                      confirmation reaches the
                                                      coordinator
   --blob-dir=PATH             artifact directory shared with the coordinator,
-                              where task=train saves checkpoints (default none:
-                              nothing is saved)
+                              where task=train saves and loads checkpoints
+                              (default none: nothing is saved, and a job that
+                              has checkpoints fails). Checked at startup
   --blob-reserve-bytes=N      free space a checkpoint write must leave there
                               (default 1073741824)
+  --artifact-failure-backoff-ms=N
+                              pause after checkpoints could not be loaded,
+                              before reporting it and again before the next
+                              job (default 5000)
   --rpc-timeout-ms=N          deadline per RPC (default 5000)
   --idle-backoff-ms=N         wait when no job is available (default 200)
   --help
@@ -160,6 +169,20 @@ class LossyWorkSource final : public epochflow::WorkSource {
   std::atomic<bool> dropped_{false};
 };
 
+// Throws unless `dir` is an initialized artifact directory in whose tmp/ a file
+// can be created and removed. The store identity is not checked.
+void CheckBlobDir(const std::filesystem::path& dir,
+                  const epochflow::blob::BlobStoreOptions& options) {
+  const auto opened = epochflow::blob::FsBlobStore::Open(dir, std::nullopt, options);
+  if (!opened.ok()) throw std::runtime_error("--blob-dir: " + opened.error);
+  std::string probe = (dir / "tmp" / "check-XXXXXX").string();
+  const int fd = ::mkstemp(probe.data());
+  if (fd < 0 || ::close(fd) != 0 || ::unlink(probe.c_str()) != 0) {
+    throw std::runtime_error(std::format("--blob-dir: cannot create and remove {}: {}", probe,
+                                         std::generic_category().message(errno)));
+  }
+}
+
 std::string DefaultWorkerId() {
   char host[256] = {};
   if (gethostname(host, sizeof(host) - 1) != 0) return std::format("worker-{}", getpid());
@@ -175,7 +198,7 @@ int main(int argc, char** argv) {
     const Flags flags(argc, argv,
                       {"coordinator", "worker-id", "work-ms", "rpc-timeout-ms", "idle-backoff-ms",
                        "provider-log", "fault", "work-after-effect-ms", "blob-dir",
-                       "blob-reserve-bytes", "help"});
+                       "blob-reserve-bytes", "artifact-failure-backoff-ms", "help"});
     if (flags.Has("help") || !flags.positional().empty()) {
       std::cout << kUsage;
       return flags.Has("help") ? 0 : 2;
@@ -225,6 +248,16 @@ int main(int argc, char** argv) {
         "blob-reserve-bytes", static_cast<std::int64_t>(blob::kDefaultReserveBytes));
     if (reserve < 0) throw std::invalid_argument("--blob-reserve-bytes must be >= 0");
     task_options.checkpoints.store.reserve_bytes = static_cast<std::uint64_t>(reserve);
+    const auto backoff =
+        std::chrono::milliseconds{flags.GetInt("artifact-failure-backoff-ms", 5000)};
+    if (backoff.count() < 0) {
+      throw std::invalid_argument("--artifact-failure-backoff-ms must be >= 0");
+    }
+    task_options.checkpoints.load_failure_backoff = backoff;
+    if (const auto& dir = task_options.checkpoints.blob_dir) {
+      if (dir->empty()) throw std::invalid_argument("--blob-dir must not be empty");
+      CheckBlobDir(*dir, task_options.checkpoints.store);
+    }
     task_options.checkpoints.log = [&worker_id](std::string_view line) {
       LogToStderr(std::format("worker={} {}", worker_id, line));
     };

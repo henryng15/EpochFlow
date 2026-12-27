@@ -160,8 +160,9 @@ Do not build or run other heavy work meanwhile: it changes the numbers.
 | worker | `--work-after-effect-ms` | 0 | Simulated processing after a side effect, before reporting |
 | worker | `--provider-log` | none | File acting as the external provider; required for `task=external` jobs |
 | worker | `--fault` | none | Test only: inject one failure (see `epochflow-worker --help`) |
-| worker | `--blob-dir` | none | Artifact directory shared with the coordinator; `task=train` saves checkpoints there. Without it nothing is saved |
+| worker | `--blob-dir` | none | Artifact directory shared with the coordinator; `task=train` saves and loads checkpoints there; checked at startup. Without it nothing is saved, and a job that has checkpoints fails |
 | worker | `--blob-reserve-bytes` | 1073741824 | Free space a checkpoint write must leave on that filesystem |
+| worker | `--artifact-failure-backoff-ms` | 5000 | Pause after checkpoints could not be loaded, before reporting and again before the next job |
 | worker | `--rpc-timeout-ms` | 5000 | Deadline per RPC |
 | worker | `--idle-backoff-ms` | 200 | Wait when no job is available |
 | epochflowctl | `--coordinator` | `127.0.0.1:50051` | Coordinator address |
@@ -205,6 +206,12 @@ checkpoints.
 The coordinator initializes the directory (`--blob-dir`); workers given the same
 directory write checkpoint blobs into it, each leaving `--blob-reserve-bytes`
 free. Nothing deletes blobs yet.
+
+Before its first job a worker with `--blob-dir` checks that the directory holds
+the marker, that its shards are on one device with `tmp/`, and that it can
+create and remove a file in `tmp/`; otherwise it exits with status 1 and
+`error: --blob-dir: ...`. It does not check the store identity. The coordinator
+must therefore have initialized the directory first.
 
 ### Artifact lock and store identity
 
@@ -384,7 +391,13 @@ runs the same scenario automatically, including the SIGKILL recovery.
   checkpoints but the worker has no `--blob-dir`, the directory no longer opens
   (marker, permissions, mount), or a read failed (for example `EIO` or
   `EACCES`). The data may be fine, so no step is run and the failure is
-  retryable; each one counts as an attempt. Fix that worker.
+  retryable; each one counts as an attempt (and towards the stall limit). Fix
+  that worker. It holds the job for `--artifact-failure-backoff-ms` before
+  reporting and then waits as long again, so an idle healthy worker takes the
+  next attempt; if all others stay busy, the same worker can take it again.
+- **Worker exits with `error: --blob-dir: ...`**: the directory is not
+  initialized (start the coordinator with `--blob-dir` first), is another path or
+  mount than intended, or `tmp/` is not writable for the worker's user.
 - **`cannot take the artifact lock`**: another coordinator with `--blob-dir`
   serves this schema (or a session of a dead one has not timed out in
   PostgreSQL yet). See "Artifact lock and store identity".

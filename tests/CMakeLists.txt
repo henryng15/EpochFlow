@@ -53,7 +53,10 @@ add_executable(epochflow_grpc_tests
   grpc/distributed_test.cpp
 )
 target_include_directories(epochflow_grpc_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(epochflow_grpc_tests PRIVATE
+  EPOCHFLOW_WORKER_BIN="$<TARGET_FILE:epochflow-worker>")
 target_link_libraries(epochflow_grpc_tests PRIVATE epochflow_rpc GTest::gtest_main)
+add_dependencies(epochflow_grpc_tests epochflow-worker)
 gtest_discover_tests(epochflow_grpc_tests PROPERTIES LABELS grpc)
 
 # End-to-end: real coordinator and worker processes, including SIGKILL of a

@@ -29,6 +29,16 @@ Duration RenewInterval(Duration lease) {
   return std::max(Duration{1}, lease / 3);
 }
 
+// Waits `duration`, or less once either token is stop-requested.
+void Pause(Duration duration, std::stop_token first, std::stop_token second = {}) {
+  if (duration <= Duration::zero()) return;
+  std::stop_source either;
+  const auto stop = [&either] { either.request_stop(); };
+  const std::stop_callback on_first(first, stop);
+  const std::stop_callback on_second(second, stop);
+  InterruptibleSleep(either.get_token(), duration);
+}
+
 }  // namespace
 
 Worker::Worker(WorkSource& source, JobHandler handler, WorkerId id, WorkerOptions options)
@@ -38,7 +48,7 @@ void Worker::Run(std::stop_token stop) {
   while (!stop.stop_requested()) {
     bool ran = false;
     try {
-      ran = RunOnce();
+      ran = RunOnce(stop);
     } catch (const std::exception& e) {
       Log(std::format("acquire failed: {}", e.what()));
     } catch (...) {
@@ -48,14 +58,14 @@ void Worker::Run(std::stop_token stop) {
   }
 }
 
-bool Worker::RunOnce() {
+bool Worker::RunOnce(std::stop_token stop) {
   const auto assignment = source_.Acquire(id_);
   if (!assignment) return false;
-  Execute(*assignment);
+  Execute(*assignment, stop);
   return true;
 }
 
-void Worker::Execute(const Assignment& a) {
+void Worker::Execute(const Assignment& a, std::stop_token stop) {
   Log(std::format("acquired job={} generation={} attempt={}", a.job_id, a.generation, a.attempt));
   if (options_.after_acquire) options_.after_acquire(a);
   LeaseKeeper keeper(
@@ -63,6 +73,9 @@ void Worker::Execute(const Assignment& a) {
       RenewInterval(a.lease));
 
   const HandlerResult outcome = InvokeHandler(handler_, a, keeper.lost_token());
+  const auto* failed = std::get_if<JobFailed>(&outcome);
+  const Duration backoff = failed != nullptr ? failed->backoff : Duration::zero();
+  Pause(backoff, stop, keeper.lost_token());
   keeper.Stop();
   if (keeper.lost()) {
     // Another assignment may already own the job; never report.
@@ -71,6 +84,7 @@ void Worker::Execute(const Assignment& a) {
   }
   if (options_.before_report) options_.before_report(a);
   Report(a, outcome);
+  Pause(backoff, stop);
 }
 
 void Worker::Report(const Assignment& a, const HandlerResult& outcome) {
