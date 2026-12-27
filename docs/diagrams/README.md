@@ -28,8 +28,8 @@ Hand-drawn-style diagrams used by the README and `docs/architecture.md`. Each
 | `flow-checkpoint-recovery.d2` | Proposed: checkpoint, worker death, verified resume |
 | `flow-stale-worker-rejection.d2` | Proposed: stale checkpoint, ledger and completion requests rejected |
 | `flow-process-isolation.d2` | Proposed: one job in an isolated task process (process group, rlimits; no namespaces or seccomp) |
-| `flow-cancellation.d2` | Proposed: lease loss to process group kill and reap |
-| `flow-crash-recovery.d2` | Proposed: task crash, immediate failure report, resume |
+| `flow-cancellation.d2` | Proposed: lease loss to cooperative stop, process group kill and reap |
+| `flow-crash-recovery.d2` | Proposed: task crash or allocation failure, failure report, resume |
 
 The `evolution-*.d2` diagrams and the proposed `flow-*.d2` diagrams share one
 style, [lib/evolution-style.d2](lib/evolution-style.d2), which holds the classes

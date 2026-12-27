@@ -6,7 +6,7 @@ title: "Enforced cancellation on lease loss (proposed design, not implemented)" 
 shape: sequence_diagram
 
 c: "Coordinator\nprocess" {class: modified}
-k: "LeaseKeeper\n(Worker process)" {class: modified}
+k: "LeaseKeeper\n(Worker process)" {class: existing}
 s: "Supervisor\n(Worker process)" {class: new}
 t: "Task process group\n(child + descendants)" {class: new}
 
@@ -15,22 +15,32 @@ today: "Today (implemented): cancellation is cooperative" {
 }
 
 lost: "Proposed: lease lost" {
-  k -> c: "gRPC RenewLease" {class: call}
+  k -> c: "gRPC RenewLease; process mode clamps\nthe deadline to min(rpc timeout, lease/3)" {class: call-mod}
   c -> k: "FAILED_PRECONDITION or RPC error" {class: fail-now}
-  k -> s: "write eventfd" {class: call-new}
+  k -> s: "stop_callback: set cause,\nwrite the eventfd" {class: call-new}
   s -> s: "refuse new fenced requests;\nstill forward ConfirmExternal" {class: call-new}
 }
 
 kill: "Escalation" {
   s -> t: "SIGTERM to the process group" {class: fail}
-  t."1 s grace period" {class: new}
-  s -> t: "SIGKILL to the process group" {class: fail}
+  t -> t: "child's sigwait thread requests stop\non the task handler's stop token" {class: call-new}
+  t -> s: "within the grace (1 s default):\nIPC ConfirmExternal, if charged" {class: call-new}
+  s -> c: "gRPC ConfirmExternal (still fenced)" {class: call-new}
+  s -> t: "still running after the grace:\nSIGKILL to the process group" {class: fail}
   t -> s: "pidfd readable" {class: call-new}
-  s -> s: "wait4, then waitid(P_PGID)\nuntil ECHILD" {class: call-new}
+}
+
+reap: "Reap (always, even if the child exited on SIGTERM)" {
+  s -> t: "FIRST kill(-pgid, SIGKILL),\nleader still a zombie" {class: fail}
+  s -> s: "drain, then non-blocking reap:\nwait4(WNOHANG), waitid(P_PGID)\nuntil ECHILD (one deadline)" {class: call-new}
   s."no report: the generation\nis already stale" {class: limit}
 }
 
+bound: "Cancellation bound (I16)" {
+  s."No new request is forwarded except ConfirmExternal.\nWhile the worker runs, the old group is dead at most grace\n(plus up to two proxied-RPC timeouts when calls are in flight)\nafter the job can be reassigned." {class: new}
+}
+
 other: "Different case: abnormal exit while the lease is still held (e.g. task timeout)" {
-  s -> c: "external intent open:\ngRPC MarkJobUnknown(generation)" {class: fail}
-  s -> c: "otherwise:\ngRPC FailJob(retryable, reason)" {class: fail}
+  s -> c: "external intent open:\nWorker loop sends MarkJobUnknown(gen)" {class: fail}
+  s -> c: "otherwise: Worker loop sends\nFailJob(retryable, reason)" {class: fail}
 }
