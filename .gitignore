@@ -7,3 +7,6 @@ docs/Proposal.md
 .env
 .cache/
 __pycache__/
+
+# Agent worktrees created by Claude Code
+/.claude/worktrees/
