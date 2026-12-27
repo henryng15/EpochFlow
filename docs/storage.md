@@ -157,7 +157,11 @@ garbage collection are planned.
 - **Initialize** (coordinator, sole caller): needs an existing directory;
   creates `tmp/` and the shards, syncs every shard, `sha256/`, and the root,
   then writes the marker. An interrupted run is repeated in full. With a marker
-  present it changes nothing and fails if the identity differs.
+  present it changes nothing and fails if the identity differs. Without a marker
+  it refuses (`kUnmarkedContent`), changing nothing, if any shard holds a file:
+  that is a store that lost its marker, and adopting it would let garbage
+  collection delete its blobs. The operator must restore the marker or empty the
+  directory. Other entries at the root, such as `lost+found`, are ignored.
 - **Open** (coordinator and worker): creates nothing. Fails without a marker,
   if `tmp/` is not writable, if a shard is missing or on another device than
   `tmp/`, or if the caller gives an identity and the marker holds another.

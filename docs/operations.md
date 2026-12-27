@@ -181,6 +181,11 @@ so it must also cover concurrent writes. Keep the artifact directory on a
 filesystem separate from PostgreSQL's: a full shared disk can make PostgreSQL
 PANIC on WAL `ENOSPC`. In the Compose demo both would share one Docker disk.
 
+If the marker file `epochflow-blobstore` is lost while blobs remain,
+initialization refuses the directory. Restore the marker (it holds the store
+identity, byte for byte) or empty the directory; emptying it discards the
+checkpoints.
+
 Planned: no process uses the store yet. The `--blob-reserve-bytes` and
 `--blob-dir` flags do not exist until the worker and coordinator are wired to it.
 
