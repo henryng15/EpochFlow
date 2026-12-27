@@ -137,10 +137,10 @@ BlobResult Publish(TempFile& file, const fs::path& target,
   return {};
 }
 
-// Reads a whole regular file. kNotFound if there is none.
-BlobResult ReadFile(const fs::path& path,
-                    std::optional<std::uint64_t> expected_size,
-                    std::vector<std::byte>& out) {
+// Reads a whole regular file of min_size to max_size bytes, checking the size
+// before allocating. kNotFound if there is none.
+BlobResult ReadFile(const fs::path& path, std::uint64_t min_size,
+                    std::uint64_t max_size, std::vector<std::byte>& out) {
   Fd fd(::open(path.c_str(), O_RDONLY | O_CLOEXEC));
   if (fd.get() < 0) {
     if (errno == ENOENT) return {BlobStatus::kNotFound, "no " + path.string()};
@@ -149,7 +149,7 @@ BlobResult ReadFile(const fs::path& path,
   struct stat info {};
   if (::fstat(fd.get(), &info) != 0) return Failure("stat", path, errno);
   const auto size = static_cast<std::uint64_t>(info.st_size);
-  if (!S_ISREG(info.st_mode) || (expected_size && size != *expected_size)) {
+  if (!S_ISREG(info.st_mode) || size < min_size || size > max_size) {
     return {BlobStatus::kInvalid, "wrong type or size: " + path.string()};
   }
   out.resize(size);
@@ -170,7 +170,7 @@ BlobResult ReadFile(const fs::path& path,
 BlobResult CheckMarker(const fs::path& root,
                        std::optional<std::string_view> expected) {
   std::vector<std::byte> bytes;
-  BlobResult read = ReadFile(root / kMarker, std::nullopt, bytes);
+  BlobResult read = ReadFile(root / kMarker, 0, kMaxIdentityBytes, bytes);
   if (read.status == BlobStatus::kNotFound) {
     return {BlobStatus::kNotInitialized, "not a blob store: " + root.string()};
   }
@@ -208,6 +208,9 @@ BlobResult CheckShardsEmpty(const fs::path& root) {
 BlobResult FsBlobStore::Initialize(const fs::path& root,
                                    std::string_view identity,
                                    const BlobStoreOptions& options) {
+  if (identity.size() > kMaxIdentityBytes) {
+    return {BlobStatus::kInvalid, "store identity is too long"};
+  }
   BlobResult marker = CheckMarker(root, identity);
   if (marker.status != BlobStatus::kNotInitialized) return marker;
   if (BlobResult r = CheckShardsEmpty(root); !r.ok()) return r;
@@ -321,12 +324,11 @@ PutResult FsBlobStore::Put(std::span<const std::byte> data) const {
   return {{}, digest, data.size()};
 }
 
-ReadResult FsBlobStore::Read(const Digest& digest,
-                             std::optional<std::uint64_t> expected_size) const {
+ReadResult FsBlobStore::Read(const Digest& digest, std::uint64_t size) const {
   const std::string name = ToHex(digest);
   std::vector<std::byte> data;
   BlobResult r = ReadFile(root_ / "sha256" / name.substr(0, 2) / name,
-                          expected_size, data);
+                          size, size, data);
   if (r.ok() && Sha256Of(data) != digest) {
     r = {BlobStatus::kInvalid, "digest mismatch: " + name};
   }

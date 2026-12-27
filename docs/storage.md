@@ -173,9 +173,11 @@ garbage collection are planned.
   3. `fdatasync`, then `rename` over the final name, which also replaces a
      damaged copy;
   4. `fsync` the shard directory. Only then does Put succeed.
-- **Read** returns bytes only if their SHA-256 is the requested name and their
-  length matches the file and the caller's expected size, if given. Otherwise
-  it reports not-found, invalid, or an I/O error, with no bytes.
+- **Read** takes the digest and the size Put returned. It returns bytes only if
+  there are exactly that many and their SHA-256 is the requested name; a file of
+  another size is rejected before any memory is allocated. Otherwise it reports
+  not-found, invalid, or an I/O error, with no bytes. The marker is read only up
+  to 4 KiB, the longest identity.
 
 A failed Put removes its temp file and never retries a sync; calling it again
 writes a new file. A failed shard `fsync` can leave the final name with unknown

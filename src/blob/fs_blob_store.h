@@ -31,7 +31,7 @@ namespace epochflow::blob {
 enum class BlobStatus {
   kOk,
   kNotFound,          // Read: no blob has this name
-  kInvalid,           // Read: the file failed the size or digest check
+  kInvalid,           // a blob or the marker failed its type, size or digest check
   kNoSpace,           // Put: reserve reached, ENOSPC or EDQUOT
   kNotInitialized,    // Open: no marker
   kIdentityMismatch,  // the marker belongs to another store
@@ -68,6 +68,8 @@ struct BlobStoreHooks {
 };
 
 inline constexpr std::uint64_t kDefaultReserveBytes = 1ULL << 30;
+// Longest store identity, and so the largest marker that is ever read.
+inline constexpr std::size_t kMaxIdentityBytes = 4096;
 
 struct BlobStoreOptions {
   // Free space Put must leave on the store's filesystem. Checked per writer,
@@ -102,7 +104,8 @@ class FsBlobStore {
   // kOk, or kIdentityMismatch. Without one it changes nothing and returns
   // kUnmarkedContent if a shard holds a file (a store that lost its marker);
   // other entries under `root` are ignored. The caller must be the only initializer (the
-  // coordinator's advisory lock).
+  // coordinator's advisory lock). kInvalid if `identity` or an existing marker
+  // is longer than kMaxIdentityBytes.
   static BlobResult Initialize(const std::filesystem::path& root,
                                std::string_view identity,
                                const BlobStoreOptions& options = {});
@@ -124,10 +127,10 @@ class FsBlobStore {
   // kNoSpace without writing anything if less than the reserve would be left.
   PutResult Put(std::span<const std::byte> data) const;
 
-  // Returns the blob's bytes only if their digest is `digest` and their length
-  // matches the file size and `expected_size` (when given); otherwise kInvalid.
-  ReadResult Read(const Digest& digest,
-                  std::optional<std::uint64_t> expected_size = {}) const;
+  // Returns the blob's bytes only if there are `size` of them and their digest
+  // is `digest`; otherwise kInvalid. `size` is the one Put returned, stored with
+  // the reference: a file of another size is rejected before any allocation.
+  ReadResult Read(const Digest& digest, std::uint64_t size) const;
 
  private:
   FsBlobStore(std::filesystem::path root, BlobStoreOptions options)

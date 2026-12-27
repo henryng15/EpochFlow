@@ -123,7 +123,7 @@ TEST_F(FsBlobStore, InitRefusesUnmarkedStoreWithBlobs) {
   const BlobResult init = Store::Initialize(root_, "new-identity");
   EXPECT_EQ(init.status, BlobStatus::kUnmarkedContent) << init.error;
   EXPECT_EQ(Snapshot(), before);
-  EXPECT_EQ(store->Read(put.digest).data, data);
+  EXPECT_EQ(store->Read(put.digest, put.size).data, data);
 }
 
 TEST_F(FsBlobStore, InitFsyncsEveryDirectory) {
@@ -162,10 +162,9 @@ TEST_F(FsBlobStore, RoundTrip) {
     const blob::ReadResult read = store->Read(put.digest, put.size);
     ASSERT_TRUE(read.ok()) << read.error;
     EXPECT_EQ(read.data, data);
-    EXPECT_EQ(store->Read(put.digest).data, data);
   }
   EXPECT_TRUE(TempIsEmpty());
-  EXPECT_EQ(store->Read(blob::Sha256Of("never stored")).status,
+  EXPECT_EQ(store->Read(blob::Sha256Of("never stored"), 12).status,
             BlobStatus::kNotFound);
 }
 
@@ -183,16 +182,46 @@ TEST_F(FsBlobStore, DetectsCorruptAndTruncatedBlob) {
     file.seekp(100);
     file.put(static_cast<char>(static_cast<unsigned char>(data[100]) ^ 1));
   }
-  blob::ReadResult read = store->Read(put.digest);
+  blob::ReadResult read = store->Read(put.digest, put.size);
   EXPECT_EQ(read.status, BlobStatus::kInvalid);
   EXPECT_TRUE(read.data.empty());
 
   fs::resize_file(path, 100);
-  for (const auto& expected : {std::optional<std::uint64_t>{}, {put.size}}) {
-    read = store->Read(put.digest, expected);
+  // The truncated length passes the size check and fails the digest check.
+  for (const std::uint64_t size : {put.size, std::uint64_t{100}}) {
+    read = store->Read(put.digest, size);
     EXPECT_EQ(read.status, BlobStatus::kInvalid);
     EXPECT_TRUE(read.data.empty());
   }
+}
+
+TEST_F(FsBlobStore, RejectsHugeBlobFileWithoutAllocating) {
+  const auto store = Ready();
+  const blob::PutResult put = store->Put(TestBytes(4096));
+  ASSERT_TRUE(put.ok()) << put.error;
+  fs::resize_file(BlobPath(put.digest), std::uintmax_t{1} << 40);  // sparse
+
+  const blob::ReadResult read = store->Read(put.digest, put.size);
+  EXPECT_EQ(read.status, BlobStatus::kInvalid);
+  EXPECT_TRUE(read.data.empty());
+}
+
+TEST_F(FsBlobStore, RejectsOversizedMarker) {
+  ASSERT_TRUE(Store::Initialize(root_, kIdentity).ok());
+  std::ofstream(root_ / "epochflow-blobstore") << std::string(4097, 'x');
+  for (const auto& expected :
+       {std::optional<std::string_view>{}, {kIdentity}}) {
+    EXPECT_EQ(Store::Open(root_, expected, options_).status,
+              BlobStatus::kInvalid);
+  }
+  EXPECT_EQ(Store::Initialize(root_, kIdentity).status, BlobStatus::kInvalid);
+}
+
+TEST_F(FsBlobStore, InitRejectsIdentityItCouldNotReadBack) {
+  EXPECT_EQ(Store::Initialize(root_, std::string(4097, 'x')).status,
+            BlobStatus::kInvalid);
+  EXPECT_FALSE(fs::exists(root_ / "epochflow-blobstore"));
+  EXPECT_TRUE(Store::Initialize(root_, std::string(4096, 'x')).ok());
 }
 
 TEST_F(FsBlobStore, PutRepairsCorruptCopy) {
@@ -205,7 +234,7 @@ TEST_F(FsBlobStore, PutRepairsCorruptCopy) {
   const blob::PutResult again = store->Put(data);
   ASSERT_TRUE(again.ok()) << again.error;
   EXPECT_EQ(again.digest, put.digest);
-  EXPECT_EQ(store->Read(put.digest).data, data);
+  EXPECT_EQ(store->Read(put.digest, put.size).data, data);
 }
 
 TEST_F(FsBlobStore, OpenWithoutMarkerFails) {
@@ -279,7 +308,7 @@ TEST_F(FsBlobStore, CrashMidWriteLeavesNoPartialBlob) {
 
     const blob::OpenResult open = Store::Open(root_, kIdentity, options_);
     ASSERT_TRUE(open.ok()) << open.error;
-    const blob::ReadResult read = open.store->Read(digest);
+    const blob::ReadResult read = open.store->Read(digest, data.size());
     if (point == PutStep::kAfterRename) {
       ASSERT_TRUE(read.ok()) << read.error;
       EXPECT_EQ(read.data, data);
