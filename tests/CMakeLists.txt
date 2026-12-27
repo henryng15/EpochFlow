@@ -117,3 +117,13 @@ set_tests_properties(bench.plot_stage0 PROPERTIES LABELS "bench")
 add_test(NAME bench.capacity_smoke
   COMMAND sh -c "[ -n \"$EPOCHFLOW_DSN\" ] || exit 77; out='${CMAKE_CURRENT_BINARY_DIR}/bench-capacity-smoke'; rm -rf \"$out\" && python3 '${PROJECT_SOURCE_DIR}/scripts/bench_capacity.py' run --config \"dev=${PROJECT_BINARY_DIR}/bin,$EPOCHFLOW_DSN\" --config 'mem=${PROJECT_BINARY_DIR}/bin,memory' --tasks echo,payment --workers 2 --pool 2 --reps 1 --warmup-s 1 --measure-s 2 --backlog 3000 --allow-debug --quiet-host-cores 1000 --out \"$out\" && python3 '${PROJECT_SOURCE_DIR}/scripts/bench_capacity.py' aggregate --out \"$out\" && for row in 'dev | echo | 1 | 1 | 0 | 0' 'dev | payment | 1 | 1 | 0 | 0' 'mem | echo | 1 | 1 | 0' 'mem | payment | 1 | 1 | 0'; do grep -q \"| $row |\" \"$out/summary.md\" || exit 1; done")
 set_tests_properties(bench.capacity_smoke PROPERTIES LABELS "bench;db" TIMEOUT 300 SKIP_RETURN_CODE 77)
+
+# Phase A benchmark harness: plan, resume, parsing, and verdict logic (no
+# database), then every experiment in its smoke size. The greps require every
+# planned run to complete (none errored or missing) and every E-A4 check to pass.
+add_test(NAME bench.phase_a_logic
+  COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/bench/test_bench_phase_a.py")
+set_tests_properties(bench.phase_a_logic PROPERTIES LABELS "bench")
+add_test(NAME bench.phase_a_smoke
+  COMMAND sh -c "[ -n \"$EPOCHFLOW_DSN\" ] || exit 77; out='${CMAKE_CURRENT_BINARY_DIR}/bench-phase-a-smoke'; rm -rf \"$out\" && python3 '${PROJECT_SOURCE_DIR}/scripts/bench_phase_a.py' run --experiment all --bin '${PROJECT_BINARY_DIR}/bin' --baseline-bin '${PROJECT_BINARY_DIR}/bin' --baseline-checker '${PROJECT_SOURCE_DIR}/scripts/check-invariants.sql' --dsn \"$EPOCHFLOW_DSN\" --out \"$out\" --smoke --allow-debug --quiet-host-cores 1000 && for n in 0 1 2 3 4; do grep -Eq \"\\(e-a$n/summary.md\\) \\| ([1-9][0-9]*) \\| \\1 \\| [0-9]+ \\| 0 \\| 0 \\|\" \"$out/summary.md\" && test -s \"$out/e-a$n/raw.jsonl\" || exit 1; done && ! grep -q '\"passed\": false' \"$out/e-a4/raw.jsonl\"")
+set_tests_properties(bench.phase_a_smoke PROPERTIES LABELS "bench;db" TIMEOUT 600 SKIP_RETURN_CODE 77)
