@@ -160,6 +160,8 @@ Do not build or run other heavy work meanwhile: it changes the numbers.
 | worker | `--work-after-effect-ms` | 0 | Simulated processing after a side effect, before reporting |
 | worker | `--provider-log` | none | File acting as the external provider; required for `task=external` jobs |
 | worker | `--fault` | none | Test only: inject one failure (see `epochflow-worker --help`) |
+| worker | `--blob-dir` | none | Artifact directory shared with the coordinator; `task=train` saves checkpoints there. Without it nothing is saved |
+| worker | `--blob-reserve-bytes` | 1073741824 | Free space a checkpoint write must leave on that filesystem |
 | worker | `--rpc-timeout-ms` | 5000 | Deadline per RPC |
 | worker | `--idle-backoff-ms` | 200 | Wait when no job is available |
 | epochflowctl | `--coordinator` | `127.0.0.1:50051` | Coordinator address |
@@ -200,9 +202,9 @@ initialization refuses the directory. Restore the marker (it holds the store
 identity, byte for byte) or empty the directory; emptying it discards the
 checkpoints.
 
-Only the coordinator uses the store so far (`--blob-dir`); it writes nothing but
-the marker and the directory layout. Planned: the worker's `--blob-dir` and
-`--blob-reserve-bytes`.
+The coordinator initializes the directory (`--blob-dir`); workers given the same
+directory write checkpoint blobs into it, each leaving `--blob-reserve-bytes`
+free. Nothing deletes blobs yet.
 
 ### Artifact lock and store identity
 
@@ -292,15 +294,20 @@ order number): every job with that `op` and content shares one effect.
 | `steps` | 1 or more, required | Number of steps |
 | `state_mib` | 1 to 1024, required | Size of the weights and momentum together; the worker holds it in memory |
 | `seed` | unsigned 64-bit, required | Seed of the random generator |
-| `checkpoint_every` | 0 or more, default 0 | Steps between checkpoints. Validated but not used yet |
+| `checkpoint_every` | 0 or more, default 0 | Steps between checkpoints; 0 saves none |
 
 A missing or invalid value fails the job without retry. The digest is the
 SHA-256 of the encoded final state and depends only on `steps`, `state_mib` and
 `seed`, for the same build and CPU architecture. A worker that loses the lease
 stops before the next step.
 
-Saving checkpoints and resuming from them are planned (Phase A Stories 4.2 and
-4.3); today every attempt starts at step 0.
+A worker with `--blob-dir` saves after every `checkpoint_every`th step except
+the last. A save never fails the job: a failed write, a conflict, a coordinator
+without `--blob-dir` or an unreachable coordinator (after 3 tries) is logged as
+`skipped checkpoint step=N: ...`, and the total as `skipped_checkpoints=N` when
+the attempt ends. A stale assignment stops the task. Without `--blob-dir` the
+worker logs `running without saving checkpoints` once and runs the job.
+Resuming from a checkpoint is planned; today every attempt starts at step 0.
 
 **Codec upgrade rule.** The encoded state carries a format version (currently
 1). A change of that version requires upgrading all workers together, before

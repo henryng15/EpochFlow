@@ -179,7 +179,7 @@ JobHandler MakeTaskHandler(WorkSource& source, TaskOptions options) {
       std::string error;
       const auto config = ParseTrainConfig(payload, error);
       if (!config) return JobFailed{error, false};
-      return RunTrain(InitTrainState(*config), lease_lost);
+      return RunCheckpointedTrain(source, options.checkpoints, *config, a, lease_lost);
     }
     if (task == payload.end() || (task->second != "payment" && task->second != "external")) {
       return JobSucceeded{"processed:" + a.payload};

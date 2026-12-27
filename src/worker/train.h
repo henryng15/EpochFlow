@@ -9,9 +9,8 @@
 // N >= 1, M in 1..1024, S and K unsigned 64-bit. Result
 // "train_digest=<sha256 hex of the encoded final state>;steps=N".
 //
-// checkpoint_every is parsed and validated but nothing is saved or resumed yet:
-// every attempt starts at step 0. Saving and resuming are planned (Phase A
-// Stories 4.2 and 4.3).
+// The workload itself; saving a checkpoint every checkpoint_every steps is in
+// train_checkpoint.h. Resuming is planned: every attempt starts at step 0.
 //
 // Determinism holds for the same build and CPU architecture: values come
 // straight from xoshiro256**, the only floating-point operations are

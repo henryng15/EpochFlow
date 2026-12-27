@@ -53,6 +53,11 @@ constexpr const char* kUsage = R"(usage: epochflow-worker [flags]
                                 lose-confirm         provider charges, but no
                                                      confirmation reaches the
                                                      coordinator
+  --blob-dir=PATH             artifact directory shared with the coordinator,
+                              where task=train saves checkpoints (default none:
+                              nothing is saved)
+  --blob-reserve-bytes=N      free space a checkpoint write must leave there
+                              (default 1073741824)
   --rpc-timeout-ms=N          deadline per RPC (default 5000)
   --idle-backoff-ms=N         wait when no job is available (default 200)
   --help
@@ -169,7 +174,8 @@ int main(int argc, char** argv) {
   try {
     const Flags flags(argc, argv,
                       {"coordinator", "worker-id", "work-ms", "rpc-timeout-ms", "idle-backoff-ms",
-                       "provider-log", "fault", "work-after-effect-ms", "help"});
+                       "provider-log", "fault", "work-after-effect-ms", "blob-dir",
+                       "blob-reserve-bytes", "help"});
     if (flags.Has("help") || !flags.positional().empty()) {
       std::cout << kUsage;
       return flags.Has("help") ? 0 : 2;
@@ -212,6 +218,16 @@ int main(int argc, char** argv) {
       throw std::invalid_argument("--work-after-effect-ms must be >= 0");
     }
     task_options.provider = provider.get();
+    if (flags.Has("blob-dir")) {
+      task_options.checkpoints.blob_dir = flags.GetString("blob-dir", "");
+    }
+    const std::int64_t reserve = flags.GetInt(
+        "blob-reserve-bytes", static_cast<std::int64_t>(blob::kDefaultReserveBytes));
+    if (reserve < 0) throw std::invalid_argument("--blob-reserve-bytes must be >= 0");
+    task_options.checkpoints.store.reserve_bytes = static_cast<std::uint64_t>(reserve);
+    task_options.checkpoints.log = [&worker_id](std::string_view line) {
+      LogToStderr(std::format("worker={} {}", worker_id, line));
+    };
     task_options.hooks.before_effect = at("pause-before-effect", SIGSTOP);
     task_options.hooks.after_effect = at("crash-after-effect", SIGKILL);
 

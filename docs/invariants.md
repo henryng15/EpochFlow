@@ -22,8 +22,8 @@ See [architecture.md](architecture.md) for job, lease, generation, and reclaim.
 | I6 | Committed job state survives a coordinator restart. | PostgreSQL store (M3) |
 | I7 | Once a job is terminal, its outcome (`result` or `error`) never changes. | Both stores (M1, M3) |
 | I8 | A job is completed with a provider effect only after the durable operation record confirms that operation, request, and provider answer: a worker needs a recorded confirmation, and an operator decision resolves the operation together with the job. | Workers (Phase 2, P0); both stores (P1) |
-| I9 | A checkpoint is recorded only for the job's current assignment, and the progress mark never decreases. | Both stores and over gRPC; workers are planned |
-| I10 | A blob is durable before a row refers to it, and verified before its content is used. | Blob store and the coordinator's existence check; workers that save, and verification on load, are planned |
+| I9 | A checkpoint is recorded only for the job's current assignment, and the progress mark never decreases. | Both stores and over gRPC; workers commit under their assignment's generation |
+| I10 | A blob is durable before a row refers to it, and verified before its content is used. | Blob store and the coordinator's existence check; workers that save write the blob before committing it; verification on load is planned |
 | I11 | Garbage collection never deletes a referenced blob or one whose commit is in progress (after an ambiguous commit, only within the grace period). | Groundwork only: checkpoint pruning, the reference listing, and one coordinator per schema owning the artifact directory; the collector is planned, so no blob is deleted yet |
 | I12 | A job runs at most `max_attempts` times, and is not re-queued once `stall_limit` consecutive attempts ended without raising its progress mark. | Both stores |
 | I13 | No checkpoint is committed while the job has a `STARTED` external operation. | Both stores |

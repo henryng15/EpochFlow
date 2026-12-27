@@ -17,6 +17,7 @@ add_executable(epochflow_unit_tests
   unit/reclaimer_test.cpp
   unit/sha256_test.cpp
   unit/tasks_test.cpp
+  unit/train_checkpoint_test.cpp
   unit/train_test.cpp
   unit/worker_test.cpp
   contract/job_store_contract.cpp

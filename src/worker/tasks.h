@@ -2,6 +2,7 @@
 
 #include "core/job.h"
 #include "worker/external_provider.h"
+#include "worker/train_checkpoint.h"
 #include "worker/work_source.h"
 #include "worker/worker.h"
 
@@ -33,6 +34,8 @@ struct TaskOptions {
   // Required for external tasks; must outlive the handler.
   ExternalProvider* provider = nullptr;
   TaskHooks hooks;
+  // Used by task=train.
+  CheckpointOptions checkpoints;
 };
 
 // Parses a payload of "key=value" pairs separated by ';'. Segments without '='
@@ -61,8 +64,8 @@ std::map<std::string, std::string> ParsePayload(std::string_view payload);
 //
 //   task=train;steps=N;state_mib=M;seed=S[;checkpoint_every=K]
 //     Deterministic training-like computation (see train.h), no side effect.
-//     Result "train_digest=<sha256 hex>;steps=N". Checkpoint saving and resume
-//     are planned (Phase A Stories 4.2 and 4.3).
+//     Result "train_digest=<sha256 hex>;steps=N". Saves a checkpoint every K
+//     steps (train_checkpoint.h); resuming from one is planned.
 //
 //   anything else
 //     Echo: returns "processed:<payload>".

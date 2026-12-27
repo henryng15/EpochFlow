@@ -11,6 +11,7 @@ add_library(epochflow STATIC
   worker/external_provider.cpp
   worker/tasks.cpp
   worker/train.cpp
+  worker/train_checkpoint.cpp
   worker/worker.cpp
   runner/local_runner.cpp
 )
