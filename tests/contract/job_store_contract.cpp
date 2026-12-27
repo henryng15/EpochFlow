@@ -998,7 +998,7 @@ TEST_P(JobStoreContractTest, StaleGenerationCannotCommitCheckpoint) {
   const JobId id = store().Submit(Spec("a"));
   const auto first = store().Acquire("w1", kLease);
   ASSERT_EQ(Commit(store(), *first, 10), CommitStatus::kAccepted);
-  Expire(*harness_);
+  Expire(harness());
   const auto second = store().Acquire("w2", kLease);
 
   EXPECT_EQ(Commit(store(), *first, 20), CommitStatus::kStale);
@@ -1054,7 +1054,7 @@ TEST_P(JobStoreContractTest, NewerGenerationSupersedesHigherSteps) {
   const auto first = store().Acquire("w1", kLease);
   ASSERT_EQ(Commit(store(), *first, 10), CommitStatus::kAccepted);
   ASSERT_EQ(Commit(store(), *first, 20), CommitStatus::kAccepted);
-  Expire(*harness_);
+  Expire(harness());
   const auto second = store().Acquire("w2", kLease);
 
   EXPECT_EQ(Commit(store(), *second, 15), CommitStatus::kAccepted);
@@ -1070,7 +1070,7 @@ TEST_P(JobStoreContractTest, ProgressNeverDecreases) {
   const JobId id = store().Submit(Spec("a"));
   const auto first = store().Acquire("w1", kLease);
   ASSERT_EQ(Commit(store(), *first, 20), CommitStatus::kAccepted);
-  Expire(*harness_);
+  Expire(harness());
   const auto second = store().Acquire("w2", kLease);
 
   ASSERT_EQ(Commit(store(), *second, 5), CommitStatus::kAccepted);
@@ -1093,7 +1093,7 @@ TEST_P(JobStoreContractTest, CheckpointRejectedWhileExternalUnresolved) {
   EXPECT_EQ(Commit(store(), *a, 10), CommitStatus::kAccepted);
 
   // A later attempt is blocked by the same unresolved intent.
-  Expire(*harness_);
+  Expire(harness());
   const auto next = store().Acquire("w2", kLease);
   EXPECT_EQ(Commit(store(), *next, 20), CommitStatus::kConflict);
 }
@@ -1125,7 +1125,7 @@ TEST_P(JobStoreContractTest, AssignmentCarriesNewestCheckpointsFirst) {
   for (const std::int64_t step : {10, 20, 30}) {
     ASSERT_EQ(Commit(store(), *first, step), CommitStatus::kAccepted);
   }
-  Expire(*harness_);
+  Expire(harness());
 
   const auto second = store().Acquire("w2", kLease);
 
@@ -1139,7 +1139,7 @@ TEST_P(JobStoreContractTest, AssignmentWithoutCheckpointsIsEmpty) {
   store().Submit(Spec("a"));
   const auto first = store().Acquire("w1", kLease);
   EXPECT_TRUE(first->checkpoints.empty());
-  Expire(*harness_);
+  Expire(harness());
   EXPECT_TRUE(store().Acquire("w2", kLease)->checkpoints.empty());
 }
 
