@@ -133,7 +133,7 @@ which production leaves empty.
 | --- | --- |
 | SIGKILL of a forked writer after temp creation, mid-write, before rename, after rename | The blob is absent, or complete after rename |
 | `ENOSPC` on write | Put reports no-space; no temp or final file |
-| `EIO` on `fdatasync` | Put fails after one sync; no temp or final file |
+| `EIO` on the temp file's `fsync` | Put fails after one sync; no temp or final file |
 | Shard directory `fsync` failure | Put fails after one sync; no temp file |
 | Another `st_dev` for one shard | Open fails |
 | `statvfs` free space below the reserve | Put reports no-space and writes nothing |

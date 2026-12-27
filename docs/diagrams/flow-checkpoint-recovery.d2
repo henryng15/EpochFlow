@@ -16,7 +16,7 @@ first: "1. Train and checkpoint" {
   c -> db: "SQL: RUNNING, generation 1" {class: call}
   c -> a: "Assignment (gen 1, no checkpoint)" {class: call-mod}
   a."train steps 1..k" {class: modified}
-  a -> vol: "temp (O_EXCL), write, fdatasync" {class: call-new}
+  a -> vol: "temp (O_EXCL), write, fsync" {class: call-new}
   a -> vol: "rename to sha256/xx/, fsync dir" {class: call-new}
   a -> c: "gRPC CommitCheckpoint\n(job, gen 1, step k, digest, size)" {class: call-new}
   c -> db: "SQL: fenced insert checkpoint,\nprogress_step = k" {class: call-new}

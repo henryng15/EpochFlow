@@ -39,6 +39,6 @@ worker -> coord.svc: "gRPC: Acquire\n+ 2 checkpoint refs" {class: call-mod}
 worker.keeper -> coord.svc: "gRPC: RenewLease" {class: call}
 worker.task -> coord.svc: "gRPC: CommitCheckpoint (new),\nApplyLedger, Begin / Confirm" {class: call-mod}
 worker -> provider: "task: charge" {class: call}
-worker.blob -> vol: "filesystem: temp, fdatasync,\nrename, fsync dir / read" {class: call-new}
+worker.blob -> vol: "filesystem: temp, fsync,\nrename, fsync dir / read" {class: call-new}
 coord.gc -> vol: "filesystem:\ndelete" {class: call-new}
 coord.pgs -> db: "SQL (libpq)" {class: call-mod}

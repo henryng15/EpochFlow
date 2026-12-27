@@ -170,7 +170,7 @@ garbage collection are planned.
   1. refuse with no-space if free space (`statvfs` on `tmp/`) minus the size would be
      below the reserve;
   2. write a unique file in `tmp/`, hashing exactly the bytes written;
-  3. `fdatasync`, then `rename` over the final name, which also replaces a
+  3. `fsync` (data and file mode), then `rename` over the final name, which also replaces a
      damaged copy;
   4. `fsync` the shard directory. Only then does Put succeed.
 - **Read** takes the digest and the size Put returned. It returns bytes only if

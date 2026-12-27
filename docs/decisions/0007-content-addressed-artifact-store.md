@@ -24,7 +24,7 @@ PostgreSQL.
 3. **Put takes bytes and returns their digest;** callers never supply one, so a
    replacement can never overwrite a good blob with other content. It computes
    SHA-256 over exactly the bytes it writes: unique file in `tmp/` with
-   `O_EXCL`, write, `fdatasync`, `rename` over the final name, `fsync` the shard
+   `O_EXCL`, write, `fsync`, `rename` over the final name, `fsync` the shard
    directory. An existing file is always replaced, so a damaged copy is
    repaired. Any error fails the Put; a failed `fsync` is never retried on the
    same file.
@@ -61,7 +61,7 @@ PostgreSQL.
   the original's directory is not detected.
 - The directory should be on a filesystem separate from PostgreSQL's, or a
   full disk can stop the database with a WAL `ENOSPC` PANIC.
-- Power-loss behavior relies on the filesystem honoring `fdatasync` and
+- Power-loss behavior relies on the filesystem honoring `fsync` of files and
   directory `fsync`; process-kill tests cannot verify it.
 - A new direct dependency, libcrypto (amendment to ADR 0001).
 
