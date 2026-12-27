@@ -31,9 +31,10 @@ BlobResult Failure(const std::string& what, const fs::path& path, int error) {
                       std::generic_category().message(error)};
 }
 
+// `shard` is 0..255; its directory is two lowercase hex digits.
 fs::path ShardPath(const fs::path& root, int shard) {
-  char name[3];
-  std::snprintf(name, sizeof name, "%02x", shard);
+  static constexpr char kHex[] = "0123456789abcdef";
+  const char name[] = {kHex[(shard >> 4) & 0xf], kHex[shard & 0xf], '\0'};
   return root / "sha256" / name;
 }
 
