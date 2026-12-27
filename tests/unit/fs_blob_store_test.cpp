@@ -2,6 +2,7 @@
 
 #include <gtest/gtest.h>
 #include <signal.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -43,6 +44,20 @@ Bytes FileBytes(const fs::path& path) {
   const std::string raw((std::istreambuf_iterator<char>(in)), {});
   const auto* begin = reinterpret_cast<const std::byte*>(raw.data());
   return Bytes(begin, begin + raw.size());
+}
+
+// Runs `check` in a child killed by SIGALRM after 5 s, so a blocking open fails
+// the test instead of hanging it.
+template <typename Check>
+bool ReturnsPromptly(Check check) {
+  const pid_t child = ::fork();
+  if (child == 0) {
+    ::alarm(5);
+    ::_exit(check() ? 0 : 1);
+  }
+  int status = 0;
+  return child > 0 && ::waitpid(child, &status, 0) == child &&
+         WIFEXITED(status) && WEXITSTATUS(status) == 0;
 }
 
 // The fixture is named after the class so test names read FsBlobStore.*.
@@ -222,6 +237,35 @@ TEST_F(FsBlobStore, InitRejectsIdentityItCouldNotReadBack) {
             BlobStatus::kInvalid);
   EXPECT_FALSE(fs::exists(root_ / "epochflow-blobstore"));
   EXPECT_TRUE(Store::Initialize(root_, std::string(4096, 'x')).ok());
+}
+
+TEST_F(FsBlobStore, FifoAtBlobNameDoesNotHangRead) {
+  const auto store = Ready();
+  const Digest digest = blob::Sha256Of("x");
+  ASSERT_EQ(::mkfifo(BlobPath(digest).c_str(), 0644), 0);
+  EXPECT_TRUE(ReturnsPromptly([&] {
+    return store->Read(digest, 1).status == BlobStatus::kInvalid;
+  }));
+}
+
+TEST_F(FsBlobStore, FifoAtMarkerDoesNotHangOpen) {
+  ASSERT_EQ(::mkfifo((root_ / "epochflow-blobstore").c_str(), 0644), 0);
+  EXPECT_TRUE(ReturnsPromptly([&] {
+    return Store::Open(root_, std::nullopt, options_).status ==
+               BlobStatus::kInvalid &&
+           Store::Initialize(root_, kIdentity).status == BlobStatus::kInvalid;
+  }));
+}
+
+TEST_F(FsBlobStore, SymlinkAtBlobNameIsNotFollowed) {
+  const auto store = Ready();
+  const Bytes data = TestBytes(64);
+  const blob::PutResult put = store->Put(data);
+  ASSERT_TRUE(put.ok()) << put.error;
+  fs::rename(BlobPath(put.digest), root_ / "elsewhere");
+  fs::create_symlink(root_ / "elsewhere", BlobPath(put.digest));
+
+  EXPECT_EQ(store->Read(put.digest, put.size).status, BlobStatus::kInvalid);
 }
 
 TEST_F(FsBlobStore, PutRepairsCorruptCopy) {

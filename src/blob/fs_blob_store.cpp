@@ -141,9 +141,15 @@ BlobResult Publish(TempFile& file, const fs::path& target,
 // before allocating. kNotFound if there is none.
 BlobResult ReadFile(const fs::path& path, std::uint64_t min_size,
                     std::uint64_t max_size, std::vector<std::byte>& out) {
-  Fd fd(::open(path.c_str(), O_RDONLY | O_CLOEXEC));
+  // O_NONBLOCK so a FIFO cannot block the open; it has no effect on the regular
+  // files the fstat check below lets through. The store never creates symlinks,
+  // so one is refused rather than followed.
+  Fd fd(::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK));
   if (fd.get() < 0) {
     if (errno == ENOENT) return {BlobStatus::kNotFound, "no " + path.string()};
+    if (errno == ELOOP) {
+      return {BlobStatus::kInvalid, "symbolic link: " + path.string()};
+    }
     return Failure("open", path, errno);
   }
   struct stat info {};
