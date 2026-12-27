@@ -122,9 +122,11 @@ BlobResult WriteAll(const TempFile& file, std::span<const std::byte> data,
 // still has to sync the target's directory.
 BlobResult Publish(TempFile& file, const fs::path& target,
                    const BlobStoreHooks& hooks) {
-  int error = hooks.fdatasync_error ? hooks.fdatasync_error() : 0;
+  // fsync, not fdatasync, so the mode set by fchmod is durable too: a blob
+  // left 0600 would be unreadable to another user.
+  int error = hooks.fsync_error ? hooks.fsync_error() : 0;
   if (error == 0 && (::fchmod(file.fd(), kFileMode) != 0 ||
-                     ::fdatasync(file.fd()) != 0)) {
+                     ::fsync(file.fd()) != 0)) {
     error = errno;
   }
   if (error == 0) error = file.Close();

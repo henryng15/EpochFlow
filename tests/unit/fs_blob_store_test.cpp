@@ -381,7 +381,7 @@ TEST_F(FsBlobStore, FsyncFailureFailsPut) {
   {
     BlobStoreOptions options = options_;
     int syncs = 0;
-    options.hooks.fdatasync_error = [&] {
+    options.hooks.fsync_error = [&] {
       ++syncs;
       return EIO;
     };

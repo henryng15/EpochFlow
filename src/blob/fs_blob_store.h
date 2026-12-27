@@ -60,7 +60,7 @@ enum class PutStep {
 struct BlobStoreHooks {
   std::function<void(PutStep)> at_step;
   std::function<int()> write_error;
-  std::function<int()> fdatasync_error;  // Put's sync of the temp file
+  std::function<int()> fsync_error;  // Put's sync of the temp file
   std::function<int(const std::filesystem::path&)> dir_fsync_error;
   // Replaces st_dev of tmp/ or a shard directory in Open's device check.
   std::function<dev_t(const std::filesystem::path&, dev_t)> device;
@@ -120,7 +120,7 @@ class FsBlobStore {
                          BlobStoreOptions options = {});
 
   // Stores `data` and returns the SHA-256 and size of exactly the bytes
-  // written: temp file, fdatasync, rename over the final name (replacing a
+  // written: temp file, fsync, rename over the final name (replacing a
   // damaged copy), fsync of the shard directory. kOk means the blob is durable.
   // On failure the temp file is removed and no sync is retried; the caller may
   // call Put again, which writes a new file. After a failed directory sync the
