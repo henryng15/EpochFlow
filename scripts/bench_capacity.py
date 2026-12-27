@@ -277,6 +277,10 @@ def stop_workers(cluster):
 
 
 def database_checks(cluster):
+    # fill_backlog analyzed the tables while job_attempts was empty; with those
+    # statistics the checker picks nested loops and takes minutes, not seconds.
+    cluster.psql("ANALYZE")
+
     def scalar(sql):
         return int(cluster.psql(sql)[0])
     return {
@@ -400,12 +404,15 @@ def run_one(a, config, task, workers, pool):
     try:
         cluster = Cluster(bin_dir, dsn, prefix="cap", lease_ms=LEASE_MS, reclaim_ms=RECLAIM_MS,
                           pool_size=pool if dsn else None, pg_options=options)
-        return measure(cluster, a, dsn, a.pg_container.get(name), task, workers)
+        result = measure(cluster, a, dsn, a.pg_container.get(name), task, workers)
     except Exception as e:  # recorded and retried on the next resume
-        return {"error": str(e).strip()[:500] or type(e).__name__}
-    finally:
-        if cluster:
+        result = {"error": str(e).strip()[:500] or type(e).__name__}
+    if cluster:
+        try:
             cluster.close()
+        except Exception as e:  # the measurement stands; a schema may be left behind
+            result["cleanup_error"] = str(e).strip()[:500] or type(e).__name__
+    return result
 
 
 # --- run --------------------------------------------------------------------
@@ -541,16 +548,18 @@ def overloaded(row):
 
 
 def contaminated(row):
-    """Other processes kept more than the quiet-host budget busy during the
-    window (the diagnostic samplers count too, so diagnostic runs may trip it)."""
+    """More than the quiet-host budget of CPU in the window went to neither the
+    coordinator, the workers, nor PostgreSQL. A flag, not an exclusion
+    (methodology amendment 2): that remainder also holds the benchmark's own
+    network and proxy overhead, which grows with throughput, and the
+    diagnostic samplers."""
     other = other_cores(row.get("cpu_cores") or {})
     return other is not None and other > bench_matrix.QUIET_HOST_MAX_CORES
 
 
 def exclusion(row):
     checks = (("backlog exhausted", row["backlog_exhausted"]),
-              ("correctness failure", incorrect(row)), ("overloaded", overloaded(row)),
-              ("host busy", contaminated(row)))
+              ("correctness failure", incorrect(row)), ("overloaded", overloaded(row)))
     return ", ".join(reason for reason, failed in checks if failed)
 
 
@@ -595,6 +604,21 @@ def summarize(rows):
             "commits_per_wal_sync": median((r["pg"] or {}).get("commits_per_wal_sync")
                                            for r in runs),
         }
+    return out
+
+
+def sensitivity(rows):
+    """Per cell with host-busy flagged runs: the median throughput with and
+    without them, and the relative change."""
+    out = {}
+    for key, runs in group(included(rows)).items():
+        quiet = [r["throughput_jobs_per_s"] for r in runs if not contaminated(r)]
+        if len(quiet) == len(runs):
+            continue
+        m = median([r["throughput_jobs_per_s"] for r in runs])
+        mq = median(quiet)
+        out[key] = {"n": len(runs), "median": m, "n_quiet": len(quiet), "median_quiet": mq,
+                    "change": None if mq is None or not m else (mq - m) / m}
     return out
 
 
@@ -720,7 +744,7 @@ def render(out):
                          sum(map(contaminated, done))])
     lines += ["", "## Coverage", ""]
     lines += table(["Config", "Task", "Planned", "Complete", "Failed", "Correctness failures",
-                    "Overloaded", "Backlog exhausted", "Host busy"], coverage)
+                    "Overloaded", "Backlog exhausted", "Host busy (flag)"], coverage)
     dropped = [f"- {c} {t} workers={w} pool={pool_text(p)} rep={rep}: {exclusion(ok[k])}"
                for k in sorted(ok, key=order_of) if exclusion(ok[k])
                for c, t, w, p, rep in [k]]
@@ -779,6 +803,20 @@ def render(out):
                        [[c, w, pool_text(p), v["pairs"], fmt(v["median"]), fmt(v["min"]),
                          fmt(v["max"]), v["duplicates"], v["naive_duplicates"]]
                         for (c, w, p), v in sorted(pairs.items(), key=lambda x: order_of(x[0]))])
+    sens = sensitivity(rows)
+    if sens:
+        changes = [abs(v["change"]) for v in sens.values() if v["change"] is not None]
+        lines += ["", "## Sensitivity: host-busy flag", "",
+                  f"Cells with runs where more than {bench_matrix.QUIET_HOST_MAX_CORES:g} core "
+                  "of window CPU went to none of the measured components (methodology "
+                  "amendment 2). Largest absolute change of a median: "
+                  + (f"{100 * max(changes):.1f}%." if changes else "n/a."), ""]
+        lines += table(["Config", "Task", "Workers", "Pool", "n", "Median", "n unflagged",
+                        "Median unflagged", "Change"],
+                       [[*k[:3], pool_text(k[3]), v["n"], fmt(v["median"], 0), v["n_quiet"],
+                         fmt(v["median_quiet"], 0),
+                         "n/a" if v["change"] is None else f"{100 * v['change']:+.1f}%"]
+                        for k, v in sorted(sens.items(), key=lambda x: order_of(x[0]))])
     lines += diagnose_section(rows)
     return "\n".join(lines)
 

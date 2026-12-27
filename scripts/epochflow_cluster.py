@@ -162,8 +162,15 @@ class Cluster:
         return [line for line in r.stdout.splitlines() if line]
 
     def violations(self):
+        # The server cancels the checker itself: killing only psql on a client
+        # timeout leaves its backend running and holding locks that block the
+        # DROP SCHEMA in close().
+        env = dict(os.environ)
+        env["PGOPTIONS"] = " ".join(filter(None, [
+            env.get("PGOPTIONS"), f"-c statement_timeout={CHECKER_TIMEOUT_S * 1000}"]))
         r = subprocess.run(["psql", self.dsn, "-X", "-q", "-tA", "-F", "|", "-f", CHECKER],
-                           capture_output=True, text=True, timeout=CHECKER_TIMEOUT_S)
+                           capture_output=True, text=True, env=env,
+                           timeout=CHECKER_TIMEOUT_S + TIMEOUT_S)
         if r.returncode != 0:
             raise AssertionError(f"invariant checker failed: {r.stderr}")
         return [line for line in r.stdout.splitlines() if line]

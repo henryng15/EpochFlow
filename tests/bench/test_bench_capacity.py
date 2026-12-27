@@ -267,12 +267,98 @@ class HostLoadTest(unittest.TestCase):
             {"host": 2.0, "coordinator": 1.0, "workers": 0.5, "postgres": None}), 0.5)
         self.assertIsNone(cap.other_cores({"host": None, "coordinator": 1.0}))
 
-    def test_a_run_on_a_busy_host_is_excluded(self):
-        row = {"task": "echo", "backlog_exhausted": False,
-               "cpu_cores": {"host": 6.0, "coordinator": 1.0, "workers": 1.0, "postgres": 2.0}}
-        self.assertEqual(cap.exclusion(row), "host busy")
-        row["cpu_cores"]["host"] = 4.5
-        self.assertEqual(cap.exclusion(row), "")
+    def test_a_busy_host_is_flagged_but_not_excluded(self):
+        # Amendment 2: the benchmark's own unattributed CPU grows with throughput,
+        # so in-window "other" CPU is reported, not used to drop runs.
+        busy = row(cpu_cores={"host": 6.0, "coordinator": 1.0, "workers": 1.0, "postgres": 2.0})
+        self.assertTrue(cap.contaminated(busy))
+        self.assertEqual(cap.exclusion(busy), "")
+        busy["cpu_cores"]["host"] = 4.5
+        self.assertFalse(cap.contaminated(busy))
+
+    def test_sensitivity_compares_medians_without_flagged_runs(self):
+        cores = {"coordinator": 1.0, "workers": 1.0, "postgres": 2.0}
+        rows = [row(rep=1, tput=100.0, cpu_cores={**cores, "host": 4.0}),
+                row(rep=2, tput=200.0, cpu_cores={**cores, "host": 9.0}),
+                row(rep=3, tput=300.0, cpu_cores={**cores, "host": 4.0}),
+                row(workers=2, tput=50.0, cpu_cores={**cores, "host": 4.0})]
+        self.assertEqual(cap.sensitivity(rows), {
+            ("pg", "echo", 1, 1): {"n": 3, "median": 200.0, "n_quiet": 2, "median_quiet": 200.0,
+                                   "change": 0.0}})
+        rows[2]["cpu_cores"]["host"] = 9.0
+        cell = cap.sensitivity(rows)[("pg", "echo", 1, 1)]
+        self.assertEqual((cell["n_quiet"], cell["median_quiet"], cell["change"]),
+                         (1, 100.0, -0.5))
+        rows[0]["cpu_cores"]["host"] = 9.0
+        cell = cap.sensitivity(rows)[("pg", "echo", 1, 1)]
+        self.assertEqual((cell["n_quiet"], cell["median_quiet"], cell["change"]), (0, None, None))
+
+
+class CleanupTest(unittest.TestCase):
+    """Measurement hygiene around the database (fakes; no database)."""
+
+    def test_checks_refresh_planner_statistics_first(self):
+        # The backlog is analyzed while job_attempts is empty; checking with
+        # those statistics took 43 s instead of 0.6 s on 40k attempts.
+        calls = []
+
+        class FakeCluster:
+            def psql(self, sql):
+                calls.append(sql)
+                return ["0"]
+
+            def violations(self):
+                calls.append("checker")
+                return []
+
+        checks = cap.database_checks(FakeCluster())
+        self.assertEqual(calls[0], "ANALYZE")
+        self.assertEqual(calls[-1], "checker")
+        self.assertEqual(checks["invariant_violations"], 0)
+
+    def test_a_failed_cleanup_keeps_the_measurement(self):
+        class FakeCluster:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            def close(self):
+                raise RuntimeError("DROP SCHEMA timed out")
+
+        saved = (cap.Cluster, cap.measure)
+        cap.Cluster, cap.measure = FakeCluster, lambda *args: {"throughput_jobs_per_s": 5.0}
+        try:
+            class A:
+                pg_options, pg_container, diagnose = {}, {}, False
+            result = cap.run_one(A(), ("pg", "bin", "dsn"), "echo", 1, 1)
+        finally:
+            cap.Cluster, cap.measure = saved
+        self.assertEqual(result["throughput_jobs_per_s"], 5.0)
+        self.assertIn("DROP SCHEMA timed out", result["cleanup_error"])
+        self.assertNotIn("error", result)
+
+    def test_checker_is_cancelled_by_the_server_when_it_times_out(self):
+        # Killing psql leaves its backend running and holding locks, which
+        # then blocks DROP SCHEMA; a server-side timeout ends both.
+        seen = {}
+
+        def fake_run(argv, **kwargs):
+            seen.update(kwargs)
+
+            class R:
+                returncode, stdout, stderr = 0, "", ""
+            return R()
+
+        cluster = epochflow_cluster.Cluster.__new__(epochflow_cluster.Cluster)
+        cluster.dsn = "dsn"
+        saved = epochflow_cluster.subprocess.run
+        epochflow_cluster.subprocess.run = fake_run
+        try:
+            self.assertEqual(cluster.violations(), [])
+        finally:
+            epochflow_cluster.subprocess.run = saved
+        self.assertIn(f"-c statement_timeout={epochflow_cluster.CHECKER_TIMEOUT_S * 1000}",
+                      seen["env"]["PGOPTIONS"])
+        self.assertGreater(seen["timeout"], epochflow_cluster.CHECKER_TIMEOUT_S)
 
 if __name__ == "__main__":
     unittest.main()
