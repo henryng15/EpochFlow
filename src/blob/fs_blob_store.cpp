@@ -185,6 +185,24 @@ BlobResult CheckMarker(const fs::path& root,
   return {};
 }
 
+// Fails if a shard holds anything: blobs without a marker mean the marker was
+// lost, and adopting them would let garbage collection delete them.
+BlobResult CheckShardsEmpty(const fs::path& root) {
+  for (int shard = 0; shard < kShards; ++shard) {
+    const fs::path dir = ShardPath(root, shard);
+    std::error_code error;
+    const fs::directory_iterator entries(dir, error);
+    if (error == std::errc::no_such_file_or_directory) continue;
+    if (error) return Failure("read directory", dir, error.value());
+    if (entries != fs::directory_iterator()) {
+      return {BlobStatus::kUnmarkedContent,
+              "no marker but " + dir.string() +
+                  " holds files: restore the marker or empty the directory"};
+    }
+  }
+  return {};
+}
+
 }  // namespace
 
 BlobResult FsBlobStore::Initialize(const fs::path& root,
@@ -192,6 +210,7 @@ BlobResult FsBlobStore::Initialize(const fs::path& root,
                                    const BlobStoreOptions& options) {
   BlobResult marker = CheckMarker(root, identity);
   if (marker.status != BlobStatus::kNotInitialized) return marker;
+  if (BlobResult r = CheckShardsEmpty(root); !r.ok()) return r;
 
   // No marker: a new directory or an interrupted run. Sync every directory,
   // including ones that already exist, since their sync may not have happened.

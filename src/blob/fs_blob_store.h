@@ -35,6 +35,7 @@ enum class BlobStatus {
   kNoSpace,           // Put: reserve reached, ENOSPC or EDQUOT
   kNotInitialized,    // Open: no marker
   kIdentityMismatch,  // the marker belongs to another store
+  kUnmarkedContent,   // Initialize: no marker, but shards already hold files
   kSplitDevices,      // Open: tmp/ and a shard are on different devices
   kIoError,           // any other system error
 };
@@ -98,7 +99,9 @@ class FsBlobStore {
   // `identity`: creates tmp/ and the 256 shards, syncs root, sha256/ and every
   // shard, and writes the marker last, so an interrupted run is completed by
   // the next one. With a marker already present it changes nothing and returns
-  // kOk, or kIdentityMismatch. The caller must be the only initializer (the
+  // kOk, or kIdentityMismatch. Without one it changes nothing and returns
+  // kUnmarkedContent if a shard holds a file (a store that lost its marker);
+  // other entries under `root` are ignored. The caller must be the only initializer (the
   // coordinator's advisory lock).
   static BlobResult Initialize(const std::filesystem::path& root,
                                std::string_view identity,

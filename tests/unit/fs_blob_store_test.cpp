@@ -107,6 +107,25 @@ TEST_F(FsBlobStore, InitIsIdempotent) {
   EXPECT_EQ(Snapshot(), before);
 }
 
+TEST_F(FsBlobStore, InitRefusesUnmarkedStoreWithBlobs) {
+  // Unrelated entries (a dedicated filesystem has lost+found) and an empty
+  // sha256/ do not block initialization.
+  fs::create_directory(root_ / "lost+found");
+  std::ofstream(root_ / "lost+found" / "file") << "x";
+  fs::create_directory(root_ / "sha256");
+  const auto store = Ready();
+  const Bytes data = TestBytes(4096);
+  const blob::PutResult put = store->Put(data);
+  ASSERT_TRUE(put.ok()) << put.error;
+  fs::remove(root_ / "epochflow-blobstore");
+  const auto before = Snapshot();
+
+  const BlobResult init = Store::Initialize(root_, "new-identity");
+  EXPECT_EQ(init.status, BlobStatus::kUnmarkedContent) << init.error;
+  EXPECT_EQ(Snapshot(), before);
+  EXPECT_EQ(store->Read(put.digest).data, data);
+}
+
 TEST_F(FsBlobStore, InitFsyncsEveryDirectory) {
   std::multiset<std::string> synced;
   bool marker_seen_during_shard_sync = false;
