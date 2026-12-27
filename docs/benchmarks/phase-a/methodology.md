@@ -178,7 +178,8 @@ checkpointing trigger in the PRD); it is a separate decision.
 Choices the method leaves open, fixed in the harness before any measured run:
 
 - E-A1 and E-A2 use the coordinator's default lease (10 s) and reclaim interval
-  (1 s); E-A4 uses 1 s and 100 ms.
+  (1 s); E-A4 uses 1 s and 100 ms. The workers' RPC deadline is 5 s, or 0.5 s
+  under a 1 s lease.
 - `steps` and `K` come from one calibration run per state size: 60 s and the
   interval divided by the measured step time.
 - E-A2's kill time is the first step plus the seeded fraction of the
