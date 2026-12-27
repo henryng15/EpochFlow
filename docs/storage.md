@@ -18,9 +18,10 @@ handling. It also covers the artifact store that holds checkpoint bytes.
 
 ### Schema
 
-Four migrations: `0001_jobs.sql` (jobs), `0002_operations.sql` (operations
+Five migrations: `0001_jobs.sql` (jobs), `0002_operations.sql` (operations
 and ledger), `0003_job_attempts.sql` (attempt trace),
-`0004_operation_reconciliation.sql` (operator-resolved external operations).
+`0004_operation_reconciliation.sql` (operator-resolved external operations),
+`0005_checkpoints.sql` (checkpoint references and the progress mark).
 
 **`jobs`**
 
@@ -33,6 +34,7 @@ and ledger), `0003_job_attempts.sql` (attempt trace),
 | `attempts`, `max_attempts` | `INTEGER` | Assignments so far and the limit |
 | `payload`, `result` | `BYTEA` | Input; output once `COMPLETED` (never changed afterwards) |
 | `error` | `TEXT` | Most recent failure or recovery reason |
+| `progress_step`, `progress_generation` | `BIGINT` | Largest step ever checkpointed and the generation that last raised it; both `NULL` until the first commit, never lowered |
 | `created_at`, `updated_at` | `TIMESTAMPTZ` | Bookkeeping |
 
 `CHECK` constraints reject rows no valid transition can produce: a lease
@@ -63,6 +65,22 @@ generation)`), with `worker_id`, start and finish times, and `outcome`:
 `COMPLETED`, `FAILED`, `REQUEUED`, `LEASE_EXPIRED`, `UNKNOWN`, or `NULL` while
 the attempt holds the job. Not backfilled for jobs assigned before migration 3.
 
+**`checkpoints`**: references to saved task state
+([ADR 0008](decisions/0008-generation-fenced-checkpoints.md)), at most two per
+job (`PRIMARY KEY (job_id, step)`, `FOREIGN KEY` to `job_attempts`).
+
+| Column | Meaning |
+| --- | --- |
+| `job_id`, `step` | The job and the step the state was saved after (>= 1) |
+| `generation` | The assignment that committed it |
+| `digest`, `size_bytes` | SHA-256 (32 bytes) and size (> 0) of the blob |
+| `created_at` | `clock_timestamp()` of the insert; the checker orders it against external intents |
+
+The store records references only; it does not read or check the blob. Rows
+survive reclaim, retries, and terminal states. Pruning rows of finished jobs is
+planned with artifact garbage collection, and no RPC or task commits checkpoints
+yet.
+
 ### State changes
 
 Every `PgJobStore` method is one transaction at the default `READ COMMITTED`
@@ -73,6 +91,7 @@ isolation:
 | Submit | `INSERT ... RETURNING job_id` |
 | Acquire | CTE `SELECT job_id ... WHERE state='PENDING' ORDER BY job_id LIMIT 1 FOR UPDATE SKIP LOCKED`, then `UPDATE ... SET state='RUNNING', generation=generation+1, attempts=attempts+1, lease_until=now()+lease ... AND state='PENDING' RETURNING ...` |
 | Renew | Fenced `UPDATE ... SET lease_until = now() + lease` |
+| CommitCheckpoint | Fenced `SELECT ... FOR UPDATE` on the job, then, each in its own statement: identical row (accepted), `STARTED` external operation (conflict), newest row of this generation with `step <=` it (conflict), `DELETE` rows with `step >=` it, `INSERT`, delete all but the newest two, raise `progress_step` if higher |
 | Complete | Fenced `UPDATE ... SET state='COMPLETED', result=$3`, clear lease |
 | Fail | Fenced `SELECT ... FOR UPDATE`, then a second statement `UPDATE ... SET state`: `PENDING` if retryable with attempts left, else `UNKNOWN` if the job has a `STARTED` external operation, else `FAILED` |
 | Reclaim | `SELECT job_id ... WHERE state='RUNNING' AND lease_until < now() FOR UPDATE SKIP LOCKED` (a row in use waits for the next pass), then a second statement updating those rows: `PENDING` with attempts left, else `UNKNOWN` (`STARTED` external operation) or `FAILED` |
@@ -94,6 +113,19 @@ the job. Under `READ COMMITTED`, one `UPDATE` that waited for that lock would
 re-read only the job row and test `operations` with its older snapshot. Locking
 first and deciding in a new statement sees every committed intent, so a job is
 never `FAILED` with one (invariant I5).
+
+**Checkpoint refs on acquire.** The claim returns `progress_step`; only when it
+is not `NULL` does the same transaction read the job's two newest checkpoint
+rows (`ORDER BY step DESC`), so jobs without progress pay no extra statement.
+The claim's row lock keeps commits out until the transaction ends.
+
+**Checkpoint commit ordering.** `CommitCheckpoint` locks before it looks for the
+same reason as fail: a commit that waited for a `BeginExternal` must see the
+intent that transaction committed, which only a new statement's snapshot does
+(invariant I13). Every rejected path writes nothing. A retry after an unknown
+commit outcome finds the identical row and is accepted, as long as the
+assignment is still current. The lock is `FOR UPDATE`, so reclaim skips a job
+whose commit is in flight.
 
 **Fenced effects.** `ApplyLedger` and `BeginExternal` first lock the job row
 with `FOR SHARE` under the fencing predicate. `Fail`, reassignment, and
@@ -140,13 +172,26 @@ order. `PgJobStore` refuses to start unless the schema is at the latest
 version. The schema used is the connection's `search_path` (for example
 `options='-csearch_path=myschema'` in the DSN).
 
+**Upgrading to version 5.** Deploy the invariant I5 fix first, then restart
+coordinators with the new binary, which migrates at startup; restart every
+coordinator before submitting any task that checkpoints. A coordinator still
+running the old binary keeps working, without checkpoint refs. Existing rows
+need no backfill. `ADD CONSTRAINT progress_valid` scans `jobs` under `ACCESS
+EXCLUSIVE`, which is acceptable at this project's scale; if `jobs` grows large
+enough for that pause to matter, use `NOT VALID` then `VALIDATE`, with one
+transaction per migration.
+
+**Rollback.** Migrations are forward-only, and an old binary refuses the newer
+schema on restart. Roll back by restoring a backup taken before the upgrade, or
+fix forward.
+
 ### Artifact store
 
 `blob::FsBlobStore` keeps checkpoint bytes in a directory, named by their
 SHA-256 ([ADR 0007](decisions/0007-content-addressed-artifact-store.md)). The
 library exists; no job, coordinator, or worker uses it yet. Store identity
-computation, the coordinator lock, `--blob-dir`, references from PostgreSQL, and
-garbage collection are planned.
+computation, the coordinator lock, `--blob-dir`, commits of references to these
+blobs (the store side is in `checkpoints`), and garbage collection are planned.
 
 ```text
 <root>/epochflow-blobstore         marker: the store identity, byte for byte
@@ -199,6 +244,9 @@ is not tested.
 - **I4:** one ledger entry per operation id, by `UNIQUE` plus the transaction
   above; external calls are guarded by the intent record (see
   [ADR 0005](decisions/0005-idempotent-operations-and-unknown-outcomes.md)).
+- **I9, I13:** a checkpoint is committed only under the job-row lock of the
+  current assignment, and never while the job has a `STARTED` external
+  operation.
 - **I6:** every acknowledged change is committed before the RPC returns.
 - **Ambiguous outcomes:** a connection lost mid-transaction or during commit
   (`pqxx::broken_connection`, `pqxx::in_doubt_error`) propagates; the
@@ -212,7 +260,7 @@ is not tested.
 
 | Path | Contents |
 | --- | --- |
-| `sql/migrations/` | Schema and constraints (jobs, operations, ledger, attempts) |
+| `sql/migrations/` | Schema and constraints (jobs, operations, ledger, attempts, checkpoints) |
 | `scripts/check-invariants.sql` | Read-only invariant checker |
 | `src/store/migrations.*`, `src/store/embedded_migrations.cpp.in` | Migration runner and embedding |
 | `src/store/pg_connection_pool.*` | Connection pool |
@@ -249,3 +297,4 @@ See [operations.md](operations.md) for `--dsn` and the invariant checker, and
 - [ADR 0005: idempotent operations and UNKNOWN outcomes](decisions/0005-idempotent-operations-and-unknown-outcomes.md)
 - [ADR 0006: operation-level reconciliation](decisions/0006-operation-level-reconciliation.md)
 - [ADR 0007: content-addressed artifact store](decisions/0007-content-addressed-artifact-store.md)
+- [ADR 0008: generation-fenced checkpoints](decisions/0008-generation-fenced-checkpoints.md)

@@ -22,7 +22,9 @@ See [architecture.md](architecture.md) for job, lease, generation, and reclaim.
 | I6 | Committed job state survives a coordinator restart. | PostgreSQL store (M3) |
 | I7 | Once a job is terminal, its outcome (`result` or `error`) never changes. | Both stores (M1, M3) |
 | I8 | A job is completed with a provider effect only after the durable operation record confirms that operation, request, and provider answer: a worker needs a recorded confirmation, and an operator decision resolves the operation together with the job. | Workers (Phase 2, P0); both stores (P1) |
-| I10 | A blob is durable before a row refers to it, and verified before its content is used. | Blob store only (`FsBlobStore`); the coordinator's existence check and verification on load are planned, and no row refers to a blob yet |
+| I9 | A checkpoint is recorded only for the job's current assignment, and the progress mark never decreases. | Both stores; the RPC and workers are planned |
+| I10 | A blob is durable before a row refers to it, and verified before its content is used. | Blob store only (`FsBlobStore`); the coordinator's existence check and verification on load are planned, and nothing commits a reference to a blob yet |
+| I13 | No checkpoint is committed while the job has a `STARTED` external operation. | Both stores |
 
 External effects are at most once, not exactly once: a provider without
 idempotency keys cannot be deduplicated, so EpochFlow guarantees only that it
@@ -35,7 +37,10 @@ the current generation, state matching the deciding attempt, one ledger entry
 per operation, effects applied by real assignments), I5 (no `FAILED` job owns a
 `STARTED` external operation), I8 (no completed job
 owns an external operation that is `STARTED` or `FAILED`, and every
-operator-resolved operation agrees with its job), plus stalled recovery.
+operator-resolved operation agrees with its job), I9 (no checkpoint from a
+generation above the job's or with a step above `progress_step`), at most two
+checkpoints per job, I13 (no checkpoint created after a still-`STARTED` external
+operation of the job), plus stalled recovery.
 Every PostgreSQL contract test and every fault-injection scenario ends by
 running it.
 
@@ -67,7 +72,9 @@ resolved.
 | I6 | Every acknowledged change is committed before the RPC returns; the coordinator keeps no state of its own | `StateSurvivesStoreRestart`, `e2e.restart` |
 | I7 | Duplicate check for the finishing generation returns `kAccepted`/`kConflict` without writing; this is what makes `Worker` report retries safe | `DuplicateCompleteWithDifferentResultConflicts`, `DuplicateFinalFailureIsIdempotent`, `CompleteAfterFinalFailureIsStale`, `RetriesReportWhenAcknowledgementIsLost` |
 | I8 | After the provider call, the external task (`src/worker/tasks.cpp`) succeeds only if `ConfirmExternal` returns `kAccepted` (an identical duplicate counts, so a lost acknowledgement is safe); a rejection, or three transport failures, returns `JobUnknown` without calling the provider again. `ReconcileExternal` changes the operation and the job in one transaction (both stores); job-only `Reconcile` is refused while the job has a `STARTED` external operation | `RejectedConfirmationMakesTheOutcomeUnknownWithoutCallingTheProviderAgain`, `ConfirmationThatNeverReachesTheStoreMakesTheOutcomeUnknown`, `LostConfirmationAcknowledgementIsRecognizedOnRetry`, `UnrecordedConfirmationLeavesTheJobUnknownNotCompleted`, `test_lost_confirmation_is_unknown_not_completed`, `ReconcileExternal*` and `JobOnlyReconcileIsRefusedWhileAnExternalOperationIsUnresolved` (both stores), `FailedReconciliationLeavesJobAndOperationUnchanged`, `InvariantCheckerReportsJobOperationDivergence`, checker `I8 completed job has unresolved external operation` and `I8 reconciled operation disagrees with job` |
+| I9 | `CommitCheckpoint`: the current-assignment check, under the store mutex in memory and a `FOR UPDATE` job-row lock in PostgreSQL, before any read or write; `progress_step` is only raised. Planned: the coordinator RPC that carries it | `StaleGenerationCannotCommitCheckpoint`, `CommitAfterReclaimIsStale`, `NewerGenerationSupersedesHigherSteps`, `ProgressNeverDecreases`, `NonIncreasingStepConflicts`, `DuplicateCheckpointIsIdempotent` (both stores), checker `I9 checkpoint generation above job` and `I9 checkpoint step above progress`; planned: fault `stale_checkpoint_after_reassignment` |
 | I10 | Blob side only: `FsBlobStore::Put` hashes the bytes it writes, syncs the file before `rename` and the shard directory before reporting success; `Read` returns bytes only if size and digest match (`src/blob/fs_blob_store.cpp`). Planned: coordinator stat before commit, verification on load | `FsBlobStore.RoundTrip`, `DetectsCorruptAndTruncatedBlob`, `PutRepairsCorruptCopy`, `PutReturnsDigestOfWrittenBytes`, `InitFsyncsEveryDirectory`, `CrashMidWriteLeavesNoPartialBlob`, `DiskFullFailsPutCleanly`, `FsyncFailureFailsPut` |
+| I13 | `CommitCheckpoint` checks for a `STARTED` external operation of the job after the lock, in a new statement, so an intent committed by a `BeginExternal` it waited for is seen | `CheckpointRejectedWhileExternalUnresolved`, `CheckpointAllowedAfterConfirm` (both stores), `CheckpointRacingBeginExternalIsOrdered`, checker `I13 checkpoint while external operation unresolved` |
 
 ## Related documents
 
@@ -77,3 +84,4 @@ resolved.
 - [Storage](storage.md)
 - [ADR 0005: idempotent operations and UNKNOWN outcomes](decisions/0005-idempotent-operations-and-unknown-outcomes.md)
 - [ADR 0006: operation-level reconciliation](decisions/0006-operation-level-reconciliation.md)
+- [ADR 0008: generation-fenced checkpoints](decisions/0008-generation-fenced-checkpoints.md)
