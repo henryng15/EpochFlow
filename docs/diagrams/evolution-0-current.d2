@@ -1,9 +1,9 @@
-# Architecture before Phase A (implemented, Stage 0 baseline).
+# Architecture before Phase A (the Stage 0 baseline, kept for comparison).
 # Shared colours and legend: lib/evolution-style.d2
 # Render: scripts/render-diagrams.sh
 ...@lib/evolution-style
 
-title: "Today: implemented architecture and the two limitations Phases A and B address" {class: title}
+title: "Before Phase A: the baseline and the two limitations Phases A and B address" {class: title}
 direction: down
 
 cli: "epochflowctl\n(client process)" {class: existing}
@@ -16,7 +16,7 @@ worker: "Worker process (one job at a time)" {
   loop -> task: "call with\nstop token" {class: call}
   keeper -> task: "lease lost:\nrequest stop" {class: call}
   gaps: "Limitation A: no checkpoint, a retry restarts from scratch\nLimitation B: no isolation, a crash kills the worker; cancel is only a request" {class: limit}
-  task -- gaps {class: fail-now}
+  task -- gaps {class: fail}
 }
 
 coord: "Coordinator process" {

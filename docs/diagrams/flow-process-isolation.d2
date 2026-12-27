@@ -7,45 +7,45 @@ title: "Process isolation: one job (proposed design, not implemented)" {class: t
 shape: sequence_diagram
 
 c: "Coordinator\nprocess" {class: modified}
-s: "Worker process\n(Worker loop + Supervisor)" {class: modified}
-t: "Task process\n(isolated child)" {class: new}
+s: "Worker process\n(Worker loop + Supervisor)" {class: modified-p}
+t: "Task process\n(isolated child)" {class: new-p}
 vol: "Volume\n\"artifacts\"" {class: [directory; new]}
 
 start: "1. Spawn (the worker became a child subreaper at startup)" {
   s -> c: "gRPC AcquireJob" {class: call}
   c -> s: "Assignment (gen, checkpoint refs)" {class: call-mod}
-  s -> s: "socketpair()" {class: call-new}
-  s -> t: "posix_spawn: new process group,\nempty signal mask, default\ndispositions, socket as fd 3,\nclosefrom(4)" {class: call-new}
-  s -> s: "pidfd_open(child)" {class: call-new}
-  t -> t: "PDEATHSIG SIGKILL + parent check,\nnon-dumpable, CLOEXEC on fd 3,\nblock SIGTERM, start sigwait thread" {class: call-new}
-  t -> s: "IPC: Hello (protocol version)" {class: call-new}
-  s -> t: "prlimit(pid): RLIMIT_CORE=0,\nRLIMIT_AS if configured" {class: call-new}
-  s -> t: "IPC: TaskStart\n(no task work before this)" {class: call-new}
+  s -> s: "socketpair()" {class: call-new-p}
+  s -> t: "posix_spawn: new process group,\nempty signal mask, default\ndispositions, socket as fd 3,\nclosefrom(4)" {class: call-new-p}
+  s -> s: "pidfd_open(child)" {class: call-new-p}
+  t -> t: "PDEATHSIG SIGKILL + parent check,\nnon-dumpable, CLOEXEC on fd 3,\nblock SIGTERM, start sigwait thread" {class: call-new-p}
+  t -> s: "IPC: Hello (protocol version)" {class: call-new-p}
+  s -> t: "prlimit(pid): RLIMIT_CORE=0,\nRLIMIT_AS if configured" {class: call-new-p}
+  s -> t: "IPC: TaskStart\n(no task work before this)" {class: call-new-p}
 }
 
 run: "2. Run: every fenced RPC goes through the supervisor" {
-  s -> s: "poll: socket, pidfd, one eventfd\n+ cause variable" {class: call-new}
-  t -> vol: "filesystem: load / save\ncheckpoint blob" {class: call-new}
-  t -> s: "IPC: CommitCheckpoint" {class: call-new}
-  s -> c: "gRPC CommitCheckpoint,\njob + generation injected" {class: call-new}
-  c -> s: "OK or stale" {class: call-new}
-  s -> t: "IPC: reply" {class: call-new}
-  t -> s: "IPC: ApplyLedger / Begin /\nConfirmExternal" {class: call-new}
-  s -> c: "gRPC, proxied (fenced)" {class: call-new}
-  c -> s: "reply" {class: call-new}
-  s -> t: "IPC: reply" {class: call-new}
+  s -> s: "poll: socket, pidfd, one eventfd\n+ cause variable" {class: call-new-p}
+  t -> vol: "filesystem: load / save\ncheckpoint blob" {class: call-new-p}
+  t -> s: "IPC: CommitCheckpoint" {class: call-new-p}
+  s -> c: "gRPC CommitCheckpoint,\njob + generation injected" {class: call-new-p}
+  c -> s: "OK or stale" {class: call-new-p}
+  s -> t: "IPC: reply" {class: call-new-p}
+  t -> s: "IPC: ApplyLedger / Begin /\nConfirmExternal" {class: call-new-p}
+  s -> c: "gRPC, proxied (fenced)" {class: call-new-p}
+  c -> s: "reply" {class: call-new-p}
+  s -> t: "IPC: reply" {class: call-new-p}
   s -> c: "gRPC RenewLease (LeaseKeeper thread)" {class: call}
   t."the child never opens a gRPC channel;\none outstanding request;\nbad frame = protocol violation" {class: limit}
 }
 
 finish: "3. Finish" {
-  t -> s: "IPC: Result frame, then exit" {class: call-new}
-  s -> s: "poll: pidfd readable" {class: call-new}
-  s -> t: "FIRST kill(-pgid, SIGKILL),\nleader still a zombie" {class: call-new}
-  s -> s: "then drain the socket" {class: call-new}
-  s -> c: "from a dead child, forward only:\nConfirmExternal (START seen this attempt),\nCommitCheckpoint (if not cancelled);\nnever BeginExternal" {class: call-new}
-  s -> s: "non-blocking reap: wait4(WNOHANG),\nwaitid(P_PGID) until ECHILD;\none deadline, --task-reap-timeout-ms\n(default 60 s)" {class: call-new}
-  s -> s: "then reap stray\nnon-group children" {class: call-new}
-  s -> s: "Supervisor returns a HandlerResult\nto the Worker loop" {class: call-new}
+  t -> s: "IPC: Result frame, then exit" {class: call-new-p}
+  s -> s: "poll: pidfd readable" {class: call-new-p}
+  s -> t: "FIRST kill(-pgid, SIGKILL),\nleader still a zombie" {class: call-new-p}
+  s -> s: "then drain the socket" {class: call-new-p}
+  s -> c: "from a dead child, forward only:\nConfirmExternal (START seen this attempt),\nCommitCheckpoint (if not cancelled);\nnever BeginExternal" {class: call-new-p}
+  s -> s: "non-blocking reap: wait4(WNOHANG),\nwaitid(P_PGID) until ECHILD;\none deadline, --task-reap-timeout-ms\n(default 60 s)" {class: call-new-p}
+  s -> s: "then reap stray\nnon-group children" {class: call-new-p}
+  s -> s: "Supervisor returns a HandlerResult\nto the Worker loop" {class: call-new-p}
   s -> c: "Worker loop: gRPC CompleteJob /\nFailJob / MarkJobUnknown (gen)" {class: call}
 }

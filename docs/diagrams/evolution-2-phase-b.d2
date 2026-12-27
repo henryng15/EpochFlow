@@ -8,37 +8,38 @@ title: "Phase B: process isolation and enforced cancellation (proposed design, n
 direction: down
 
 worker: "Worker process (child subreaper)" {
-  class: process-mod
+  class: process-mod-p
   keeper: "LeaseKeeper thread\n(unchanged)" {class: existing}
-  loop: "Worker loop\npoll, run, report\n+ JobFailed backoff" {class: modified}
-  sup: "Supervisor\npoll: pidfd, IPC, eventfd\nflag --isolation=process|thread" {class: new}
-  loop <-> sup: "run one job /\nHandlerResult (e.g. JobUnknown)" {class: call-new}
-  keeper -> sup: "lease lost: stop_callback\nwrites eventfd" {class: call-new}
+  loop: "Worker loop\npoll, run, report\n+ JobFailed backoff" {class: modified-p}
+  sup: "Supervisor\npoll: pidfd, IPC, eventfd\nflag --isolation=process|thread" {class: new-p}
+  loop <-> sup: "run one job /\nHandlerResult (e.g. JobUnknown)" {class: call-new-p}
+  keeper -> sup: "lease lost: stop_callback\nwrites eventfd" {class: call-new-p}
 }
 
 task: "Task process (isolated child: own group, rlimits)" {
-  class: process-new
-  box: "epochflow-task binary, no gRPC\nown process group, rlimits,\nPDEATHSIG, non-dumpable" {class: new}
-  ipc: "IpcWorkSource\none request at a time" {class: new}
-  handler: "Task handler\necho · payment · external · train" {class: modified}
-  blob: "FsBlobStore\ncheckpoint save / load" {class: existing-p}
-  handler -> ipc: "fenced\noperations" {class: call-new}
-  handler -> blob: "state" {class: call-p}
+  class: process-new-p
+  box: "epochflow-task binary, no gRPC\nown process group, rlimits,\nPDEATHSIG, non-dumpable" {class: new-p}
+  ipc: "IpcWorkSource\none request at a time" {class: new-p}
+  handler: "Task handler\necho · payment · external · train" {class: modified-p}
+  blob: "FsBlobStore\ncheckpoint save / load" {class: existing}
+  handler -> ipc: "fenced\noperations" {class: call-new-p}
+  handler -> blob: "state" {class: call}
 }
 
-coord: "Coordinator process (as after Phase A)" {
-  class: process-mod
-  svc: "CoordinatorService" {class: existing-p}
+coord: "Coordinator process" {
+  class: process
+  label.near: bottom-center
+  svc: "CoordinatorService" {class: existing}
 }
 
-db: "PostgreSQL" {class: [store; existing-p]}
-vol: "Shared volume\n\"artifacts\"" {class: [directory; existing-p]}
+db: "PostgreSQL" {class: [store; existing]}
+vol: "Shared volume\n\"artifacts\"" {class: [directory; existing]}
 provider: "Provider simulator\nfile log" {class: existing}
 
-worker.sup -> task.ipc: "posix_spawn + pidfd_open\nframed protobuf, fd 3" {class: call-new}
+worker.sup -> task.ipc: "posix_spawn + pidfd_open\nframed protobuf, fd 3" {class: call-new-p}
 worker.keeper -> coord.svc: "gRPC: RenewLease" {class: call}
 worker.loop -> coord.svc: "gRPC: Acquire,\nComplete / Fail,\nMarkUnknown" {class: call}
-worker.sup -> coord.svc: "gRPC, proxied fenced RPCs:\nApplyLedger, Begin / ConfirmExternal,\nCommitCheckpoint" {class: call-new}
-coord.svc -> db: "SQL (libpq)" {class: call-p}
-task.blob -> vol: "filesystem" {class: call-p}
+worker.sup -> coord.svc: "gRPC, proxied fenced RPCs:\nApplyLedger, Begin / ConfirmExternal,\nCommitCheckpoint" {class: call-new-p}
+coord.svc -> db: "SQL (libpq)" {class: call}
+task.blob -> vol: "filesystem" {class: call}
 task.handler -> provider: "charge" {class: call}

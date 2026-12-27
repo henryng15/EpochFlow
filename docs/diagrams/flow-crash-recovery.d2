@@ -1,5 +1,5 @@
-# A task child crashes and the job resumes. PROPOSED (Phases A and B), not
-# implemented. Shared legend: lib/evolution-style.d2
+# A task child crashes and the job resumes. PROPOSED (Phase B), not
+# implemented; checkpoints and resume (Phase A) exist today. Shared legend: lib/evolution-style.d2
 # Render: scripts/render-diagrams.sh
 ...@lib/evolution-style
 
@@ -7,42 +7,42 @@ title: "Task crash and fast recovery (proposed design, not implemented)" {class:
 shape: sequence_diagram
 
 c: "Coordinator\nprocess" {class: modified}
-s: "Worker process\n(Worker loop + Supervisor)" {class: modified}
-t1: "Task process\nattempt 1" {class: new}
+s: "Worker process\n(Worker loop + Supervisor)" {class: modified-p}
+t1: "Task process\nattempt 1" {class: new-p}
 vol: "Volume\n\"artifacts\"" {class: [directory; new]}
-t2: "Task process\nattempt 2" {class: new}
+t2: "Task process\nattempt 2" {class: new-p}
 
 today: "Today (implemented)" {
-  s."a task crash kills the whole worker; the job waits\nabout one lease for reclaim, then restarts from scratch" {class: limit}
+  s."a task crash kills the whole worker; the job waits\nabout one lease for reclaim, then resumes from the last\ncheckpoint (train) or restarts from scratch" {class: limit}
 }
 
 crash: "1. Failure" {
-  t1 -> vol: "save checkpoint, step k" {class: call-new}
-  t1 -> s: "IPC: CommitCheckpoint" {class: call-new}
-  s -> c: "gRPC CommitCheckpoint (gen 1)" {class: call-new}
+  t1 -> vol: "save checkpoint, step k" {class: call-new-p}
+  t1 -> s: "IPC: CommitCheckpoint" {class: call-new-p}
+  s -> c: "gRPC CommitCheckpoint (gen 1)" {class: call-new-p}
   t1."SIGSEGV, or an allocation\nfails under RLIMIT_AS" {class: limit}
-  t1 -> s: "either a crash (SIGSEGV / abort):\npidfd readable, no Result" {class: fail}
-  t1 -> s: "or, allocation failure only:\nfailed Result frame (bad_alloc)" {class: fail}
-  s -> s: "kill group, drain, reap, classify:\nwithout an open intent, both\nare a retryable failure" {class: call-new}
-  s -> c: "Worker loop: gRPC FailJob(gen 1, reason, retryable)\nat once, no delay; expected: tens of ms after the crash\n(hypothesis HB2; AC-B5: p95 <= 250 ms)" {class: fail}
+  t1 -> s: "either a crash (SIGSEGV / abort):\npidfd readable, no Result" {class: fail-p}
+  t1 -> s: "or, allocation failure only:\nfailed Result frame (bad_alloc)" {class: fail-p}
+  s -> s: "kill group, drain, reap, classify:\nwithout an open intent, both\nare a retryable failure" {class: call-new-p}
+  s -> c: "Worker loop: gRPC FailJob(gen 1, reason, retryable)\nat once, no delay; expected: tens of ms after the crash\n(hypothesis HB2; AC-B5: p95 <= 250 ms)" {class: fail-p}
 }
 
 unknown: "External intent open: any end except lease loss (failed Result included)" {
-  s -> c: "Worker loop: gRPC MarkJobUnknown(gen 1),\nno automatic retry" {class: fail}
+  s -> c: "Worker loop: gRPC MarkJobUnknown(gen 1),\nno automatic retry" {class: fail-p}
 }
 
 fault: "Contrast: worker-local fault, not the task's crash" {
   s."spawn or exec failure, bad or missing Hello,\nor prlimit failure" {class: limit}
-  s -> s: "wait the backoff\n(--artifact-failure-backoff-ms)" {class: call-new}
-  s -> c: "Worker loop: one retryable FailJob" {class: fail}
-  s -> s: "stop acquiring,\nworker exits non-zero" {class: fail}
+  s -> s: "wait the backoff\n(--artifact-failure-backoff-ms)" {class: call-new-p}
+  s -> c: "Worker loop: one retryable FailJob" {class: fail-p}
+  s -> s: "stop acquiring,\nworker exits non-zero" {class: fail-p}
 }
 
 retry: "2. Retry, bounded by max_attempts and stall_limit" {
   c -> c: "PENDING, or FAILED\nwhen a bound is hit" {class: call-mod}
   s -> c: "gRPC AcquireJob\n(this or another worker)" {class: call}
   c -> s: "Assignment (gen 2, checkpoint refs)" {class: call-mod}
-  s -> t2: "posix_spawn, Hello, TaskStart" {class: call-new}
-  t2 -> vol: "load and verify checkpoint" {class: call-new}
-  t2."resume from step k + 1" {class: new}
+  s -> t2: "posix_spawn, Hello, TaskStart" {class: call-new-p}
+  t2 -> vol: "load and verify checkpoint" {class: call-new-p}
+  t2."resume from step k + 1" {class: new-p}
 }

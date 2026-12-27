@@ -1,9 +1,9 @@
-# A frozen worker comes back stale, with checkpoints. PROPOSED (Phase A), not
-# implemented. Extends fencing.d2 (job completion, implemented).
+# A frozen worker comes back stale, with checkpoints (Phase A, implemented).
+# Extends fencing.d2 (job completion).
 # Shared legend: lib/evolution-style.d2. Render: scripts/render-diagrams.sh
 ...@lib/evolution-style
 
-title: "Stale worker rejected by generation (proposed design, not implemented)" {class: title}
+title: "Stale worker rejected by generation" {class: title}
 shape: sequence_diagram
 
 a: "worker A" {class: modified}
@@ -30,15 +30,17 @@ second: "Reclaim and attempt 2" {
   c -> b: "OK" {class: call-new}
 }
 
-late: "A resumes with generation 1: every fenced write is refused" {
+late: "A resumes with generation 1: the coordinator refuses every fenced write" {
   a -> c: "CommitCheckpoint(7, gen 1, step 200)" {class: fail}
   c -> a: "FAILED_PRECONDITION: stale" {class: fail}
-  a -> c: "ApplyLedgerOperation(7, gen 1)" {class: fail-now}
-  c -> a: "FAILED_PRECONDITION: stale" {class: fail-now}
-  a -> c: "CompleteJob(7, gen 1)" {class: fail-now}
-  c -> db: "UPDATE ... WHERE generation = 1: 0 rows" {class: fail-now}
-  c -> a: "FAILED_PRECONDITION: stale, discard" {class: fail-now}
+  a -> c: "ApplyLedgerOperation(7, gen 1)" {class: fail}
+  c -> a: "FAILED_PRECONDITION: stale" {class: fail}
+  a -> c: "CompleteJob(7, gen 1)" {class: fail}
+  c -> db: "UPDATE ... WHERE generation = 1: 0 rows" {class: fail}
+  c -> a: "FAILED_PRECONDITION: stale, discard" {class: fail}
 }
+
+a."worker behaviour: the first stale answer\nstops the task; nothing is reported" {class: limit}
 
 done: "Attempt 2 is unaffected" {
   b -> c: "CompleteJob(7, generation 2)" {class: call}

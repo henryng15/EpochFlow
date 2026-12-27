@@ -1,8 +1,8 @@
-# Checkpoint, worker death and resume. PROPOSED (Phase A), not implemented.
+# Checkpoint, worker death and resume (Phase A, implemented).
 # Shared legend: lib/evolution-style.d2. Render: scripts/render-diagrams.sh
 ...@lib/evolution-style
 
-title: "Checkpoint and recovery (proposed design, not implemented)" {class: title}
+title: "Checkpoint and recovery (task=train, --blob-dir)" {class: title}
 shape: sequence_diagram
 
 a: "Worker A\nprocess" {class: modified}
@@ -15,10 +15,11 @@ first: "1. Train and checkpoint" {
   a -> c: "gRPC AcquireJob" {class: call}
   c -> db: "SQL: RUNNING, generation 1" {class: call}
   c -> a: "Assignment (gen 1, no checkpoint)" {class: call-mod}
-  a."train steps 1..k" {class: modified}
+  a."train up to step k\n(checkpoint_every divides k)" {class: modified}
   a -> vol: "temp (O_EXCL), write, fsync" {class: call-new}
   a -> vol: "rename to sha256/xx/, fsync dir" {class: call-new}
   a -> c: "gRPC CommitCheckpoint\n(job, gen 1, step k, digest, size)" {class: call-new}
+  c -> vol: "stat: regular file of that size\n(else ABORTED, nothing recorded)" {class: call-new}
   c -> db: "SQL: fenced insert checkpoint,\nprogress_step = k" {class: call-new}
   c -> a: "OK (durable before referenced)" {class: call-new}
 }
@@ -33,10 +34,10 @@ resume: "3. Replacement resumes" {
   c -> db: "SQL: RUNNING, generation 2,\nread newest 2 refs (same tx)" {class: call-mod}
   c -> b: "Assignment (gen 2, up to 2 refs)" {class: call-mod}
   b -> vol: "read newest blob" {class: call-new}
-  b -> b: "verify size, SHA-256,\ncodec header" {class: call-new}
+  b -> b: "verify size, SHA-256,\ncodec header and step" {class: call-new}
   b -> vol: "bad or missing: try the older one" {class: fail}
   b."none usable: start from scratch" {class: limit}
-  b."store root unusable: retryable\nfailure, never silent scratch" {class: limit}
+  b."cannot load (no --blob-dir, EIO, ...):\nretryable failure after a backoff,\nnever a silent restart" {class: limit}
   b."resume from step k + 1\n(result equals an uninterrupted run)" {class: new}
   b -> c: "gRPC CompleteJob(gen 2)" {class: call}
   c -> db: "SQL: COMPLETED" {class: call}
