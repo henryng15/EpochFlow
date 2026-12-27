@@ -74,8 +74,8 @@ isolation:
 | Acquire | CTE `SELECT job_id ... WHERE state='PENDING' ORDER BY job_id LIMIT 1 FOR UPDATE SKIP LOCKED`, then `UPDATE ... SET state='RUNNING', generation=generation+1, attempts=attempts+1, lease_until=now()+lease ... AND state='PENDING' RETURNING ...` |
 | Renew | Fenced `UPDATE ... SET lease_until = now() + lease` |
 | Complete | Fenced `UPDATE ... SET state='COMPLETED', result=$3`, clear lease |
-| Fail | Fenced `UPDATE ... SET state = CASE WHEN retryable AND attempts < max_attempts THEN 'PENDING' ELSE 'FAILED' END` |
-| Reclaim | `UPDATE ... WHERE state='RUNNING' AND lease_until < now()`: `PENDING` or `FAILED` by attempts |
+| Fail | Fenced `SELECT ... FOR UPDATE`, then a second statement `UPDATE ... SET state`: `PENDING` if retryable with attempts left, else `UNKNOWN` if the job has a `STARTED` external operation, else `FAILED` |
+| Reclaim | `SELECT job_id ... WHERE state='RUNNING' AND lease_until < now() FOR UPDATE SKIP LOCKED` (a row in use waits for the next pass), then a second statement updating those rows: `PENDING` with attempts left, else `UNKNOWN` (`STARTED` external operation) or `FAILED` |
 | MarkUnknown | Fenced `UPDATE ... SET state='UNKNOWN', error=$3`, clear lease |
 | Reconcile | `UPDATE ... WHERE job_id=$1 AND state='UNKNOWN' AND NOT EXISTS (a STARTED external operation of this job)` to `COMPLETED` (result) or `FAILED` (error) |
 | ReconcileExternal | One transaction: `SELECT ... FOR UPDATE` on the job, then on the operation (the only path holding both, so no lock-order cycle); check ownership and states; `UPDATE operations` to `CONFIRMED`/`FAILED` with the evidence and `reconciled_at`; `UPDATE jobs` to `COMPLETED`/`FAILED`. Any error rolls both back |
@@ -87,6 +87,13 @@ Every job change that starts or ends an assignment also writes `job_attempts`
 in the same transaction: acquire inserts the row; complete, fail, mark-unknown,
 and reclaim close it with the matching outcome (reclaim through a
 data-modifying CTE).
+
+**Terminal failure and external intents.** Fail and reclaim use two statements
+because of `BeginExternal`, which inserts the `STARTED` row under `FOR SHARE` on
+the job. Under `READ COMMITTED`, one `UPDATE` that waited for that lock would
+re-read only the job row and test `operations` with its older snapshot. Locking
+first and deciding in a new statement sees every committed intent, so a job is
+never `FAILED` with one (invariant I5).
 
 **Fenced effects.** `ApplyLedger` and `BeginExternal` first lock the job row
 with `FOR SHARE` under the fencing predicate. Reclaim, reassignment, and
@@ -101,6 +108,8 @@ transaction classifies the request: no row is `kNotFound`; the job finished by
 this generation with the same outcome is `kAccepted` (idempotent duplicate),
 with a different outcome `kConflict`; anything else is `kStale`. A finished job
 never changes, so this read cannot race with a change that alters the answer.
+`Fail` applies the same rule to a job that this generation parked `UNKNOWN`,
+comparing the reason plus the unconfirmed-operation suffix.
 
 ### Time
 
@@ -130,7 +139,7 @@ version. The schema used is the connection's `search_path` (for example
 ## Invariants and failure semantics
 
 - **I1-I3:** the transition, the generation bump, and the fencing check are all
-  in one statement; PostgreSQL row locks serialize competing statements on the
+  in one statement (fail and reclaim: one transaction holding the row lock); PostgreSQL row locks serialize competing statements on the
   same job, and `READ COMMITTED` re-evaluates the `WHERE` clause after waiting,
   so a stale request can never apply after a newer one.
 - **Claim liveness:** `SKIP LOCKED` makes concurrent acquirers take different
@@ -168,7 +177,8 @@ See [operations.md](operations.md) for `--dsn` and the invariant checker, and
 ## Trade-offs and limitations
 
 - **No retention policy** for jobs, operations, ledger entries, or attempts.
-- **Polling reclaim:** one `UPDATE` per reclaim interval per coordinator. Running
+- **Polling reclaim:** one locking read, and an update if anything expired, per
+  reclaim interval per coordinator. Running
   several coordinators is safe but each runs its own reclaim.
 - **Transitions are enforced in C++ SQL, not by a trigger.** `CHECK`
   constraints catch impossible rows but not every illegal transition (for

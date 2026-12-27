@@ -29,7 +29,7 @@ own monotonic clock, so worker and coordinator clocks need not agree.
 | `AcquireJob` | Oldest `PENDING` job becomes `RUNNING` with generation + 1; empty response if none | May assign a second job; the orphan is reclaimed after its lease |
 | `RenewLease` | Lease deadline = now + lease | Safe |
 | `CompleteJob` | `RUNNING` to `COMPLETED` | Safe: a duplicate with the same result returns `OK` |
-| `FailJob` | Re-queue (retryable, attempts left) or `FAILED` | Safe: final failure duplicate returns `OK`; re-queued duplicate returns `FAILED_PRECONDITION` |
+| `FailJob` | Re-queue (retryable, attempts left), else `FAILED`, or `UNKNOWN` if the job has an unconfirmed external operation | Safe: final failure duplicate returns `OK`; re-queued duplicate returns `FAILED_PRECONDITION` |
 | `ApplyLedgerOperation` | Ledger entry once per `operation_id` (fenced); returns `entry_id`, `deduplicated` | Safe: returns the original entry |
 | `BeginExternalOperation` | Records intent (fenced); returns `START`, `IN_DOUBT`, or `CONFIRMED` (+ confirmation) | Safe within the same attempt (`START` again) |
 | `ConfirmExternalOperation` | Stores the provider's confirmation (not fenced) | Safe: same confirmation returns `OK` |

@@ -75,3 +75,37 @@ Two kinds of effects need different answers:
 - [Storage](../storage.md), [Protocol](../protocol.md), [Invariants](../invariants.md)
 - [ADR 0002: job state model and fencing rules](0002-job-state-model-and-fencing-rules.md)
 - [`tests/faults/test_faults.py`](../../tests/faults/test_faults.py)
+
+## Amendment (2026-12-27): terminal failure with an unconfirmed intent
+
+### Context
+
+A design review found that two paths ignored `STARTED` external operations: a
+terminal `Fail` (not retryable, or no attempts left) and the reclaim of an
+expired last attempt. Both marked the job `FAILED` although the provider may
+have charged, against invariant I5. The checker only examined `COMPLETED` jobs,
+so it did not report this.
+
+### Decision
+
+- Both paths end `UNKNOWN` when the job owns a `STARTED` external operation; the
+  error is the failure reason plus `; external operation unconfirmed, outcome
+  unknown: reconcile against the provider`, and the attempt closes as `UNKNOWN`.
+  Requeues are unchanged: the next attempt finds the intent in doubt.
+- PostgreSQL locks the job rows `FOR UPDATE` first (reclaim with `SKIP
+  LOCKED`) and decides in a second statement. A single `UPDATE` waiting on `BeginExternal`'s `FOR SHARE` lock
+  would, under `READ COMMITTED`, re-read only the job row and test operations
+  against its older snapshot, missing the intent.
+- The checker reports a `FAILED` job with a `STARTED` external operation.
+
+### Consequences
+
+- More jobs can need operator reconciliation (`ReconcileExternal`), including
+  ones whose provider call never happened.
+- Reclaim skips a job whose row is locked (an effect, report, or intent in
+  flight) and reclaims it on a later pass, at most one reclaim interval late.
+  `Fail` waits for such a lock, which another short transaction on the same
+  job holds (for example the worker's own `BeginExternal` whose RPC timed
+  out client-side).
+- No schema change. Rows already `FAILED` with a `STARTED` operation are not
+  rewritten; the checker reports them.

@@ -93,9 +93,10 @@ E, the simulated provider in the system map.
 ![Lease expiry, reassignment, and stale worker rejection](diagrams/recovery-flow.svg)
 
 The reclaimer marks an expired job `PENDING` if attempts remain, otherwise
-`FAILED`. The next claim increments its generation. Expiry alone does not fence
-the old worker: a result can still be accepted after the deadline but before
-reclaim changes the state.
+`FAILED` (`UNKNOWN` if it has an unconfirmed external operation). The next
+claim increments its generation. Expiry alone does not fence the old worker: a
+result can still be accepted after the deadline but before reclaim changes the
+state.
 
 ### 7. C: job lifecycle
 
