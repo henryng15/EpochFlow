@@ -102,7 +102,9 @@ collection (`BlobGc`, [operations](operations.md#artifact-garbage-collection)).
   one running beside it. The caller must therefore take the GC gate
   (exclusive) before calling and hold it until it has finished unlinking. The
   store takes no gate, and it runs the query on a pooled connection, not on the
-  coordinator's lock session.
+  coordinator's lock session. Commits wait for the collector meanwhile, so the
+  PostgreSQL store sets `statement_timeout` to 5 s for this transaction and
+  throws when it runs out.
 
 A commit with an unknown `COMMIT` outcome can finish after the gate is released;
 only the GC grace period protects its blob.
@@ -304,7 +306,8 @@ blobs. The coordinator collects garbage
   file at either place is invalid: it is not followed and cannot block.
 
 - **ListBlobs, ListTemps** (collector): regular files with name, inode, and
-  mtime; blobs only if the name is a digest in its own shard. A directory that
+  mtime; blobs only if the name is a digest in its own shard, temps only if the
+  name starts with `put-`, as every temp file of the store does. A directory that
   cannot be read is reported and the others are still listed.
 - **RemoveBlob, RemoveTemp** (collector): `lstat` by name, and unlink only if
   inode and mtime still match the listing; a changed or missing file is left

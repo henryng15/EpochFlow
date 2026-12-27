@@ -203,7 +203,7 @@ Do not build or run other heavy work meanwhile: it changes the numbers.
 | coordinator | `--dsn` | none | PostgreSQL connection string; migrates at startup. Without it, state is in memory only |
 | coordinator | `--db-pool-size` | 4 | PostgreSQL connections |
 | coordinator | `--blob-dir` | none | Existing artifact directory; enables `CommitCheckpoint` (without it, `UNIMPLEMENTED`). With `--dsn` it requires the artifact lock |
-| coordinator | `--blob-gc-interval-ms` | 60000 | Artifact garbage collection period (only with `--blob-dir`) |
+| coordinator | `--blob-gc-interval-ms` | 60000 | Artifact garbage collection period. This and the two flags below need `--blob-dir`; without it the coordinator exits 2 |
 | coordinator | `--blob-gc-grace-ms` | 120000 | Minimum age of a deletable artifact file; below 30000 the coordinator refuses to start (exit 2) |
 | coordinator | `--test-only-allow-short-gc-grace` | off | Permits a shorter grace, for race tests; unsafe otherwise |
 | worker | `--coordinator` | `127.0.0.1:50051` | Coordinator address |
@@ -272,9 +272,14 @@ must therefore have initialized the directory first.
 With `--blob-dir`, the coordinator runs a cycle every `--blob-gc-interval-ms`,
 the first one interval after start. It removes the checkpoint rows of
 `COMPLETED` and `FAILED` jobs, then the blobs that are older than the grace and
-named by no row, then files in `tmp/` older than the grace. Age is the file's
-mtime against the coordinator host's clock. Other files in the shard
-directories are left alone.
+named by no row, then temp files (`tmp/put-*`) older than the grace. Other files
+are left alone.
+
+**File age** is the coordinator's `CLOCK_REALTIME` minus the file's mtime, which
+the kernel (or NFS server) that stored the writer's bytes stamped. Keep those
+clocks synchronized: a writer's clock running behind the coordinator's comes out
+of the grace, and a file dated in the future is not collected until that time
+plus the grace. Files dated more than the grace ahead are logged.
 
 - **The grace is a safety margin.** A commit whose outcome was ambiguous
   (database connection lost during `COMMIT`, coordinator crash) can reach the
@@ -286,18 +291,26 @@ directories are left alone.
 - **One coordinator, one directory per database schema.** Only the holder of the
   artifact lock collects. Two schemas, or a physical copy of the cluster,
   sharing a directory would delete each other's blobs.
-- **Commits come first, up to a bound.** A cycle with something to delete makes
-  new commits wait and waits itself for those in flight, at most 10 s; if they
-  do not finish it keeps the blobs until the next cycle and lets commits go on.
-  Commits also wait while the collector reads the references and unlinks.
-- **A lost lock session** stops deletion: a cycle without the lock, or during
-  which the session changed, deletes no blob. The cycle also checks the session
-  on an idle coordinator.
+- **GC goes first, for a bounded time.** A cycle with something to delete makes
+  new commits wait while it waits for those in flight, at most 10 s; if they do
+  not finish it keeps the blobs until the next cycle and lets the queued commits
+  go on. The 10 s are measured on `CLOCK_REALTIME`, so setting the clock back
+  during the wait lengthens it by as much.
+- **Commits wait while it collects**, so that part is capped: the reference query
+  fails after 5 s (`statement_timeout`; the cycle deletes nothing), and unlinking
+  stops after 1 s, leaving the rest to the next cycle. A single file system call
+  that hangs is not bounded.
+- **A lost lock session** stops deletion: a cycle without the lock, or whose
+  session changed during the reference query, deletes no blob, and the session is
+  checked again every 32 unlinks. The cycle also checks it on an idle
+  coordinator.
 
-Each cycle logs `blob gc: pruned=N deleted_blobs=N deleted_temps=N skipped=N`,
-where `skipped` counts old files that changed or vanished before their unlink or
-could not be removed; `stopped short: <reason>` follows when it gave up. Other
-lines: `blob gc: listing incomplete: ...`, `blob gc: unlink ...`, `blob gc
+Each cycle logs `blob gc: pruned=N deleted_blobs=N deleted_temps=N skipped=N
+deferred=N`, where `skipped` counts old files that changed or vanished before
+their unlink or could not be removed, and `deferred` the blob candidates left
+for the next cycle by the 1 s cap; `stopped short: <reason>` follows when it
+gave up. Other lines: `blob gc: listing incomplete: ...`, `blob gc: unlink ...`,
+`blob gc: N file(s) dated more than the grace in the future ...`, `blob gc
 failed: ...` (retried next cycle).
 
 ### Artifact lock and store identity
@@ -365,8 +378,8 @@ succeeds.
   coordinator is refused although the directories differ. Rename one schema.
 - The lock can be lost between the check and the end of a commit. Another
   coordinator could then take it; only the collection grace period protects the
-  blob in that window. Likewise a session lost after the collector's last check
-  does not stop the unlinks of that cycle.
+  blob in that window. The collector has the same gap between two of its checks
+  (invariant I11).
 
 ### Job payloads
 

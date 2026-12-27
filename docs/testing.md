@@ -164,9 +164,10 @@ gets the artifact directory.
 `tests/grpc/blob_gc_test.cpp` runs the collector against commits with the
 in-memory store: a commit paused between its blob check and its store call, and
 1000 commits racing a continuous collector, half of the blobs aged with
-`utimensat` so that they are deletable before their row exists. Removing the
-gate makes both fail. `tests/integration/blob_gc_pg_test.cpp` terminates the
-lock session before a cycle and between the reference query and the unlinks
+`utimensat` so that they are deletable before their row exists; also a commit
+queued behind a collector that gives up, and the unlink time cap.
+`tests/integration/blob_gc_pg_test.cpp` terminates the lock session before a
+cycle, between the reference query and the unlinks, and between two unlinks
 (`BlobGcHooks`). TSan: build and run the gRPC and integration binaries with
 `TSAN_OPTIONS=ignore_noninstrumented_modules=1`; the preset covers only the
 unit tests.
@@ -177,7 +178,10 @@ Key guarantees were verified by breaking them on purpose and confirming the
 suite fails: removing the generation check from completion or from
 `ApplyLedger`, mapping stale to `OK` on the wire, disabling report retries,
 removing `SKIP LOCKED`, treating every external intent as the same attempt,
-and skipping the attempt trace. Repeat this after changing enforcement code.
+and skipping the attempt trace. Removing the collector's exclusive gate makes
+both parts of `BlobGc.RacingCommitNeverLeavesDanglingRef` fail (the paused
+commit loses its blob; the random run reports dangling references). Repeat this
+after changing enforcement code.
 
 ### Threaded components
 
