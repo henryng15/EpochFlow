@@ -142,6 +142,12 @@ class LossyWorkSource final : public epochflow::WorkSource {
     }
     return inner_.ConfirmExternal(op, req, conf);
   }
+  epochflow::CheckpointStatus CommitCheckpoint(epochflow::JobId id, epochflow::Generation g,
+                                               std::int64_t step,
+                                               const epochflow::CheckpointDigest& digest,
+                                               std::int64_t size) override {
+    return inner_.CommitCheckpoint(id, g, step, digest, size);
+  }
 
  private:
   epochflow::WorkSource& inner_;

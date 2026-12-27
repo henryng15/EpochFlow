@@ -9,7 +9,7 @@
 namespace epochflow {
 
 Coordinator::Coordinator(JobStore& store, CoordinatorOptions options)
-    : service_(store, options.lease, options.log) {
+    : service_(store, options.lease, options.log, options.artifacts) {
   // Validate before binding so a bad option never leaves a server running.
   if (options.reclaim_interval <= Duration::zero()) {
     throw std::invalid_argument("reclaim interval must be positive");

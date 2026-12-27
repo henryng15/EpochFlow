@@ -50,6 +50,10 @@ class CoordinatorClient final : public WorkSource {
                               const std::string& request) override;
   CommitStatus ConfirmExternal(const std::string& operation_id, const std::string& request,
                                const std::string& confirmation) override;
+  // ABORTED becomes kBlobMissing and UNIMPLEMENTED kUnsupported.
+  CheckpointStatus CommitCheckpoint(JobId id, Generation generation, std::int64_t step,
+                                    const CheckpointDigest& digest,
+                                    std::int64_t size_bytes) override;
 
   // Operator action (epochflowctl reconcile). kStale if the job is not UNKNOWN
   // or, without `operation_id`, still has an unresolved external operation.

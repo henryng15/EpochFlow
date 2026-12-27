@@ -3,6 +3,7 @@
 #include "rpc/rpc_error.h"
 
 #include <chrono>
+#include <cstring>
 #include <stdexcept>
 
 namespace epochflow::rpc {
@@ -110,11 +111,30 @@ void ToProto(const Assignment& a, v1::Assignment* out) {
   out->set_lease_until_unix_ms(ToUnixMs(a.lease_until));
   out->set_lease_ms(a.lease.count());
   out->set_attempt(a.attempt);
+  for (const CheckpointRef& ref : a.checkpoints) {
+    v1::CheckpointRef* r = out->add_checkpoints();
+    r->set_step(ref.step);
+    r->set_generation(ref.generation);
+    r->set_digest(ref.digest.data(), ref.digest.size());
+    r->set_size_bytes(ref.size_bytes);
+  }
 }
 
 Assignment FromProto(const v1::Assignment& a) {
-  return Assignment{a.job_id(), a.generation(), a.payload(), FromUnixMs(a.lease_until_unix_ms()),
-                    Duration{a.lease_ms()}, a.attempt()};
+  Assignment out{a.job_id(), a.generation(), a.payload(), FromUnixMs(a.lease_until_unix_ms()),
+                 Duration{a.lease_ms()}, a.attempt()};
+  for (const v1::CheckpointRef& r : a.checkpoints()) {
+    out.checkpoints.push_back(
+        {r.step(), r.generation(), DigestFromProto(r.digest()), r.size_bytes()});
+  }
+  return out;
+}
+
+CheckpointDigest DigestFromProto(const std::string& bytes) {
+  CheckpointDigest digest{};
+  if (bytes.size() != digest.size()) throw std::invalid_argument("digest must be 32 bytes");
+  std::memcpy(digest.data(), bytes.data(), digest.size());
+  return digest;
 }
 
 grpc::Status ToStatus(CommitStatus status) {

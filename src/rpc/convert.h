@@ -11,6 +11,7 @@
 #include <grpcpp/support/status.h>
 
 #include <cstdint>
+#include <string>
 
 namespace epochflow::rpc {
 
@@ -27,6 +28,9 @@ TimePoint FromUnixMs(std::int64_t ms);
 
 void ToProto(const JobRecord& job, v1::Job* out);
 JobRecord FromProto(const v1::Job& job);
+
+// Throws std::invalid_argument unless `bytes` has exactly the digest length.
+CheckpointDigest DigestFromProto(const std::string& bytes);
 
 void ToProto(const Assignment& a, v1::Assignment* out);
 Assignment FromProto(const v1::Assignment& a);

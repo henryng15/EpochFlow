@@ -1,15 +1,19 @@
 // Coordinator RPCs over a real loopback gRPC connection. The store uses a
 // ManualClock, so lease expiry is driven by the test, not by sleeping.
 
+#include "blob/fs_blob_store.h"
 #include "client/coordinator_client.h"
 #include "coordinator/coordinator.h"
 #include "rpc/rpc_error.h"
 #include "store/in_memory_job_store.h"
 #include "support/manual_clock.h"
+#include "support/temp_dir.h"
 
+#include <grpcpp/create_channel.h>
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <cstddef>
 #include <memory>
 #include <string>
 
@@ -263,6 +267,132 @@ TEST_F(CoordinatorGrpcTest, OperationReconciliationSurvivesTheWire) {
   const auto begin = client_->BeginExternal(retry, r->generation, "charge-2", "req");
   EXPECT_EQ(begin.state, ExternalState::kFailed);
   EXPECT_EQ(begin.result, "no charge");
+}
+
+// A coordinator with an artifact directory holding one blob.
+class CheckpointGrpcTest : public ::testing::Test {
+ protected:
+  void SetUp() override {
+    ASSERT_TRUE(blob::FsBlobStore::Initialize(dir_.path(), "test").ok());
+    blob::OpenResult opened = blob::FsBlobStore::Open(dir_.path(), "test", {.reserve_bytes = 0, .hooks = {}});
+    ASSERT_TRUE(opened.ok()) << opened.error;
+    blobs_ = std::move(opened.store);
+    const blob::PutResult put = blobs_->Put(std::as_bytes(std::span(kState)));
+    ASSERT_TRUE(put.ok()) << put.error;
+    digest_ = put.digest;
+    size_ = static_cast<std::int64_t>(put.size);
+
+    CoordinatorOptions options;
+    options.listen_address = "127.0.0.1:0";
+    options.lease = kLease;
+    options.reclaim_interval = hours{1};
+    options.artifacts.blobs = blobs_.get();
+    coordinator_ = std::make_unique<Coordinator>(store_, options);
+    target_ = "127.0.0.1:" + std::to_string(coordinator_->port());
+    client_ = std::make_unique<CoordinatorClient>(target_);
+  }
+
+  // The status of a request the typed client cannot build.
+  grpc::StatusCode RawCommit(const v1::CommitCheckpointRequest& req) {
+    auto stub = v1::Coordinator::NewStub(
+        grpc::CreateChannel(target_, grpc::InsecureChannelCredentials()));
+    grpc::ClientContext ctx;
+    v1::CommitCheckpointResponse resp;
+    return stub->CommitCheckpoint(&ctx, req, &resp).error_code();
+  }
+
+  static constexpr std::string_view kState = "state after some steps";
+
+  TempDir dir_;
+  std::unique_ptr<blob::FsBlobStore> blobs_;
+  blob::Digest digest_{};
+  std::int64_t size_ = 0;
+  ManualClock clock_;
+  InMemoryJobStore store_{clock_};
+  std::unique_ptr<Coordinator> coordinator_;
+  std::string target_;
+  std::unique_ptr<CoordinatorClient> client_;
+};
+
+TEST_F(CheckpointGrpcTest, CommitCheckpointStatusMapping) {
+  const JobId id = client_->Submit({"a", 3});
+  const auto a = client_->Acquire("w1");
+  const Generation g = a->generation;
+
+  v1::CommitCheckpointRequest req;
+  req.set_job_id(id);
+  req.set_generation(g);
+  req.set_step(5);
+  req.set_digest(digest_.data(), digest_.size());
+  req.set_size_bytes(size_);
+  EXPECT_EQ(RawCommit(req), grpc::StatusCode::OK);
+  EXPECT_EQ(RawCommit(req), grpc::StatusCode::OK);  // identical duplicate
+  req.set_step(4);
+  EXPECT_EQ(RawCommit(req), grpc::StatusCode::ALREADY_EXISTS);
+  req.set_generation(g + 1);
+  EXPECT_EQ(RawCommit(req), grpc::StatusCode::FAILED_PRECONDITION);
+  req.set_job_id(424242);
+  EXPECT_EQ(RawCommit(req), grpc::StatusCode::NOT_FOUND);
+
+  req.set_job_id(id);
+  req.set_generation(g);
+  req.set_step(0);
+  EXPECT_EQ(RawCommit(req), grpc::StatusCode::INVALID_ARGUMENT);
+  req.set_step(6);
+  req.set_size_bytes(0);
+  EXPECT_EQ(RawCommit(req), grpc::StatusCode::INVALID_ARGUMENT);
+  req.set_size_bytes(size_);
+  req.set_digest(digest_.data(), digest_.size() - 1);
+  EXPECT_EQ(RawCommit(req), grpc::StatusCode::INVALID_ARGUMENT);
+
+  // The client returns the same outcomes as values.
+  EXPECT_EQ(client_->CommitCheckpoint(id, g, 6, digest_, size_), CheckpointStatus::kAccepted);
+  EXPECT_EQ(client_->CommitCheckpoint(id, g, 4, digest_, size_), CheckpointStatus::kConflict);
+  EXPECT_EQ(client_->CommitCheckpoint(id, g + 1, 7, digest_, size_), CheckpointStatus::kStale);
+  EXPECT_EQ(client_->CommitCheckpoint(424242, 1, 7, digest_, size_), CheckpointStatus::kNotFound);
+  EXPECT_EQ(CodeOf([&] { client_->CommitCheckpoint(id, g, 0, digest_, size_); }),
+            grpc::StatusCode::INVALID_ARGUMENT);
+  EXPECT_EQ(store_.Get(id)->progress_step, 6);
+}
+
+TEST_F(CheckpointGrpcTest, MissingBlobIsAborted) {
+  const JobId id = client_->Submit({"a", 3});
+  const auto a = client_->Acquire("w1");
+
+  blob::Digest absent = digest_;
+  absent[0] ^= 1;
+  EXPECT_EQ(client_->CommitCheckpoint(id, a->generation, 1, absent, size_),
+            CheckpointStatus::kBlobMissing);
+  EXPECT_EQ(client_->CommitCheckpoint(id, a->generation, 1, digest_, size_ + 1),
+            CheckpointStatus::kBlobMissing);
+  EXPECT_FALSE(store_.Get(id)->progress_step.has_value());
+}
+
+TEST_F(CoordinatorGrpcTest, NoBlobStoreIsUnimplemented) {
+  const JobId id = client_->Submit({"a", 3});
+  const auto a = client_->Acquire("w1");
+  EXPECT_EQ(client_->CommitCheckpoint(id, a->generation, 1, CheckpointDigest{}, 1),
+            CheckpointStatus::kUnsupported);
+  EXPECT_FALSE(store_.Get(id)->progress_step.has_value());
+}
+
+TEST_F(CoordinatorGrpcTest, AssignmentRefsRoundTrip) {
+  const JobId id = client_->Submit({"a", 3});
+  const auto first = client_->Acquire("w1");
+  EXPECT_TRUE(first->checkpoints.empty());
+  CheckpointDigest one{};
+  one.fill(0x11);
+  CheckpointDigest two{};
+  two.fill(0xfe);
+  store_.CommitCheckpoint(id, first->generation, 10, one, 100);
+  store_.CommitCheckpoint(id, first->generation, 20, two, 200);
+
+  clock_.Advance(kLease + seconds{1});
+  ASSERT_EQ(store_.ReclaimExpired(), 1u);
+  const auto second = client_->Acquire("w2");
+  const std::vector<CheckpointRef> expected{{20, first->generation, two, 200},
+                                            {10, first->generation, one, 100}};
+  EXPECT_EQ(second->checkpoints, expected);
 }
 
 }  // namespace

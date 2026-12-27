@@ -5,6 +5,7 @@
 #include "core/job_store.h"
 
 #include <optional>
+#include <stdexcept>
 #include <string>
 
 namespace epochflow {
@@ -37,6 +38,12 @@ class WorkSource {
                                       const std::string& request) = 0;
   virtual CommitStatus ConfirmExternal(const std::string& operation_id, const std::string& request,
                                        const std::string& confirmation) = 0;
+
+  // Records a checkpoint whose blob the caller has already made durable
+  // (JobStore::CommitCheckpoint). Idempotent for identical arguments.
+  virtual CheckpointStatus CommitCheckpoint(JobId id, Generation generation, std::int64_t step,
+                                            const CheckpointDigest& digest,
+                                            std::int64_t size_bytes) = 0;
 };
 
 // WorkSource backed by a JobStore in the same process, granting `lease` on
@@ -72,6 +79,22 @@ class StoreWorkSource final : public WorkSource {
   CommitStatus ConfirmExternal(const std::string& operation_id, const std::string& request,
                                const std::string& confirmation) override {
     return store_.ConfirmExternal(operation_id, request, confirmation);
+  }
+  // No blob check: in process, durability is the caller's responsibility.
+  CheckpointStatus CommitCheckpoint(JobId id, Generation generation, std::int64_t step,
+                                    const CheckpointDigest& digest,
+                                    std::int64_t size_bytes) override {
+    switch (store_.CommitCheckpoint(id, generation, step, digest, size_bytes)) {
+      case CommitStatus::kAccepted:
+        return CheckpointStatus::kAccepted;
+      case CommitStatus::kNotFound:
+        return CheckpointStatus::kNotFound;
+      case CommitStatus::kStale:
+        return CheckpointStatus::kStale;
+      case CommitStatus::kConflict:
+        return CheckpointStatus::kConflict;
+    }
+    throw std::logic_error("unknown commit status");
   }
 
  private:

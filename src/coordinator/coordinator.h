@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common/log.h"
+#include "coordinator/artifact_access.h"
 #include "coordinator/coordinator_service.h"
 #include "coordinator/reclaimer.h"
 #include "core/clock.h"
@@ -22,6 +23,7 @@ struct CoordinatorOptions {
   // Period of the expired-lease recovery loop.
   Duration reclaim_interval = std::chrono::seconds{1};
   LogFn log;
+  ArtifactAccess artifacts;
 };
 
 // The coordinator process core: a gRPC server for CoordinatorService plus a

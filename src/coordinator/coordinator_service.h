@@ -1,15 +1,19 @@
 #pragma once
 
 #include "common/log.h"
+#include "coordinator/artifact_access.h"
 #include "core/clock.h"
 #include "core/job_store.h"
 #include "epochflow/v1/epochflow.grpc.pb.h"
+
+#include <shared_mutex>
 
 namespace epochflow {
 
 // gRPC implementation of epochflow.v1.Coordinator over a JobStore. Stateless
 // apart from the store: each RPC is one store call, so atomicity and fencing
 // come from the store. The coordinator, not the worker, chooses the lease.
+// CommitCheckpoint also checks the blob in `artifacts` first (I10).
 //
 // Error mapping (also documented in epochflow.proto and docs/protocol.md):
 // CommitStatus -> OK / NOT_FOUND / FAILED_PRECONDITION / ALREADY_EXISTS;
@@ -24,7 +28,8 @@ class CoordinatorService final : public v1::Coordinator::Service {
   // Used when SubmitJobRequest.max_attempts is 0.
   static constexpr int kDefaultMaxAttempts = 3;
 
-  CoordinatorService(JobStore& store, Duration lease, LogFn log = {});
+  CoordinatorService(JobStore& store, Duration lease, LogFn log = {},
+                     ArtifactAccess artifacts = {});
 
   grpc::Status SubmitJob(grpc::ServerContext*, const v1::SubmitJobRequest*,
                          v1::SubmitJobResponse*) override;
@@ -50,11 +55,18 @@ class CoordinatorService final : public v1::Coordinator::Service {
                               v1::MarkJobUnknownResponse*) override;
   grpc::Status ReconcileJob(grpc::ServerContext*, const v1::ReconcileJobRequest*,
                             v1::ReconcileJobResponse*) override;
+  grpc::Status CommitCheckpoint(grpc::ServerContext*, const v1::CommitCheckpointRequest*,
+                                v1::CommitCheckpointResponse*) override;
 
  private:
   JobStore& store_;
   Duration lease_;
   LogFn log_;
+  ArtifactAccess artifacts_;
+  // Held shared from the blob check until the store transaction ends, so that
+  // blob garbage collection (planned; it takes it exclusively) cannot delete a
+  // blob between the two (I11).
+  std::shared_mutex gc_gate_;
 };
 
 }  // namespace epochflow

@@ -28,8 +28,9 @@ grpc::Status Guard(const LogFn& log, const char* rpc, Body&& body) {
 
 }  // namespace
 
-CoordinatorService::CoordinatorService(JobStore& store, Duration lease, LogFn log)
-    : store_(store), lease_(lease), log_(std::move(log)) {
+CoordinatorService::CoordinatorService(JobStore& store, Duration lease, LogFn log,
+                                       ArtifactAccess artifacts)
+    : store_(store), lease_(lease), log_(std::move(log)), artifacts_(std::move(artifacts)) {
   if (lease_ <= Duration::zero()) throw std::invalid_argument("lease must be positive");
 }
 
@@ -193,6 +194,49 @@ grpc::Status CoordinatorService::ReconcileJob(grpc::ServerContext*,
       default:
         return rpc::ToStatus(s);
     }
+  });
+}
+
+grpc::Status CoordinatorService::CommitCheckpoint(grpc::ServerContext*,
+                                                  const v1::CommitCheckpointRequest* req,
+                                                  v1::CommitCheckpointResponse*) {
+  return Guard(log_, "CommitCheckpoint", [&]() -> grpc::Status {
+    if (artifacts_.blobs == nullptr) {
+      return {grpc::StatusCode::UNIMPLEMENTED, "coordinator has no artifact directory"};
+    }
+    // The store rejects these too, but the blob check comes first.
+    if (req->step() < 1) throw std::invalid_argument("step must be >= 1");
+    if (req->size_bytes() < 1) throw std::invalid_argument("size_bytes must be >= 1");
+    const CheckpointDigest digest = rpc::DigestFromProto(req->digest());
+    if (artifacts_.lock_held && !artifacts_.lock_held()) {
+      return {grpc::StatusCode::UNAVAILABLE, "coordinator does not hold the artifact lock"};
+    }
+
+    const std::shared_lock gate(gc_gate_);
+    const blob::BlobResult blob =
+        artifacts_.blobs->Stat(digest, static_cast<std::uint64_t>(req->size_bytes()));
+    if (!blob.ok()) {
+      if (log_) {
+        log_(std::format("rejected checkpoint job={} generation={} step={}: {}", req->job_id(),
+                         req->generation(), req->step(), blob.error));
+      }
+      const bool absent = blob.status == blob::BlobStatus::kNotFound ||
+                          blob.status == blob::BlobStatus::kInvalid;
+      // Any other error says nothing about the blob: the outcome is unknown.
+      return {absent ? grpc::StatusCode::ABORTED : grpc::StatusCode::UNAVAILABLE, blob.error};
+    }
+    const CommitStatus s = store_.CommitCheckpoint(req->job_id(), req->generation(), req->step(),
+                                                   digest, req->size_bytes());
+    if (log_ && s != CommitStatus::kAccepted) {
+      log_(std::format("rejected checkpoint job={} generation={} step={} status={}",
+                       req->job_id(), req->generation(), req->step(), ToString(s)));
+    }
+    if (s == CommitStatus::kConflict) {
+      return {grpc::StatusCode::ALREADY_EXISTS,
+              "checkpoint conflicts: the job has an unconfirmed external operation, or step does "
+              "not exceed this assignment's newest checkpoint"};
+    }
+    return rpc::ToStatus(s);
   });
 }
 

@@ -67,6 +67,10 @@ class FlakySource final : public WorkSource {
                                const std::string& conf) override {
     return inner_.ConfirmExternal(op, req, conf);
   }
+  CheckpointStatus CommitCheckpoint(JobId id, Generation g, std::int64_t step,
+                                    const CheckpointDigest& digest, std::int64_t size) override {
+    return inner_.CommitCheckpoint(id, g, step, digest, size);
+  }
 
  private:
   StoreWorkSource inner_;

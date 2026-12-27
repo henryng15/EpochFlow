@@ -146,6 +146,35 @@ CommitStatus CoordinatorClient::ConfirmExternal(const std::string& operation_id,
   return rpc::ToCommitStatus(stub_->ConfirmExternalOperation(&ctx, req, &resp));
 }
 
+CheckpointStatus CoordinatorClient::CommitCheckpoint(JobId id, Generation generation,
+                                                     std::int64_t step,
+                                                     const CheckpointDigest& digest,
+                                                     std::int64_t size_bytes) {
+  v1::CommitCheckpointRequest req;
+  req.set_job_id(id);
+  req.set_generation(generation);
+  req.set_step(step);
+  req.set_digest(digest.data(), digest.size());
+  req.set_size_bytes(size_bytes);
+  v1::CommitCheckpointResponse resp;
+  grpc::ClientContext ctx;
+  Prepare(ctx);
+  const grpc::Status status = stub_->CommitCheckpoint(&ctx, req, &resp);
+  if (status.error_code() == grpc::StatusCode::ABORTED) return CheckpointStatus::kBlobMissing;
+  if (status.error_code() == grpc::StatusCode::UNIMPLEMENTED) return CheckpointStatus::kUnsupported;
+  switch (rpc::ToCommitStatus(status)) {
+    case CommitStatus::kAccepted:
+      return CheckpointStatus::kAccepted;
+    case CommitStatus::kNotFound:
+      return CheckpointStatus::kNotFound;
+    case CommitStatus::kStale:
+      return CheckpointStatus::kStale;
+    case CommitStatus::kConflict:
+      return CheckpointStatus::kConflict;
+  }
+  throw RpcError(status);
+}
+
 CommitStatus CoordinatorClient::Reconcile(JobId id, JobState outcome, const std::string& detail,
                                           const std::string& operation_id) {
   v1::ReconcileJobRequest req;

@@ -80,6 +80,20 @@ struct Assignment {
   std::vector<CheckpointRef> checkpoints{};
 };
 
+// Outcome of a checkpoint commit through a WorkSource: the store's
+// CommitStatus values plus the two answers only a coordinator gives.
+enum class CheckpointStatus {
+  kAccepted,
+  kNotFound,
+  kStale,
+  kConflict,
+  // The coordinator does not see a blob of that digest and size; write it
+  // again. Nothing was recorded.
+  kBlobMissing,
+  // The coordinator has no artifact store (or is older); nothing was recorded.
+  kUnsupported,
+};
+
 // Outcome of a generation-checked request (renew, complete, fail).
 enum class CommitStatus {
   kAccepted,

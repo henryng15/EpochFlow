@@ -75,6 +75,17 @@ service Coordinator {
   // is not an external operation created by this job, or the decision
   // contradicts a recorded confirmation.
   rpc ReconcileJob(ReconcileJobRequest) returns (ReconcileJobResponse);
+
+  // Records that the blob `digest` holds the caller's state after `step`
+  // (fenced). The blob must already be durable in the coordinator's artifact
+  // directory; only its presence and size are checked here. Safe to retry: an
+  // identical commit returns OK. FAILED_PRECONDITION: stale assignment.
+  // ALREADY_EXISTS: the job has an unconfirmed external operation, or `step`
+  // does not exceed this generation's newest checkpoint. ABORTED: the blob is
+  // absent or has another size; write it again. UNIMPLEMENTED: the coordinator
+  // has no artifact directory. UNAVAILABLE also while the coordinator does not
+  // hold its artifact lock.
+  rpc CommitCheckpoint(CommitCheckpointRequest) returns (CommitCheckpointResponse);
 }
 
 enum JobState {
@@ -125,6 +136,18 @@ message Assignment {
   int64 lease_ms = 5;
   // 1-based attempt number.
   int32 attempt = 6;
+  // Where to resume from: newest (highest step) first, at most two.
+  repeated CheckpointRef checkpoints = 7;
+}
+
+// A stored checkpoint: the state after `step` is the blob named by `digest`.
+message CheckpointRef {
+  int64 step = 1;
+  // Assignment that committed it.
+  int64 generation = 2;
+  // 32 bytes, SHA-256.
+  bytes digest = 3;
+  int64 size_bytes = 4;
 }
 
 message SubmitJobRequest {
@@ -238,3 +261,16 @@ message ReconcileJobRequest {
 }
 
 message ReconcileJobResponse {}
+
+message CommitCheckpointRequest {
+  int64 job_id = 1;
+  int64 generation = 2;
+  // At least 1.
+  int64 step = 3;
+  // 32 bytes, SHA-256 of the blob.
+  bytes digest = 4;
+  // At least 1.
+  int64 size_bytes = 5;
+}
+
+message CommitCheckpointResponse {}

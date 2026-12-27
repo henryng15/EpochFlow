@@ -38,7 +38,7 @@ add_library(epochflow_rpc STATIC
   coordinator/coordinator_service.cpp
   rpc/convert.cpp
 )
-target_link_libraries(epochflow_rpc PUBLIC epochflow epochflow_proto)
+target_link_libraries(epochflow_rpc PUBLIC epochflow epochflow_blob epochflow_proto)
 
 # PostgreSQL store. Migrations in sql/migrations/NNNN_name.sql are embedded into
 # the library at configure time; editing or adding one re-runs CMake.
