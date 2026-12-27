@@ -67,6 +67,24 @@ worker container, freezes another with `docker pause` for longer than the
 lease, waits for every job, runs the invariant checker, and prints a summary
 (exit status 1 on any violation). The credentials are demo values.
 
+### Benchmark database
+
+Benchmarks run against `docker-compose.bench.yml`: PostgreSQL 16 on a
+persistent named volume with the default durability settings (`fsync`,
+`synchronous_commit`, `full_page_writes` on), so every commit pays a real WAL
+flush. The test database (`scripts/test-db.sh`) keeps its data in tmpfs, where
+a flush costs nothing; it is right for tests and wrong for performance numbers.
+
+```bash
+scripts/bench-db.sh up         # port 15433; data survives `down`
+scripts/bench-db.sh settings   # durability settings in effect
+scripts/bench-db.sh fsync      # pg_test_fsync on the data volume
+scripts/bench-db.sh destroy    # stop and delete the volume
+```
+
+On the reference laptop (Docker Desktop, WSL2) the volume is ext4 on a virtual
+disk: `fdatasync` takes about 0.4 ms, against 0 on tmpfs.
+
 ### Benchmark
 
 `scripts/bench.py` runs payments while killing (SIGKILL, then restart) or
