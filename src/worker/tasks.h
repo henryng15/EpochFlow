@@ -59,6 +59,11 @@ std::map<std::string, std::string> ParsePayload(std::string_view payload);
 //     JobUnknown instead of risking a second charge. Result "charge=<conf>",
 //     with ";reused=true" when an earlier attempt's confirmation is reused.
 //
+//   task=train;steps=N;state_mib=M;seed=S[;checkpoint_every=K]
+//     Deterministic training-like computation (see train.h), no side effect.
+//     Result "train_digest=<sha256 hex>;steps=N". Checkpoint saving and resume
+//     are planned (Phase A Stories 4.2 and 4.3).
+//
 //   anything else
 //     Echo: returns "processed:<payload>".
 //

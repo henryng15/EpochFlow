@@ -16,10 +16,13 @@ add_executable(epochflow_unit_tests
   unit/reclaimer_test.cpp
   unit/sha256_test.cpp
   unit/tasks_test.cpp
+  unit/train_test.cpp
   unit/worker_test.cpp
   contract/job_store_contract.cpp
 )
 target_include_directories(epochflow_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(epochflow_unit_tests PRIVATE
+  EPOCHFLOW_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 target_link_libraries(epochflow_unit_tests PRIVATE
   epochflow epochflow_blob gRPC::grpc++ protobuf::libprotobuf PkgConfig::PQXX GTest::gtest_main)
 gtest_discover_tests(epochflow_unit_tests PROPERTIES LABELS unit)

@@ -10,14 +10,20 @@ add_library(epochflow STATIC
   worker/lease_keeper.cpp
   worker/external_provider.cpp
   worker/tasks.cpp
+  worker/train.cpp
   worker/worker.cpp
   runner/local_runner.cpp
 )
 target_include_directories(epochflow PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(epochflow PUBLIC Threads::Threads)
+# The train task hashes its final state (worker/train.cpp).
+target_link_libraries(epochflow PRIVATE epochflow_blob)
+# The same payload must give the same digest: no fused multiply-add (and no
+# fast-math anywhere).
+set_source_files_properties(worker/train.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
 
 # Artifact store: SHA-256 naming and verification (libcrypto, ADR 0007). Kept
-# apart so only code that touches checkpoint bytes links OpenSSL.
+# apart so that OpenSSL is linked only through this library.
 add_library(epochflow_blob STATIC
   blob/sha256.cpp
 )

@@ -1,5 +1,7 @@
 #include "worker/tasks.h"
 
+#include "worker/train.h"
+
 #include <algorithm>
 #include <charconv>
 #include <format>
@@ -173,6 +175,12 @@ JobHandler MakeTaskHandler(WorkSource& source, TaskOptions options) {
     if (!SimulateWork(options.work, lease_lost)) return JobFailed{"lease lost", true};
     const auto payload = ParsePayload(a.payload);
     const auto task = payload.find("task");
+    if (task != payload.end() && task->second == "train") {
+      std::string error;
+      const auto config = ParseTrainConfig(payload, error);
+      if (!config) return JobFailed{error, false};
+      return RunTrain(InitTrainState(*config), lease_lost);
+    }
     if (task == payload.end() || (task->second != "payment" && task->second != "external")) {
       return JobSucceeded{"processed:" + a.payload};
     }
