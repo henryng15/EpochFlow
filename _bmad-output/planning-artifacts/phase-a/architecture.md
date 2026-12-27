@@ -410,7 +410,7 @@ verify every referenced digest on disk.
 | --- | --- | --- | --- |
 | Creating the temp file | Nothing or empty temp | Unchanged | GC removes old temp |
 | Writing (torn write) | Partial temp | Unchanged | Same; the final name never sees partial data |
-| `fdatasync` fails | Temp of unknown content, unlinked | Unchanged | Put fails; next save uses a new file |
+| `fsync` of the temp file fails | Temp of unknown content, unlinked | Unchanged | Put fails; next save uses a new file |
 | Before `rename` | Complete temp | Unchanged | GC removes it |
 | After `rename`, before directory `fsync` | Final name; may vanish on power loss | Unchanged, since no commit was sent | Orphan or nothing |
 | Directory `fsync` fails | Final name, durability unknown | Unchanged | Put fails; never committed; GC |

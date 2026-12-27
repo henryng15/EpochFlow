@@ -124,7 +124,7 @@ Covers: FR-A2, I10. Depends on: 1.2.
 **Acceptance criteria**
 
 1. **Given** a child process killed after temp creation, mid-write, before rename, or after rename, **when** the store is reopened, **then** the final name is absent or holds the complete content in 4 of 4 points.
-2. **Given** an injected ENOSPC, EIO on fdatasync, or directory fsync failure, **when** Put runs, **then** it reports failure, removes the temp file, and does not retry fsync on that file.
+2. **Given** an injected ENOSPC, EIO on the temp-file fsync (fdatasync before the 2026-12-27 review), or directory fsync failure, **when** Put runs, **then** it reports failure, removes the temp file, and does not retry fsync on that file.
 3. **Given** tmp/ and a shard on different devices (injected), **when** the store opens, **then** opening fails.
 
 **Failing tests first:** `FsBlobStore.CrashMidWriteLeavesNoPartialBlob` (fork and SIGKILL through a step hook); `FsBlobStore.DiskFullFailsPutCleanly`; `FsBlobStore.FsyncFailureFailsPut`; `FsBlobStore.RejectsSplitDevices`
