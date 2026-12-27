@@ -115,20 +115,32 @@ current assignment and its commit is valid (ADR 0002).
 
 Every `--blob-gc-interval-ms`:
 
-1. Delete checkpoint rows of `COMPLETED` and `FAILED` jobs. `UNKNOWN` jobs keep
+1. Check the lock session; without the lock the cycle does nothing.
+2. Delete checkpoint rows of `COMPLETED` and `FAILED` jobs. `UNKNOWN` jobs keep
    theirs until reconciled.
-2. Without the gate, list blobs and `tmp/` files whose mtime is older than
-   `--blob-gc-grace-ms`. The reference query below runs on the connection that
-   holds the advisory lock, so a lost session cannot delete anything.
-3. Take the gate (exclusive). Query the distinct referenced digests. For each
-   unreferenced candidate, stat again and unlink if still old. Release.
-4. Delete old `tmp/` files.
+3. Without the gate, list blobs and `put-*` files in `tmp/` whose mtime is older
+   than `--blob-gc-grace-ms`, keeping each one's inode and mtime.
+4. Take the gate (exclusive; give up on blobs after 10 s). Query the distinct
+   referenced digests on a pool connection (`statement_timeout` 5 s). Require the
+   same lock session as in step 1. Unlink each unreferenced candidate whose
+   inode and mtime are unchanged, checking the session again every 32 unlinks,
+   for at most 1 s; the rest wait for the next cycle. Release.
+5. Check the session again and delete the old `tmp/` files.
 
 The query runs after the gate is taken. A commit that finished before is in the
 result; a commit that starts after will stat the disk after the unlink, get
 `ABORTED`, and the worker writes the blob again. `Put` does not take the gate:
 if a re-put races with an unlink of the same digest, the same `ABORTED` path
-covers it.
+covers it. The gate is a reader/writer lock that prefers the writer, so a steady
+stream of commits cannot keep the collector out.
+
+*Amended 2026-12-27 during implementation:* the reference query was to run on the
+connection that holds the advisory lock. It runs on a pool connection between two
+checks that the same session holds the lock, which is equivalent: the store
+keeps its queries, and a session lost and retaken meanwhile has another number.
+Also new: the inode and mtime comparison (was "stat again and unlink if still
+old"), the writer-preferring gate and its 10 s bound, the session checks during
+the unlinks, and the 1 s cap on unlinking.
 
 ### Single coordinator and store identity
 

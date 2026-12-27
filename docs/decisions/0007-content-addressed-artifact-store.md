@@ -39,7 +39,13 @@ PostgreSQL.
 7. **PostgreSQL holds the references.** The store has no index of its own.
 8. **One coordinator collects garbage**, enforced: with `--blob-dir` it holds a
    PostgreSQL session advisory lock and refuses to start without it. Commits and
-   GC are gated by an in-process shared mutex.
+   GC are gated by an in-process reader/writer lock.
+   *Amended 2026-12-27 during implementation* (was "shared mutex"): the lock
+   prefers the writer and GC gives up waiting for it after 10 s; GC queries the
+   references on a pool connection and requires the same lock session before and
+   after, which is equivalent to querying on the lock connection; it unlinks a
+   file only if its inode and mtime are unchanged since it was listed, checks the
+   session again every 32 unlinks, and unlinks for at most 1 s per cycle.
 9. **GC grace** defaults to 2 minutes with a floor of 30 s (lower only with a
    test-only flag). It is a safety margin: after an ambiguous `COMMIT` or a
    coordinator crash the backend may commit after the gate is gone.
