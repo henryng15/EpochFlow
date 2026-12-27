@@ -25,7 +25,7 @@ set_source_files_properties(worker/train.cpp PROPERTIES COMPILE_OPTIONS "-ffp-co
 # Artifact store: SHA-256 naming and verification (libcrypto, ADR 0007). Kept
 # apart so that OpenSSL is linked only through this library.
 add_library(epochflow_blob STATIC
-  blob/sha256.cpp
+  blob/sha256.cpp blob/fs_blob_store.cpp
 )
 target_include_directories(epochflow_blob PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(epochflow_blob PUBLIC OpenSSL::Crypto)

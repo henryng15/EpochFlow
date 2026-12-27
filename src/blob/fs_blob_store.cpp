@@ -1,0 +1,318 @@
+#include "blob/fs_blob_store.h"
+
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <sys/statvfs.h>
+#include <unistd.h>
+
+#include <algorithm>
+#include <cerrno>
+#include <cstdio>
+#include <cstdlib>
+#include <system_error>
+
+namespace epochflow::blob {
+namespace {
+
+namespace fs = std::filesystem;
+
+constexpr char kMarker[] = "epochflow-blobstore";
+constexpr int kShards = 256;
+constexpr std::size_t kChunk = 1 << 20;
+constexpr mode_t kDirMode = 0755;
+constexpr mode_t kFileMode = 0644;
+
+BlobResult Failure(const std::string& what, const fs::path& path, int error) {
+  const BlobStatus status = error == ENOSPC || error == EDQUOT
+                                ? BlobStatus::kNoSpace
+                                : BlobStatus::kIoError;
+  return {status, what + " " + path.string() + ": " +
+                      std::generic_category().message(error)};
+}
+
+fs::path ShardPath(const fs::path& root, int shard) {
+  char name[3];
+  std::snprintf(name, sizeof name, "%02x", shard);
+  return root / "sha256" / name;
+}
+
+class Fd {
+ public:
+  explicit Fd(int fd) : fd_(fd) {}
+  ~Fd() {
+    if (fd_ >= 0) ::close(fd_);
+  }
+  Fd(const Fd&) = delete;
+  Fd& operator=(const Fd&) = delete;
+  int get() const { return fd_; }
+  // Closes now; returns errno or 0.
+  int Close() {
+    const int fd = fd_;
+    fd_ = -1;
+    return ::close(fd) == 0 ? 0 : errno;
+  }
+
+ private:
+  int fd_;
+};
+
+// A new file in tmp/, removed on destruction unless renamed away.
+class TempFile {
+ public:
+  explicit TempFile(const fs::path& tmp_dir)
+      : path_((tmp_dir / "put-XXXXXX").string()),
+        fd_(::mkostemp(path_.data(), O_CLOEXEC)),
+        create_error_(fd_.get() < 0 ? errno : 0),
+        pending_(create_error_ == 0) {}
+  ~TempFile() {
+    if (pending_) ::unlink(path_.c_str());
+  }
+  int fd() const { return fd_.get(); }
+  int create_error() const { return create_error_; }
+  const std::string& path() const { return path_; }
+  int Close() { return fd_.Close(); }
+  // Returns errno or 0.
+  int RenameTo(const fs::path& target) {
+    if (::rename(path_.c_str(), target.c_str()) != 0) return errno;
+    pending_ = false;
+    return 0;
+  }
+
+ private:
+  std::string path_;
+  Fd fd_;
+  int create_error_;
+  bool pending_;
+};
+
+BlobResult SyncDir(const fs::path& dir, const BlobStoreHooks& hooks) {
+  int error = hooks.dir_fsync_error ? hooks.dir_fsync_error(dir) : 0;
+  if (error == 0) {
+    Fd fd(::open(dir.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC));
+    if (fd.get() < 0 || ::fsync(fd.get()) != 0) error = errno;
+  }
+  if (error != 0) return Failure("fsync directory", dir, error);
+  return {};
+}
+
+// Writes `data` to the open temp file and, if `hasher` is given, hashes exactly
+// the bytes the kernel accepted.
+BlobResult WriteAll(const TempFile& file, std::span<const std::byte> data,
+                    const BlobStoreHooks& hooks, Sha256* hasher) {
+  while (!data.empty()) {
+    const std::size_t want = std::min(data.size(), kChunk);
+    if (hooks.write_error) {
+      if (const int error = hooks.write_error(); error != 0) {
+        return Failure("write", file.path(), error);
+      }
+    }
+    const ssize_t n = ::write(file.fd(), data.data(), want);
+    if (n < 0) {
+      if (errno == EINTR) continue;
+      return Failure("write", file.path(), errno);
+    }
+    if (hasher != nullptr) hasher->Update(data.first(n));
+    data = data.subspan(n);
+    if (!data.empty() && hooks.at_step) hooks.at_step(PutStep::kMidWrite);
+  }
+  return {};
+}
+
+// Makes the written temp file durable and gives it its final name. The caller
+// still has to sync the target's directory.
+BlobResult Publish(TempFile& file, const fs::path& target,
+                   const BlobStoreHooks& hooks) {
+  int error = hooks.fdatasync_error ? hooks.fdatasync_error() : 0;
+  if (error == 0 && (::fchmod(file.fd(), kFileMode) != 0 ||
+                     ::fdatasync(file.fd()) != 0)) {
+    error = errno;
+  }
+  if (error == 0) error = file.Close();
+  if (error != 0) return Failure("sync", file.path(), error);
+  if (hooks.at_step) hooks.at_step(PutStep::kBeforeRename);
+  if (error = file.RenameTo(target); error != 0) {
+    return Failure("rename to", target, error);
+  }
+  if (hooks.at_step) hooks.at_step(PutStep::kAfterRename);
+  return {};
+}
+
+// Reads a whole regular file. kNotFound if there is none.
+BlobResult ReadFile(const fs::path& path,
+                    std::optional<std::uint64_t> expected_size,
+                    std::vector<std::byte>& out) {
+  Fd fd(::open(path.c_str(), O_RDONLY | O_CLOEXEC));
+  if (fd.get() < 0) {
+    if (errno == ENOENT) return {BlobStatus::kNotFound, "no " + path.string()};
+    return Failure("open", path, errno);
+  }
+  struct stat info {};
+  if (::fstat(fd.get(), &info) != 0) return Failure("stat", path, errno);
+  const auto size = static_cast<std::uint64_t>(info.st_size);
+  if (!S_ISREG(info.st_mode) || (expected_size && size != *expected_size)) {
+    return {BlobStatus::kInvalid, "wrong type or size: " + path.string()};
+  }
+  out.resize(size);
+  std::size_t done = 0;
+  while (done < out.size()) {
+    const ssize_t n = ::read(fd.get(), out.data() + done, out.size() - done);
+    if (n < 0) {
+      if (errno == EINTR) continue;
+      return Failure("read", path, errno);
+    }
+    if (n == 0) return {BlobStatus::kInvalid, "truncated: " + path.string()};
+    done += static_cast<std::size_t>(n);
+  }
+  return {};
+}
+
+// kOk if the marker exists and, when `expected` is given, holds it.
+BlobResult CheckMarker(const fs::path& root,
+                       std::optional<std::string_view> expected) {
+  std::vector<std::byte> bytes;
+  BlobResult read = ReadFile(root / kMarker, std::nullopt, bytes);
+  if (read.status == BlobStatus::kNotFound) {
+    return {BlobStatus::kNotInitialized, "not a blob store: " + root.string()};
+  }
+  if (!read.ok()) return read;
+  const std::string_view found(reinterpret_cast<const char*>(bytes.data()),
+                               bytes.size());
+  if (expected && found != *expected) {
+    return {BlobStatus::kIdentityMismatch,
+            "blob store " + root.string() + " belongs to '" +
+                std::string(found) + "', not '" + std::string(*expected) + "'"};
+  }
+  return {};
+}
+
+}  // namespace
+
+BlobResult FsBlobStore::Initialize(const fs::path& root,
+                                   std::string_view identity,
+                                   const BlobStoreOptions& options) {
+  BlobResult marker = CheckMarker(root, identity);
+  if (marker.status != BlobStatus::kNotInitialized) return marker;
+
+  // No marker: a new directory or an interrupted run. Sync every directory,
+  // including ones that already exist, since their sync may not have happened.
+  auto make_dir = [](const fs::path& dir) -> BlobResult {
+    if (::mkdir(dir.c_str(), kDirMode) != 0 && errno != EEXIST) {
+      return Failure("mkdir", dir, errno);
+    }
+    return {};
+  };
+  for (const fs::path& dir : {root / "tmp", root / "sha256"}) {
+    if (BlobResult r = make_dir(dir); !r.ok()) return r;
+  }
+  for (int shard = 0; shard < kShards; ++shard) {
+    const fs::path dir = ShardPath(root, shard);
+    if (BlobResult r = make_dir(dir); !r.ok()) return r;
+    if (BlobResult r = SyncDir(dir, options.hooks); !r.ok()) return r;
+  }
+  for (const fs::path& dir : {root / "sha256", root}) {
+    if (BlobResult r = SyncDir(dir, options.hooks); !r.ok()) return r;
+  }
+
+  // Written like a blob, so the marker is never partial. The Put hooks do not
+  // apply to it.
+  const BlobStoreHooks no_hooks;
+  TempFile file(root / "tmp");
+  if (file.create_error() != 0) {
+    return Failure("create in", root / "tmp", file.create_error());
+  }
+  const auto bytes =
+      std::as_bytes(std::span(identity.data(), identity.size()));
+  if (BlobResult r = WriteAll(file, bytes, no_hooks, nullptr); !r.ok()) return r;
+  if (BlobResult r = Publish(file, root / kMarker, no_hooks); !r.ok()) return r;
+  return SyncDir(root, options.hooks);
+}
+
+OpenResult FsBlobStore::Open(const fs::path& root,
+                             std::optional<std::string_view> expected_identity,
+                             BlobStoreOptions options) {
+  if (BlobResult r = CheckMarker(root, expected_identity); !r.ok()) {
+    return {std::move(r), nullptr};
+  }
+  const fs::path tmp = root / "tmp";
+  if (::access(tmp.c_str(), W_OK | X_OK) != 0) {
+    return {Failure("not writable:", tmp, errno), nullptr};
+  }
+  auto device = [&options](const fs::path& dir, dev_t& out) -> BlobResult {
+    struct stat info {};
+    if (::stat(dir.c_str(), &info) != 0) return Failure("stat", dir, errno);
+    out = options.hooks.device ? options.hooks.device(dir, info.st_dev)
+                               : info.st_dev;
+    return {};
+  };
+  dev_t tmp_device{};
+  if (BlobResult r = device(tmp, tmp_device); !r.ok()) {
+    return {std::move(r), nullptr};
+  }
+  for (int shard = 0; shard < kShards; ++shard) {
+    const fs::path dir = ShardPath(root, shard);
+    dev_t shard_device{};
+    if (BlobResult r = device(dir, shard_device); !r.ok()) {
+      return {std::move(r), nullptr};
+    }
+    if (shard_device != tmp_device) {
+      return {{BlobStatus::kSplitDevices,
+               dir.string() + " and tmp/ are on different devices"},
+              nullptr};
+    }
+  }
+  return {{}, std::unique_ptr<FsBlobStore>(
+                  new FsBlobStore(root, std::move(options)))};
+}
+
+PutResult FsBlobStore::Put(std::span<const std::byte> data) const {
+  const BlobStoreHooks& hooks = options_.hooks;
+
+  std::uint64_t free = 0;
+  if (hooks.free_bytes) {
+    free = hooks.free_bytes();
+  } else {
+    struct statvfs info {};
+    if (::statvfs(root_.c_str(), &info) != 0) {
+      return {Failure("statvfs", root_, errno)};
+    }
+    free = static_cast<std::uint64_t>(info.f_bavail) * info.f_frsize;
+  }
+  if (free < options_.reserve_bytes ||
+      free - options_.reserve_bytes < data.size()) {
+    return {{BlobStatus::kNoSpace,
+             "free space reserve: " + std::to_string(free) + " bytes free, " +
+                 std::to_string(data.size()) + " to write, " +
+                 std::to_string(options_.reserve_bytes) + " reserved"}};
+  }
+
+  TempFile file(root_ / "tmp");
+  if (file.create_error() != 0) {
+    return {Failure("create in", root_ / "tmp", file.create_error())};
+  }
+  if (hooks.at_step) hooks.at_step(PutStep::kTempCreated);
+
+  Sha256 hasher;
+  if (BlobResult r = WriteAll(file, data, hooks, &hasher); !r.ok()) return {r};
+  const Digest digest = hasher.Finish();
+
+  const std::string name = ToHex(digest);
+  const fs::path shard = root_ / "sha256" / name.substr(0, 2);
+  if (BlobResult r = Publish(file, shard / name, hooks); !r.ok()) return {r};
+  if (BlobResult r = SyncDir(shard, hooks); !r.ok()) return {r};
+  return {{}, digest, data.size()};
+}
+
+ReadResult FsBlobStore::Read(const Digest& digest,
+                             std::optional<std::uint64_t> expected_size) const {
+  const std::string name = ToHex(digest);
+  std::vector<std::byte> data;
+  BlobResult r = ReadFile(root_ / "sha256" / name.substr(0, 2) / name,
+                          expected_size, data);
+  if (r.ok() && Sha256Of(data) != digest) {
+    r = {BlobStatus::kInvalid, "digest mismatch: " + name};
+  }
+  if (!r.ok()) data.clear();
+  return {std::move(r), std::move(data)};
+}
+
+}  // namespace epochflow::blob

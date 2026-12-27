@@ -1,0 +1,359 @@
+#include "blob/fs_blob_store.h"
+
+#include <gtest/gtest.h>
+#include <signal.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#include <cerrno>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace epochflow::testing {
+namespace {
+
+namespace fs = std::filesystem;
+
+using blob::BlobResult;
+using blob::BlobStatus;
+using blob::BlobStoreOptions;
+using blob::Digest;
+using blob::PutStep;
+using Store = blob::FsBlobStore;
+using Bytes = std::vector<std::byte>;
+
+constexpr char kIdentity[] = "cluster-1/epochflow/public";
+
+// Spans several write chunks, so a Put has a real mid-write point.
+Bytes TestBytes(std::size_t size = 3 * 1024 * 1024 + 17) {
+  Bytes out(size);
+  for (std::size_t i = 0; i < size; ++i) {
+    out[i] = static_cast<std::byte>((i * 31 + i / 251) & 0xff);
+  }
+  return out;
+}
+
+Bytes FileBytes(const fs::path& path) {
+  std::ifstream in(path, std::ios::binary);
+  const std::string raw((std::istreambuf_iterator<char>(in)), {});
+  const auto* begin = reinterpret_cast<const std::byte*>(raw.data());
+  return Bytes(begin, begin + raw.size());
+}
+
+// The fixture is named after the class so test names read FsBlobStore.*.
+class FsBlobStore : public ::testing::Test {
+ protected:
+  void SetUp() override {
+    std::string dir = ::testing::TempDir() + "blobstore-XXXXXX";
+    ASSERT_NE(::mkdtemp(dir.data()), nullptr);
+    root_ = dir;
+    options_.reserve_bytes = 0;  // independent of the host's free space
+  }
+  void TearDown() override { fs::remove_all(root_); }
+
+  std::unique_ptr<Store> Ready(BlobStoreOptions options) {
+    const BlobResult init = Store::Initialize(root_, kIdentity);
+    EXPECT_TRUE(init.ok()) << init.error;
+    blob::OpenResult open = Store::Open(root_, kIdentity, std::move(options));
+    EXPECT_TRUE(open.ok()) << open.error;
+    return std::move(open.store);
+  }
+  std::unique_ptr<Store> Ready() { return Ready(options_); }
+
+  fs::path BlobPath(const Digest& digest) const {
+    const std::string hex = blob::ToHex(digest);
+    return root_ / "sha256" / hex.substr(0, 2) / hex;
+  }
+
+  // Every path under the root with its modification time.
+  std::map<std::string, fs::file_time_type> Snapshot() const {
+    std::map<std::string, fs::file_time_type> out{
+        {root_.string(), fs::last_write_time(root_)}};
+    for (const auto& entry : fs::recursive_directory_iterator(root_)) {
+      out[entry.path().string()] = entry.last_write_time();
+    }
+    return out;
+  }
+
+  bool TempIsEmpty() const { return fs::is_empty(root_ / "tmp"); }
+
+  fs::path root_;
+  BlobStoreOptions options_;
+};
+
+TEST_F(FsBlobStore, InitIsIdempotent) {
+  ASSERT_TRUE(Store::Initialize(root_, kIdentity).ok());
+  const Bytes marker = FileBytes(root_ / "epochflow-blobstore");
+  EXPECT_EQ(std::string(reinterpret_cast<const char*>(marker.data()),
+                        marker.size()),
+            kIdentity);
+  EXPECT_TRUE(fs::is_directory(root_ / "tmp"));
+  int shards = 0;
+  for (const auto& entry : fs::directory_iterator(root_ / "sha256")) {
+    EXPECT_TRUE(entry.is_directory());
+    EXPECT_EQ(entry.path().filename().string().size(), 2u);
+    ++shards;
+  }
+  EXPECT_EQ(shards, 256);
+
+  const auto before = Snapshot();
+  const BlobResult again = Store::Initialize(root_, kIdentity);
+  EXPECT_TRUE(again.ok()) << again.error;
+  EXPECT_EQ(Snapshot(), before);
+}
+
+TEST_F(FsBlobStore, InitFsyncsEveryDirectory) {
+  std::multiset<std::string> synced;
+  bool marker_seen_during_shard_sync = false;
+  BlobStoreOptions options = options_;
+  options.hooks.dir_fsync_error = [&](const fs::path& dir) {
+    synced.insert(dir.string());
+    if (dir.parent_path() == root_ / "sha256") {
+      marker_seen_during_shard_sync |= fs::exists(root_ / "epochflow-blobstore");
+    }
+    return 0;
+  };
+  ASSERT_TRUE(Store::Initialize(root_, kIdentity, options).ok());
+
+  EXPECT_TRUE(synced.contains(root_.string()));
+  EXPECT_TRUE(synced.contains((root_ / "sha256").string()));
+  int shards = 0;
+  for (const auto& entry : fs::directory_iterator(root_ / "sha256")) {
+    EXPECT_TRUE(synced.contains(entry.path().string())) << entry.path();
+    ++shards;
+  }
+  EXPECT_EQ(shards, 256);
+  EXPECT_FALSE(marker_seen_during_shard_sync) << "the marker is written last";
+}
+
+TEST_F(FsBlobStore, RoundTrip) {
+  const auto store = Ready();
+  for (const Bytes& data : {Bytes{}, TestBytes(1), TestBytes()}) {
+    const blob::PutResult put = store->Put(data);
+    ASSERT_TRUE(put.ok()) << put.error;
+    EXPECT_EQ(put.digest, blob::Sha256Of(data));
+    EXPECT_EQ(put.size, data.size());
+    EXPECT_EQ(FileBytes(BlobPath(put.digest)), data);
+
+    const blob::ReadResult read = store->Read(put.digest, put.size);
+    ASSERT_TRUE(read.ok()) << read.error;
+    EXPECT_EQ(read.data, data);
+    EXPECT_EQ(store->Read(put.digest).data, data);
+  }
+  EXPECT_TRUE(TempIsEmpty());
+  EXPECT_EQ(store->Read(blob::Sha256Of("never stored")).status,
+            BlobStatus::kNotFound);
+}
+
+TEST_F(FsBlobStore, DetectsCorruptAndTruncatedBlob) {
+  const auto store = Ready();
+  const Bytes data = TestBytes(4096);
+  const blob::PutResult put = store->Put(data);
+  ASSERT_TRUE(put.ok()) << put.error;
+  const fs::path path = BlobPath(put.digest);
+
+  EXPECT_EQ(store->Read(put.digest, put.size + 1).status, BlobStatus::kInvalid);
+
+  {
+    std::fstream file(path, std::ios::in | std::ios::out | std::ios::binary);
+    file.seekp(100);
+    file.put(static_cast<char>(static_cast<unsigned char>(data[100]) ^ 1));
+  }
+  blob::ReadResult read = store->Read(put.digest);
+  EXPECT_EQ(read.status, BlobStatus::kInvalid);
+  EXPECT_TRUE(read.data.empty());
+
+  fs::resize_file(path, 100);
+  for (const auto& expected : {std::optional<std::uint64_t>{}, {put.size}}) {
+    read = store->Read(put.digest, expected);
+    EXPECT_EQ(read.status, BlobStatus::kInvalid);
+    EXPECT_TRUE(read.data.empty());
+  }
+}
+
+TEST_F(FsBlobStore, PutRepairsCorruptCopy) {
+  const auto store = Ready();
+  const Bytes data = TestBytes(4096);
+  const blob::PutResult put = store->Put(data);
+  ASSERT_TRUE(put.ok()) << put.error;
+  fs::resize_file(BlobPath(put.digest), 7);
+
+  const blob::PutResult again = store->Put(data);
+  ASSERT_TRUE(again.ok()) << again.error;
+  EXPECT_EQ(again.digest, put.digest);
+  EXPECT_EQ(store->Read(put.digest).data, data);
+}
+
+TEST_F(FsBlobStore, OpenWithoutMarkerFails) {
+  const auto before = Snapshot();
+  const blob::OpenResult open = Store::Open(root_, std::nullopt, options_);
+  EXPECT_EQ(open.status, BlobStatus::kNotInitialized);
+  EXPECT_EQ(open.store, nullptr);
+  EXPECT_EQ(Snapshot(), before);
+
+  const fs::path missing = root_ / "missing";
+  EXPECT_EQ(Store::Open(missing, std::nullopt, options_).status,
+            BlobStatus::kNotInitialized);
+  EXPECT_FALSE(fs::exists(missing));
+}
+
+TEST_F(FsBlobStore, IdentityMismatchFails) {
+  ASSERT_TRUE(Store::Initialize(root_, kIdentity).ok());
+  const auto before = Snapshot();
+  const blob::OpenResult open = Store::Open(root_, "another", options_);
+  EXPECT_EQ(open.status, BlobStatus::kIdentityMismatch);
+  EXPECT_EQ(open.store, nullptr);
+  EXPECT_EQ(Store::Initialize(root_, "another").status,
+            BlobStatus::kIdentityMismatch);
+  EXPECT_EQ(Snapshot(), before);
+  // A worker does not know the identity.
+  EXPECT_TRUE(Store::Open(root_, std::nullopt, options_).ok());
+}
+
+TEST_F(FsBlobStore, PutReturnsDigestOfWrittenBytes) {
+  Bytes data = TestBytes();
+  const Digest before = blob::Sha256Of(data);
+  BlobStoreOptions options = options_;
+  bool changed = false;
+  options.hooks.at_step = [&](PutStep step) {
+    if (step == PutStep::kMidWrite && !changed) {
+      data.back() ^= std::byte{1};  // not written yet
+      changed = true;
+    }
+  };
+  const auto store = Ready(options);
+
+  const blob::PutResult put = store->Put(data);
+  ASSERT_TRUE(put.ok()) << put.error;
+  ASSERT_TRUE(changed);
+  EXPECT_NE(put.digest, before);
+  EXPECT_EQ(put.digest, blob::Sha256Of(FileBytes(BlobPath(put.digest))));
+}
+
+TEST_F(FsBlobStore, CrashMidWriteLeavesNoPartialBlob) {
+  ASSERT_TRUE(Store::Initialize(root_, kIdentity).ok());
+  const Bytes data = TestBytes();
+  const Digest digest = blob::Sha256Of(data);
+  for (const PutStep point : {PutStep::kTempCreated, PutStep::kMidWrite,
+                              PutStep::kBeforeRename, PutStep::kAfterRename}) {
+    SCOPED_TRACE(static_cast<int>(point));
+    fs::remove(BlobPath(digest));
+    const pid_t child = ::fork();
+    ASSERT_GE(child, 0);
+    if (child == 0) {
+      BlobStoreOptions options = options_;
+      options.hooks.at_step = [point](PutStep step) {
+        if (step == point) ::raise(SIGKILL);
+      };
+      blob::OpenResult open = Store::Open(root_, kIdentity, options);
+      if (open.ok()) open.store->Put(data);
+      ::_exit(1);  // the kill did not happen
+    }
+    int status = 0;
+    ASSERT_EQ(::waitpid(child, &status, 0), child);
+    ASSERT_TRUE(WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL);
+
+    const blob::OpenResult open = Store::Open(root_, kIdentity, options_);
+    ASSERT_TRUE(open.ok()) << open.error;
+    const blob::ReadResult read = open.store->Read(digest);
+    if (point == PutStep::kAfterRename) {
+      ASSERT_TRUE(read.ok()) << read.error;
+      EXPECT_EQ(read.data, data);
+    } else {
+      EXPECT_EQ(read.status, BlobStatus::kNotFound);
+    }
+  }
+}
+
+TEST_F(FsBlobStore, DiskFullFailsPutCleanly) {
+  BlobStoreOptions options = options_;
+  int writes = 0;
+  options.hooks.write_error = [&] { return ++writes == 2 ? ENOSPC : 0; };
+  const auto store = Ready(options);
+  const Bytes data = TestBytes();
+
+  const blob::PutResult put = store->Put(data);
+  EXPECT_EQ(put.status, BlobStatus::kNoSpace);
+  EXPECT_TRUE(TempIsEmpty());
+  EXPECT_FALSE(fs::exists(BlobPath(blob::Sha256Of(data))));
+}
+
+TEST_F(FsBlobStore, FsyncFailureFailsPut) {
+  const Bytes data = TestBytes(4096);
+  const fs::path final_path = BlobPath(blob::Sha256Of(data));
+  {
+    BlobStoreOptions options = options_;
+    int syncs = 0;
+    options.hooks.fdatasync_error = [&] {
+      ++syncs;
+      return EIO;
+    };
+    const auto store = Ready(options);
+    EXPECT_EQ(store->Put(data).status, BlobStatus::kIoError);
+    EXPECT_EQ(syncs, 1) << "a failed sync is not retried";
+    EXPECT_TRUE(TempIsEmpty());
+    EXPECT_FALSE(fs::exists(final_path));
+  }
+  {
+    BlobStoreOptions options = options_;
+    int syncs = 0;
+    options.hooks.dir_fsync_error = [&](const fs::path&) {
+      ++syncs;
+      return EIO;
+    };
+    const auto store = Ready(options);
+    EXPECT_EQ(store->Put(data).status, BlobStatus::kIoError);
+    EXPECT_EQ(syncs, 1) << "a failed sync is not retried";
+    EXPECT_TRUE(TempIsEmpty());
+  }
+}
+
+TEST_F(FsBlobStore, RejectsSplitDevices) {
+  ASSERT_TRUE(Store::Initialize(root_, kIdentity).ok());
+  BlobStoreOptions options = options_;
+  options.hooks.device = [&](const fs::path& dir, dev_t real) {
+    return dir == root_ / "sha256" / "a7" ? real + 1 : real;
+  };
+  const blob::OpenResult open = Store::Open(root_, kIdentity, options);
+  EXPECT_EQ(open.status, BlobStatus::kSplitDevices);
+  EXPECT_EQ(open.store, nullptr);
+}
+
+TEST_F(FsBlobStore, RefusesWriteBelowReserve) {
+  const Bytes data = TestBytes(4096);
+  BlobStoreOptions options = options_;
+  options.reserve_bytes = 1 << 20;
+  int writes = 0;
+  options.hooks.write_error = [&] {
+    ++writes;
+    return 0;
+  };
+  std::uint64_t free = options.reserve_bytes + data.size() - 1;
+  options.hooks.free_bytes = [&] { return free; };
+  const auto store = Ready(options);
+  const auto before = Snapshot();
+
+  EXPECT_EQ(store->Put(data).status, BlobStatus::kNoSpace);
+  free = 0;  // less than the reserve itself: no unsigned wrap-around
+  EXPECT_EQ(store->Put(data).status, BlobStatus::kNoSpace);
+  EXPECT_EQ(writes, 0);
+  EXPECT_EQ(Snapshot(), before);
+}
+
+TEST_F(FsBlobStore, WritesAboveReserve) {
+  const Bytes data = TestBytes(4096);
+  BlobStoreOptions options = options_;
+  options.reserve_bytes = 1 << 20;
+  options.hooks.free_bytes = [&] { return options.reserve_bytes + data.size(); };
+  const auto store = Ready(options);
+  const blob::PutResult put = store->Put(data);
+  EXPECT_TRUE(put.ok()) << put.error;
+}
+
+}  // namespace
+}  // namespace epochflow::testing

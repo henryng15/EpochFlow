@@ -9,6 +9,7 @@ set(CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE PRE_TEST)
 add_executable(epochflow_unit_tests
   unit/dependency_smoke_test.cpp
   unit/flags_test.cpp
+  unit/fs_blob_store_test.cpp
   unit/job_state_test.cpp
   unit/in_memory_job_store_test.cpp
   unit/lease_keeper_test.cpp

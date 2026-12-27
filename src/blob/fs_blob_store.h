@@ -1,0 +1,137 @@
+#pragma once
+
+// Content-addressed blob store on a local directory (ADR 0007):
+//
+//   <root>/epochflow-blobstore        marker holding the store identity
+//   <root>/tmp/                       files being written
+//   <root>/sha256/<2 hex>/<64 hex>    blobs, named by the SHA-256 of their bytes
+//
+// I10 (blob side): a final name appears only by rename of a fully written and
+// synced file, Put succeeds only once that name is durable, and Read returns
+// bytes only after they matched the name. Expected failures are BlobResult
+// values; std::bad_alloc and libcrypto errors throw.
+
+#include "blob/sha256.h"
+
+#include <sys/types.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace epochflow::blob {
+
+enum class BlobStatus {
+  kOk,
+  kNotFound,          // Read: no blob has this name
+  kInvalid,           // Read: the file failed the size or digest check
+  kNoSpace,           // Put: reserve reached, ENOSPC or EDQUOT
+  kNotInitialized,    // Open: no marker
+  kIdentityMismatch,  // the marker belongs to another store
+  kSplitDevices,      // Open: tmp/ and a shard are on different devices
+  kIoError,           // any other system error
+};
+
+struct BlobResult {
+  BlobStatus status = BlobStatus::kOk;
+  std::string error;  // human-readable detail, empty on success
+  bool ok() const { return status == BlobStatus::kOk; }
+};
+
+enum class PutStep {
+  kTempCreated,
+  kMidWrite,  // after each chunk that leaves bytes still to write
+  kBeforeRename,
+  kAfterRename,  // the shard directory is not yet synced
+};
+
+// Fault-injection seam for tests; production leaves every member empty. Members
+// are called on the calling thread and must be thread-safe if the store is used
+// by several threads. An "error" member returns an errno that replaces the
+// system call, or 0 to let the call run.
+struct BlobStoreHooks {
+  std::function<void(PutStep)> at_step;
+  std::function<int()> write_error;
+  std::function<int()> fdatasync_error;  // Put's sync of the temp file
+  std::function<int(const std::filesystem::path&)> dir_fsync_error;
+  // Replaces st_dev of tmp/ or a shard directory in Open's device check.
+  std::function<dev_t(const std::filesystem::path&, dev_t)> device;
+  std::function<std::uint64_t()> free_bytes;  // replaces statvfs
+};
+
+inline constexpr std::uint64_t kDefaultReserveBytes = 1ULL << 30;
+
+struct BlobStoreOptions {
+  // Free space Put must leave on the store's filesystem. Checked per writer,
+  // not atomically, so it must also cover the sum of concurrent writes.
+  std::uint64_t reserve_bytes = kDefaultReserveBytes;
+  BlobStoreHooks hooks;
+};
+
+struct PutResult : BlobResult {
+  Digest digest{};         // set only on success
+  std::uint64_t size = 0;  // set only on success
+};
+
+struct ReadResult : BlobResult {
+  std::vector<std::byte> data;  // empty unless ok()
+};
+
+class FsBlobStore;
+
+struct OpenResult : BlobResult {
+  std::unique_ptr<FsBlobStore> store;  // set only on success
+};
+
+// Immutable after Open, so Put and Read may run concurrently from any thread
+// and from several processes sharing the directory.
+class FsBlobStore {
+ public:
+  // Coordinator side. Makes the existing directory `root` a store for
+  // `identity`: creates tmp/ and the 256 shards, syncs root, sha256/ and every
+  // shard, and writes the marker last, so an interrupted run is completed by
+  // the next one. With a marker already present it changes nothing and returns
+  // kOk, or kIdentityMismatch. The caller must be the only initializer (the
+  // coordinator's advisory lock).
+  static BlobResult Initialize(const std::filesystem::path& root,
+                               std::string_view identity,
+                               const BlobStoreOptions& options = {});
+
+  // Never creates anything. Fails without a marker, when tmp/ is not writable,
+  // when a shard is missing or on another device than tmp/, and, if
+  // `expected_identity` is given, when the marker holds another one (workers
+  // pass nullopt).
+  static OpenResult Open(const std::filesystem::path& root,
+                         std::optional<std::string_view> expected_identity,
+                         BlobStoreOptions options = {});
+
+  // Stores `data` and returns the SHA-256 and size of exactly the bytes
+  // written: temp file, fdatasync, rename over the final name (replacing a
+  // damaged copy), fsync of the shard directory. kOk means the blob is durable.
+  // On failure the temp file is removed and no sync is retried; the caller may
+  // call Put again, which writes a new file. After a failed directory sync the
+  // final name may exist with unknown durability and must not be referenced.
+  // kNoSpace without writing anything if less than the reserve would be left.
+  PutResult Put(std::span<const std::byte> data) const;
+
+  // Returns the blob's bytes only if their digest is `digest` and their length
+  // matches the file size and `expected_size` (when given); otherwise kInvalid.
+  ReadResult Read(const Digest& digest,
+                  std::optional<std::uint64_t> expected_size = {}) const;
+
+ private:
+  FsBlobStore(std::filesystem::path root, BlobStoreOptions options)
+      : root_(std::move(root)), options_(std::move(options)) {}
+
+  std::filesystem::path root_;
+  BlobStoreOptions options_;
+};
+
+}  // namespace epochflow::blob
