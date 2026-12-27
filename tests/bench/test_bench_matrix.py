@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Aggregation and resume logic of scripts/bench_matrix.py (no database)."""
 
+import argparse
 import json
 import os
 import sys
@@ -83,6 +84,31 @@ class DesignTest(unittest.TestCase):
         self.assertEqual(pairs["throughput_ratio"]["median"], 1.5)
         self.assertEqual(pairs["naive_duplicates_total"], 3)
         self.assertEqual(pairs["epochflow_duplicates_total"], 0)
+
+
+class BuildGuardTest(unittest.TestCase):
+    def run_args(self, d, allow_debug):
+        os.makedirs(os.path.join(d, "bin"))
+        with open(os.path.join(d, "CMakeCache.txt"), "w") as f:
+            f.write("CMAKE_BUILD_TYPE:STRING=Debug\n")
+        return argparse.Namespace(bin=os.path.join(d, "bin"), allow_debug=allow_debug,
+                                  out=os.path.join(d, "out"))
+
+    def test_debug_build_is_refused_before_anything_is_written(self):
+        with tempfile.TemporaryDirectory() as d:
+            args = self.run_args(d, allow_debug=False)
+            with self.assertRaisesRegex(SystemExit, "Debug.*--allow-debug"):
+                bench_matrix.cmd_run(args)
+            self.assertFalse(os.path.exists(args.out))
+
+    def test_report_states_build_type_and_durability_settings(self):
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "environment.json"), "w") as f:
+                json.dump({"build_type": "Release", "durability": {"fsync": "on"},
+                           "design": {"main": {"seeds": [1], "cells": []}, "stress": []}}, f)
+            report = bench_matrix.render(d)
+        self.assertIn("Build type: Release", report)
+        self.assertIn("fsync=on", report)
 
 
 class SummarizeTest(unittest.TestCase):

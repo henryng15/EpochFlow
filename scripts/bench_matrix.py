@@ -277,6 +277,9 @@ def render(out):
              f"- CPU: {env.get('cpu')}",
              f"- Memory: {env.get('memory')}",
              f"- PostgreSQL: {env.get('postgres')}",
+             f"- Build type: {env.get('build_type', 'not recorded')}",
+             "- Durability: " + (", ".join(f"{k}={v}" for k, v in env.get("durability", {}).items())
+                                 or "not recorded"),
              f"- Settings: {', '.join(f'{k}={v}' for k, v in env.get('settings', {}).items())}"]
     notes = env.get("notes", [])
     if notes:
@@ -416,32 +419,81 @@ def wait_for_memory():
     raise SystemExit("not enough free memory to continue; rerun to resume")
 
 
-def environment(a, settings):
-    def sh(*cmd):
-        try:
-            return subprocess.run(cmd, capture_output=True, text=True, timeout=30).stdout.strip()
-        except OSError:
-            return "unknown"
+# PostgreSQL settings that decide what a commit costs and survives.
+DURABILITY_SETTINGS = ("fsync", "synchronous_commit", "full_page_writes", "wal_sync_method",
+                       "shared_buffers", "max_wal_size")
+
+
+def build_type(bin_dir):
+    """CMAKE_BUILD_TYPE of the build tree holding `bin_dir`, or "unknown"."""
+    try:
+        with open(os.path.join(os.path.abspath(bin_dir), "..", "CMakeCache.txt")) as f:
+            for line in f:
+                if line.startswith("CMAKE_BUILD_TYPE:"):
+                    return line.partition("=")[2].strip()
+    except OSError:
+        pass
+    return "unknown"
+
+
+def require_release(build, name, allow_debug):
+    """Unoptimized or unidentified binaries give numbers that mean nothing."""
+    if build != "Release" and not allow_debug:
+        raise SystemExit(f"{name}: build type is '{build}', not Release; build the release "
+                         "preset or pass --allow-debug")
+
+
+def durability_settings(dsn):
+    """{setting: value} in effect for connections made with `dsn`."""
+    names = ", ".join(f"'{n}'" for n in DURABILITY_SETTINGS)
+    r = subprocess.run(
+        ["psql", dsn, "-X", "-tA", "-F", "|", "-c",
+         f"SELECT name, current_setting(name) FROM pg_settings WHERE name IN ({names}) "
+         "ORDER BY name"], capture_output=True, text=True, timeout=30)
+    return dict(line.split("|", 1) for line in r.stdout.splitlines() if "|" in line)
+
+
+def shell_output(*cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=30).stdout.strip()
+    except OSError:
+        return "unknown"
+
+
+def host_environment(out):
+    """The machine and source revision a result directory `out` was measured on."""
     cpu = proc_field("/proc/cpuinfo", "model name") or platform.processor()
     mem_kib = int(proc_field("/proc/meminfo", "MemTotal").split()[0])
-    # Uncommitted tracked or new files, ignoring the results directory itself.
-    out_dir = os.path.relpath(os.path.abspath(a.out))
-    changed = [line[3:] for line in sh("git", "status", "--porcelain", "--", ".",
-                                       f":(exclude){out_dir}").splitlines()]
+    # Uncommitted tracked or new files, ignoring the results directory itself
+    # (which git cannot exclude, or contain, when it is outside the repository).
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    out_dir = os.path.relpath(os.path.abspath(out), repo)
+    exclude = [] if out_dir.startswith("..") else [f":(exclude){out_dir}"]
+    changed = [line.split(maxsplit=1)[1] for line in
+               shell_output("git", "-C", repo, "status", "--porcelain", "--", ".",
+                            *exclude).splitlines()]
     dirty = f" (uncommitted: {', '.join(changed)})" if changed else ""
+    return {
+        "git": shell_output("git", "-C", repo, "rev-parse", "--short", "HEAD") + dirty,
+        "os": platform.platform(),
+        "cpu": f"{cpu}, {os.cpu_count()} logical CPUs",
+        "memory": f"{mem_kib // 1024} MiB",
+        "python": platform.python_version(),
+        "started_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+    }
+
+
+def environment(a, settings):
     command = " ".join(["scripts/bench_matrix.py"] +
                        [('--dsn="$(scripts/test-db.sh dsn)"' if x.startswith("--dsn=") else x)
                         for x in _redacted_argv()])
     return {
         "command": command,
-        "git": sh("git", "rev-parse", "--short", "HEAD") + dirty,
-        "os": platform.platform(),
-        "cpu": f"{cpu}, {os.cpu_count()} logical CPUs",
-        "memory": f"{mem_kib // 1024} MiB",
-        "postgres": sh("psql", a.dsn, "-X", "-tAc", "SHOW server_version"),
-        "python": platform.python_version(),
+        **host_environment(a.out),
+        "postgres": shell_output("psql", a.dsn, "-X", "-tAc", "SHOW server_version"),
+        "build_type": build_type(a.bin),
+        "durability": durability_settings(a.dsn),
         "settings": settings,
-        "started_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
     }
 
 
@@ -460,6 +512,7 @@ def _redacted_argv():
 
 
 def cmd_run(a):
+    require_release(build_type(a.bin), a.bin, a.allow_debug)
     os.makedirs(a.out, exist_ok=True)
     raw = os.path.join(a.out, "raw.jsonl")
     base = bench.build_parser().parse_args(
@@ -473,6 +526,8 @@ def cmd_run(a):
             env = json.load(f)
         if env.get("settings") != settings:
             raise SystemExit("settings differ from the recorded runs; use another --out")
+        if env.get("build_type", fresh["build_type"]) != fresh["build_type"]:
+            raise SystemExit("build type differs from the recorded runs; use another --out")
     else:
         env = fresh
     # Every distinct command that ran against this directory, oldest first.
@@ -530,6 +585,8 @@ def main():
     r.add_argument("--workers", type=parse_list, default=parse_list("1,3,6"))
     r.add_argument("--jobs", type=parse_list, default=parse_list("200,1000"))
     r.add_argument("--timeout-s", type=int, default=900)
+    r.add_argument("--allow-debug", action="store_true",
+                   help="measure a non-Release build (numbers are not meaningful)")
     r.add_argument("--exclude", type=parse_cell, action="append", default=[],
                    metavar="W:J", help="leave a cell out of the main grid (repeatable)")
     r.add_argument("--stress", type=parse_stress, action="append", default=[],
