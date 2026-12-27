@@ -84,7 +84,8 @@ The store records references only; it does not read or check the blob. Rows
 survive reclaim, retries, and terminal states. Because of the foreign key,
 `CommitCheckpoint` throws for a job still `RUNNING` at a generation assigned
 before migration 3 (it has no attempt row); such a database already fails the
-checker's I2 check. No RPC or task commits checkpoints yet.
+checker's I2 check. Rows are written by the `CommitCheckpoint` RPC, which
+`task=train` workers call.
 
 **Pruning and the reference listing.** Two store methods serve artifact garbage
 collection (`BlobGc`, [operations](operations.md#artifact-garbage-collection)).
@@ -263,8 +264,8 @@ coordinator started with `--blob-dir` takes the artifact lock of its schema,
 initializes and opens the directory for that store identity
 ([operations](operations.md#artifact-lock-and-store-identity)), and records a
 checkpoint reference only if `Stat` finds the blob
-([protocol](protocol.md#checkpoints)). Planned: workers that write and read
-blobs. The coordinator collects garbage
+([protocol](protocol.md#checkpoints)). Workers with `--blob-dir` write and read
+the blobs of `task=train`. The coordinator collects garbage
 ([operations](operations.md#artifact-garbage-collection)).
 
 ```text

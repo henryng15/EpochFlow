@@ -70,9 +70,11 @@ later attempt can resume. Old workers ignore the field.
 | `ABORTED` | Blob absent, not a regular file, or of another size in the coordinator's directory; nothing recorded | `kBlobMissing` |
 | `UNIMPLEMENTED` | Coordinator has no artifact directory (or is older) | `kUnsupported` |
 | `INVALID_ARGUMENT` | `step < 1`, `size_bytes < 1`, or digest not 32 bytes | throws `RpcError` |
-| `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `INTERNAL` | Outcome unknown, or the coordinator does not hold its artifact lock; safe to retry | throws `RpcError` |
+| `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `INTERNAL` | Outcome unknown, the coordinator does not hold its artifact lock, or its blob check failed with another I/O error; safe to retry | throws `RpcError` |
 
-No worker saves checkpoints yet (Phase A Story 4.2).
+`epochflow-worker` with `--blob-dir` commits these for `task=train`; its
+reaction to each result is in
+[architecture](architecture.md#checkpoint-save-and-resume).
 
 ### Error model
 
