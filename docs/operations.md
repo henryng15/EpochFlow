@@ -307,7 +307,11 @@ without `--blob-dir` or an unreachable coordinator (after 3 tries) is logged as
 `skipped checkpoint step=N: ...`, and the total as `skipped_checkpoints=N` when
 the attempt ends. A stale assignment stops the task. Without `--blob-dir` the
 worker logs `running without saving checkpoints` once and runs the job.
-Resuming from a checkpoint is planned; today every attempt starts at step 0.
+
+A later attempt resumes from the newest saved checkpoint that reads back and
+matches the job (`resumed from step=N`), else the older one, else step 0
+(`no valid checkpoint; starting from step 0`). The result is the same as for an
+uninterrupted run.
 
 **Codec upgrade rule.** The encoded state carries a format version (currently
 1). A change of that version requires upgrading all workers together, before
@@ -373,6 +377,14 @@ runs the same scenario automatically, including the SIGKILL recovery.
 
 ## Troubleshooting
 
+- **`checkpoint step=N unusable: ...`**: the blob is missing or damaged, or does
+  not match the job; the worker falls back to the older checkpoint or step 0.
+  Check that workers and coordinator use the same directory.
+- **A `train` job fails with `cannot load checkpoints: ...`**: the job has
+  checkpoints but the worker has no `--blob-dir`, the directory no longer opens
+  (marker, permissions, mount), or a read failed (for example `EIO` or
+  `EACCES`). The data may be fine, so no step is run and the failure is
+  retryable; each one counts as an attempt. Fix that worker.
 - **`cannot take the artifact lock`**: another coordinator with `--blob-dir`
   serves this schema (or a session of a dead one has not timed out in
   PostgreSQL yet). See "Artifact lock and store identity".

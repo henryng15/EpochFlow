@@ -23,6 +23,8 @@ struct CheckpointOptions {
   // after startup is noticed.
   std::optional<std::filesystem::path> blob_dir;
   blob::BlobStoreOptions store;
+  // Set as JobFailed::backoff when the checkpoints of a job cannot be loaded.
+  std::chrono::milliseconds load_failure_backoff{5000};
   // Tries per commit when the source throws (outcome unknown).
   int commit_attempts = 3;
   std::chrono::milliseconds commit_backoff{100};
@@ -30,7 +32,14 @@ struct CheckpointOptions {
   LogFn log;
 };
 
-// Runs a train assignment, saving after step k when checkpoint_every > 0 is a
+// Runs a train assignment. With refs in the assignment it first loads the newest
+// one that reads back and matches the job, falling back to older refs and then
+// to step 0, and logs which. If the refs cannot be read at all (no blob_dir, the
+// directory does not open, or an I/O error such as EIO or EACCES), no step runs
+// and the result is a retryable failure carrying load_failure_backoff. The
+// result string is the same whether or not the run resumed.
+//
+// It then saves after step k when checkpoint_every > 0 is a
 // divisor of k, k < steps and the lease is not lost.
 //
 // A save is never fatal: it is logged, counted and skipped (the count is logged

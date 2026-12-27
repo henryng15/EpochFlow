@@ -9,9 +9,11 @@
 #include "worker/work_source.h"
 
 #include <gtest/gtest.h>
+#include <unistd.h>
 
 #include <chrono>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -138,6 +140,29 @@ struct Rig {
     const auto a = store_.Acquire("reader", kLease);
     EXPECT_TRUE(a.has_value());
     return a->checkpoints;
+  }
+
+  // Submits a train job and leaves it PENDING with refs at `steps` (ascending),
+  // saved by an earlier attempt. Returns the path of each blob.
+  std::vector<std::filesystem::path> SeedRefs(int total, int every,
+                                              const std::vector<int>& steps) {
+    store_.Submit({Payload(total, every), 3});
+    const auto a = store_.Acquire("earlier", kLease);
+    auto opened = blob::FsBlobStore::Open(dir_.path(), std::nullopt, {.reserve_bytes = 0, .hooks = {}});
+    std::vector<std::filesystem::path> paths;
+    TrainState state = InitTrainState(Config(total, every));
+    for (const int step : steps) {
+      while (state.step < static_cast<std::uint64_t>(step)) TrainStep(state);
+      const blob::PutResult put = opened.store->Put(EncodeTrainState(state));
+      EXPECT_EQ(store_.CommitCheckpoint(a->job_id, a->generation, step, put.digest,
+                                        static_cast<std::int64_t>(put.size)),
+                CommitStatus::kAccepted);
+      const std::string name = blob::ToHex(put.digest);
+      paths.push_back(dir_.path() / "sha256" / name.substr(0, 2) / name);
+    }
+    clock_.Advance(kLease + seconds{1});
+    EXPECT_EQ(store_.ReclaimExpired(), 1u);
+    return paths;
   }
 
   std::size_t Blobs() const {
@@ -275,6 +300,100 @@ TEST(Train, RunsWithoutBlobDirWhenNoRefs) {
   EXPECT_TRUE(r.source_.commits.empty());
   EXPECT_EQ(r.Logged("without saving checkpoints"), 1);
   EXPECT_EQ(r.logs_.size(), 1u);
+}
+
+void Damage(const std::filesystem::path& blob) {
+  std::fstream file(blob, std::ios::in | std::ios::out | std::ios::binary);
+  file.seekp(100);
+  file.put('\x5a');
+  file.put('\x5a');
+}
+
+TEST(Train, ResumesFromNewest) {
+  Rig r;
+  r.SeedRefs(10, 1, {3, 6});
+  EXPECT_EQ(Result(r.RunNext()), Reference(10));
+  // With a save after every step, the first commit shows the first step run.
+  EXPECT_EQ(r.source_.commits, (std::vector<std::int64_t>{7, 8, 9}));
+  EXPECT_EQ(r.Logged("resumed from step=6"), 1);
+}
+
+TEST(Train, CorruptNewestFallsBackToOlder) {
+  for (const bool remove : {false, true}) {
+    SCOPED_TRACE(remove ? "missing" : "corrupt");
+    Rig r;
+    const auto blobs = r.SeedRefs(10, 1, {3, 6});
+    if (remove) {
+      std::filesystem::remove(blobs[1]);
+    } else {
+      Damage(blobs[1]);
+    }
+    EXPECT_EQ(Result(r.RunNext()), Reference(10));
+    ASSERT_FALSE(r.source_.commits.empty());
+    EXPECT_EQ(r.source_.commits.front(), 4);
+    EXPECT_EQ(r.Logged("checkpoint step=6 unusable"), 1);
+    EXPECT_EQ(r.Logged("resumed from step=3"), 1);
+  }
+}
+
+TEST(Train, AllCorruptStartsFromScratch) {
+  Rig r;
+  const auto blobs = r.SeedRefs(10, 1, {3, 6});
+  Damage(blobs[0]);
+  Damage(blobs[1]);
+  EXPECT_EQ(Result(r.RunNext()), Reference(10));
+  ASSERT_FALSE(r.source_.commits.empty());
+  EXPECT_EQ(r.source_.commits.front(), 1);
+  EXPECT_EQ(r.Logged("starting from step 0"), 1);
+}
+
+TEST(Train, BlobOfAnotherStepIsNotUsed) {
+  Rig r;
+  // A ref whose step disagrees with the header of its blob.
+  r.store_.Submit({Payload(10, 1), 3});
+  const auto a = r.store_.Acquire("earlier", kLease);
+  auto opened = blob::FsBlobStore::Open(r.dir_.path(), std::nullopt, {.reserve_bytes = 0, .hooks = {}});
+  const auto put = opened.store->Put(EncodeTrainState(InitTrainState(Config(10, 1))));
+  r.store_.CommitCheckpoint(a->job_id, a->generation, 5, put.digest,
+                            static_cast<std::int64_t>(put.size));
+  r.clock_.Advance(kLease + seconds{1});
+  r.store_.ReclaimExpired();
+  EXPECT_EQ(Result(r.RunNext()), Reference(10));
+  EXPECT_EQ(r.Logged("starting from step 0"), 1);
+}
+
+// Loading refs that may be fine must fail the attempt, not restart the job.
+TEST(Train, UnusableStoreNeverStartsFromScratch) {
+  const auto expect_load_failure = [](Rig& r) {
+    r.options_.checkpoints.load_failure_backoff = milliseconds{1234};
+    const HandlerResult result = r.RunNext();
+    ASSERT_TRUE(std::holds_alternative<JobFailed>(result));
+    EXPECT_TRUE(std::get<JobFailed>(result).retryable);
+    EXPECT_EQ(std::get<JobFailed>(result).backoff, milliseconds{1234});
+    // A save after every step: no commit means no step ran.
+    EXPECT_TRUE(r.source_.commits.empty());
+  };
+  {
+    SCOPED_TRACE("no --blob-dir");
+    Rig r;
+    r.SeedRefs(10, 1, {3, 6});
+    r.options_.checkpoints.blob_dir.reset();
+    expect_load_failure(r);
+  }
+  {
+    SCOPED_TRACE("directory no longer opens");
+    Rig r;
+    r.SeedRefs(10, 1, {3, 6});
+    std::filesystem::remove(r.dir_.path() / "epochflow-blobstore");
+    expect_load_failure(r);
+  }
+  if (::geteuid() != 0) {  // root reads through the permissions
+    SCOPED_TRACE("EACCES");
+    Rig r;
+    const auto blobs = r.SeedRefs(10, 1, {3, 6});
+    std::filesystem::permissions(blobs[1], std::filesystem::perms::none);
+    expect_load_failure(r);
+  }
 }
 
 }  // namespace

@@ -21,6 +21,9 @@ struct JobFailed {
   std::string reason;
   // Retryable failures re-queue the job while attempts remain.
   bool retryable = true;
+  // Wait that Worker takes before reporting the failure, with the lease still
+  // renewed, and again before its next acquire. Zero: none.
+  Duration backoff{};
 };
 
 // The outcome of an external effect cannot be determined (for example the

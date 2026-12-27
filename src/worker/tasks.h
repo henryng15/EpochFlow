@@ -65,7 +65,8 @@ std::map<std::string, std::string> ParsePayload(std::string_view payload);
 //   task=train;steps=N;state_mib=M;seed=S[;checkpoint_every=K]
 //     Deterministic training-like computation (see train.h), no side effect.
 //     Result "train_digest=<sha256 hex>;steps=N". Saves a checkpoint every K
-//     steps (train_checkpoint.h); resuming from one is planned.
+//     steps and resumes from the newest
+//     valid one (train_checkpoint.h).
 //
 //   anything else
 //     Echo: returns "processed:<payload>".

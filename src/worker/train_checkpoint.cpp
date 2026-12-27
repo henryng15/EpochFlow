@@ -11,6 +11,12 @@
 namespace epochflow {
 namespace {
 
+void LogLine(const CheckpointOptions& options, const Assignment& a, const std::string& line) {
+  if (options.log) {
+    options.log(std::format("train job={} generation={} {}", a.job_id, a.generation, line));
+  }
+}
+
 // The saves of one attempt. Not thread-safe.
 class Saver {
  public:
@@ -73,11 +79,7 @@ class Saver {
     return true;
   }
 
-  void Log(const std::string& line) const {
-    if (options_.log) {
-      options_.log(std::format("train job={} generation={} {}", a_.job_id, a_.generation, line));
-    }
-  }
+  void Log(const std::string& line) const { LogLine(options_, a_, line); }
 
   WorkSource& source_;
   const CheckpointOptions& options_;
@@ -87,6 +89,41 @@ class Saver {
   int skipped_ = 0;
 };
 
+struct Loaded {
+  // Unset: no ref holds a usable state, start from step 0.
+  std::optional<TrainState> state;
+  // Set: a read failed in a way that says nothing about the data.
+  std::string error;
+};
+
+// Tries the refs newest first. A missing blob or one that does not match its
+// ref or the job is skipped (I10); any other read error gives up, because the
+// data may be fine.
+Loaded Load(const CheckpointOptions& options, const Assignment& a, const TrainConfig& config,
+            const blob::FsBlobStore& blobs) {
+  for (const CheckpointRef& ref : a.checkpoints) {
+    std::string why;
+    {
+      const blob::ReadResult read =
+          blobs.Read(ref.digest, static_cast<std::uint64_t>(ref.size_bytes));
+      if (read.ok()) {
+        std::optional<TrainState> state = DecodeTrainState(config, read.data, why);
+        if (state && state->step == static_cast<std::uint64_t>(ref.step)) {
+          return {std::move(state), {}};
+        }
+        if (state) why = std::format("the blob holds step {}", state->step);
+      } else if (read.status == blob::BlobStatus::kNotFound ||
+                 read.status == blob::BlobStatus::kInvalid) {
+        why = read.error;
+      } else {
+        return {std::nullopt, read.error};
+      }
+    }
+    LogLine(options, a, std::format("checkpoint step={} unusable: {}", ref.step, why));
+  }
+  return {};
+}
+
 }  // namespace
 
 HandlerResult RunCheckpointedTrain(WorkSource& source, const CheckpointOptions& options,
@@ -94,20 +131,32 @@ HandlerResult RunCheckpointedTrain(WorkSource& source, const CheckpointOptions& 
                                    std::stop_token lease_lost) {
   const std::uint64_t every = config.checkpoint_every;
   std::unique_ptr<blob::FsBlobStore> blobs;
-  if (every > 0) {
-    std::string why = "no --blob-dir";
-    if (options.blob_dir) {
-      blob::OpenResult opened = blob::FsBlobStore::Open(*options.blob_dir, std::nullopt,
-                                                        options.store);
-      why = opened.error;
-      blobs = std::move(opened.store);
-    }
-    if (!blobs && options.log) {
-      options.log(std::format("train job={} generation={} running without saving checkpoints: {}",
-                              a.job_id, a.generation, why));
-    }
+  std::string why = "no --blob-dir";
+  if ((every > 0 || !a.checkpoints.empty()) && options.blob_dir) {
+    blob::OpenResult opened =
+        blob::FsBlobStore::Open(*options.blob_dir, std::nullopt, options.store);
+    why = opened.error;
+    blobs = std::move(opened.store);
   }
-  if (!blobs) return RunTrain(InitTrainState(config), lease_lost);
+
+  Loaded loaded;
+  if (!a.checkpoints.empty()) {
+    loaded = blobs ? Load(options, a, config, *blobs) : Loaded{std::nullopt, why};
+    if (!loaded.error.empty()) {
+      LogLine(options, a, "cannot load checkpoints: " + loaded.error);
+      return JobFailed{"cannot load checkpoints: " + loaded.error, true,
+                       options.load_failure_backoff};
+    }
+    LogLine(options, a,
+            loaded.state ? std::format("resumed from step={}", loaded.state->step)
+                         : "no valid checkpoint; starting from step 0");
+  }
+  TrainState state = loaded.state ? std::move(*loaded.state) : InitTrainState(config);
+
+  if (every > 0 && !blobs) {
+    LogLine(options, a, "running without saving checkpoints: " + why);
+  }
+  if (every == 0 || !blobs) return RunTrain(std::move(state), lease_lost);
 
   // Stops the task on lease loss, and also when a commit says the assignment
   // is gone before the lease keeper has noticed.
@@ -116,7 +165,7 @@ HandlerResult RunCheckpointedTrain(WorkSource& source, const CheckpointOptions& 
   Saver saver(source, options, a, *blobs, lease_lost);
   bool superseded = false;
   HandlerResult result =
-      RunTrain(InitTrainState(config), stop.get_token(), [&](const TrainState& state) {
+      RunTrain(std::move(state), stop.get_token(), [&](const TrainState& state) {
         if (state.step % every != 0 || state.step >= config.steps) return;
         if (lease_lost.stop_requested() || saver.Save(state)) return;
         superseded = true;

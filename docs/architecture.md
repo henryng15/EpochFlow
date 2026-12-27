@@ -29,8 +29,8 @@ Of Phase A, the coordinator side of checkpointing exists: with `--blob-dir` it
 owns an artifact directory (one coordinator per schema, I11) and records
 `CommitCheckpoint` after checking the blob (I10, [protocol](protocol.md)).
 Workers with `--blob-dir` save checkpoints of `task=train`
-([data flow](#checkpoint-save-and-resume)); resuming from them is planned, and
-nothing collects blobs.
+and resume from them ([data flow](#checkpoint-save-and-resume)). Nothing
+collects blobs yet, and the Compose deployment has no artifact volume (planned).
 
 ### Diagram walkthrough
 
@@ -155,7 +155,12 @@ size)`. Saving is synchronous and never fatal:
 | Write error (disk full, reserve reached, I/O) | Log, continue |
 | Commit outcome unknown (transport error) | Retry (the commit is idempotent), then log and continue |
 
-Resuming from the committed checkpoints is planned.
+On the next attempt the assignment carries up to two refs, newest first. The
+worker takes the first whose blob reads back with that size and digest and whose
+header matches the job and the ref's step; it skips a missing or mismatching
+one, and starts from step 0 if none is left. If it cannot read at all (no
+`--blob-dir`, the directory does not open, `EIO`, `EACCES`), it runs no step and
+reports a retryable failure.
 
 ### In-process mode
 
@@ -272,7 +277,7 @@ All processes, the protocols between them, and the data stores after both phases
 - [ADR 0004: PostgreSQL job store](decisions/0004-postgresql-job-store.md)
 - [ADR 0005: idempotent operations and UNKNOWN outcomes](decisions/0005-idempotent-operations-and-unknown-outcomes.md)
 - [ADR 0006: operation-level reconciliation](decisions/0006-operation-level-reconciliation.md)
-- [ADR 0007: content-addressed artifact store](decisions/0007-content-addressed-artifact-store.md) (Phase A, accepted; blob store, coordinator check and worker saving implemented, loading and collection planned)
-- [ADR 0008: generation-fenced checkpoints](decisions/0008-generation-fenced-checkpoints.md) (Phase A, accepted; storage, RPC and worker saving implemented, resume planned)
+- [ADR 0007: content-addressed artifact store](decisions/0007-content-addressed-artifact-store.md) (Phase A, accepted; blob store, coordinator check and worker saving implemented, worker loading implemented, collection planned)
+- [ADR 0008: generation-fenced checkpoints](decisions/0008-generation-fenced-checkpoints.md) (Phase A, accepted; storage, RPC worker saving and resume implemented)
 - [ADR 0009: progress-aware bounded retries](decisions/0009-progress-aware-bounded-retries.md) (Phase A, accepted, not yet implemented)
 - [ADR 0010](decisions/0010-process-per-task-supervisor.md), [0011](decisions/0011-task-ipc-and-fenced-proxy.md), [0012](decisions/0012-task-cancellation-and-classification.md): Phase B, proposed

@@ -9,8 +9,8 @@
 // N >= 1, M in 1..1024, S and K unsigned 64-bit. Result
 // "train_digest=<sha256 hex of the encoded final state>;steps=N".
 //
-// The workload itself; saving a checkpoint every checkpoint_every steps is in
-// train_checkpoint.h. Resuming is planned: every attempt starts at step 0.
+// The workload itself; saving a checkpoint every checkpoint_every steps and
+// resuming from one are in train_checkpoint.h.
 //
 // Determinism holds for the same build and CPU architecture: values come
 // straight from xoshiro256**, the only floating-point operations are
