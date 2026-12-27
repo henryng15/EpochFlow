@@ -2,6 +2,7 @@
 
 #include "common/interruptible_sleep.h"
 
+#include <chrono>
 #include <exception>
 #include <format>
 #include <memory>
@@ -11,10 +12,20 @@
 namespace epochflow {
 namespace {
 
+using SteadyClock = std::chrono::steady_clock;
+
+double Ms(std::chrono::nanoseconds duration) {
+  return std::chrono::duration<double, std::milli>(duration).count();
+}
+
 void LogLine(const CheckpointOptions& options, const Assignment& a, const std::string& line) {
   if (options.log) {
     options.log(std::format("train job={} generation={} {}", a.job_id, a.generation, line));
   }
+}
+
+void LogStep(const CheckpointOptions& options, const Assignment& a, const TrainState& state) {
+  if (options.log_steps) LogLine(options, a, std::format("step={}", state.step));
 }
 
 // The saves of one attempt. Not thread-safe.
@@ -28,13 +39,24 @@ class Saver {
   // Every other failure is logged, counted and absorbed.
   bool Save(const TrainState& state) {
     try {
+      const auto start = SteadyClock::now();
       const std::vector<std::byte> data = EncodeTrainState(state);
+      const auto serialize = SteadyClock::now() - start;
       // The second round writes a blob the coordinator did not see once more.
       for (int round = 1;; ++round) {
+        const auto put_start = SteadyClock::now();
         const blob::PutResult put = blobs_.Put(data);
+        const auto commit_start = SteadyClock::now();
         if (!put.ok()) return Skip(state.step, put.error);
         switch (Commit(state.step, put)) {
           case CheckpointStatus::kAccepted:
+            // put_ms excludes the hashing done while writing.
+            Log(std::format(
+                "saved step={} bytes={} serialize_ms={:.3f} hash_ms={:.3f} put_ms={:.3f} "
+                "commit_ms={:.3f}",
+                state.step, put.size, Ms(serialize), Ms(put.hash_time),
+                Ms(commit_start - put_start - put.hash_time),
+                Ms(SteadyClock::now() - commit_start)));
             return true;
           case CheckpointStatus::kNotFound:
           case CheckpointStatus::kStale:
@@ -145,6 +167,7 @@ HandlerResult RunCheckpointedTrain(WorkSource& source, const CheckpointOptions& 
 
   Loaded loaded;
   if (!a.checkpoints.empty()) {
+    const auto load_start = SteadyClock::now();
     try {
       loaded = blobs ? Load(options, a, config, *blobs) : Loaded{true, why, std::nullopt};
     } catch (const std::exception& e) {  // for example std::bad_alloc or libcrypto
@@ -156,16 +179,21 @@ HandlerResult RunCheckpointedTrain(WorkSource& source, const CheckpointOptions& 
       return JobFailed{"cannot load checkpoints: " + loaded.error, true,
                        options.load_failure_backoff};
     }
+    const double load_ms = Ms(SteadyClock::now() - load_start);
     LogLine(options, a,
-            loaded.state ? std::format("resumed from step={}", loaded.state->step)
-                         : "no valid checkpoint; starting from step 0");
+            loaded.state
+                ? std::format("resumed from step={} load_ms={:.3f}", loaded.state->step, load_ms)
+                : std::format("no valid checkpoint; starting from step 0 load_ms={:.3f}", load_ms));
   }
   TrainState state = loaded.state ? std::move(*loaded.state) : InitTrainState(config);
 
   if (every > 0 && !blobs) {
     LogLine(options, a, "running without saving checkpoints: " + why);
   }
-  if (every == 0 || !blobs) return RunTrain(std::move(state), lease_lost);
+  if (every == 0 || !blobs) {
+    return RunTrain(std::move(state), lease_lost,
+                    [&](const TrainState& done) { LogStep(options, a, done); });
+  }
 
   // Stops the task on lease loss, and also when a commit says the assignment
   // is gone before the lease keeper has noticed.
@@ -175,6 +203,7 @@ HandlerResult RunCheckpointedTrain(WorkSource& source, const CheckpointOptions& 
   bool superseded = false;
   HandlerResult result =
       RunTrain(std::move(state), stop.get_token(), [&](const TrainState& state) {
+        LogStep(options, a, state);
         if (state.step % every != 0 || state.step >= config.steps) return;
         if (lease_lost.stop_requested() || saver.Save(state)) return;
         superseded = true;

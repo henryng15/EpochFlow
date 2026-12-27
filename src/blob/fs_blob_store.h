@@ -15,6 +15,7 @@
 
 #include <sys/types.h>
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -83,6 +84,8 @@ struct BlobStoreOptions {
 struct PutResult : BlobResult {
   Digest digest{};         // set only on success
   std::uint64_t size = 0;  // set only on success
+  // Time spent hashing while writing; set only on success. For metrics.
+  std::chrono::nanoseconds hash_time{};
 };
 
 struct ReadResult : BlobResult {

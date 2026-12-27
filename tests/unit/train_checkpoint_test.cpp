@@ -221,6 +221,28 @@ TEST(Train, NoCheckpointWhenDisabled) {
   EXPECT_EQ(r.Blobs(), 0u);
 }
 
+// The benchmark harness parses these lines (docs/operations.md, "Logs").
+TEST(Train, LogsStepsAndSaveTimings) {
+  Rig r;
+  r.options_.checkpoints.log_steps = true;
+  r.store_.Submit({Payload(4, 2), 3});
+  r.RunNext();
+  EXPECT_EQ(r.Logged(" generation=1 step="), 4);
+  EXPECT_EQ(r.Logged(" saved step=2 bytes="), 1);
+  EXPECT_EQ(r.Logged(" serialize_ms="), 1);
+  EXPECT_EQ(r.Logged(" hash_ms="), 1);
+  EXPECT_EQ(r.Logged(" put_ms="), 1);
+  EXPECT_EQ(r.Logged(" commit_ms="), 1);
+}
+
+TEST(Train, LogsStepsWithoutCheckpoints) {
+  Rig r;
+  r.options_.checkpoints.log_steps = true;
+  r.store_.Submit({Payload(3, 0), 3});
+  r.RunNext();
+  EXPECT_EQ(r.Logged(" generation=1 step="), 3);
+}
+
 TEST(Train, CommitsAtInterval) {
   Rig r;
   r.store_.Submit({Payload(10, 3), 3});
@@ -331,7 +353,7 @@ TEST(Train, ResumesFromNewest) {
   EXPECT_EQ(Result(r.RunNext()), Reference(10));
   // With a save after every step, the first commit shows the first step run.
   EXPECT_EQ(r.source_.commits, (std::vector<std::int64_t>{7, 8, 9}));
-  EXPECT_EQ(r.Logged("resumed from step=6"), 1);
+  EXPECT_EQ(r.Logged("resumed from step=6 load_ms="), 1);
 }
 
 TEST(Train, CorruptNewestFallsBackToOlder) {

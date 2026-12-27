@@ -102,9 +102,10 @@ BlobResult SyncDir(const fs::path& dir, const BlobStoreHooks& hooks) {
 }
 
 // Writes `data` to the open temp file and, if `hasher` is given, hashes exactly
-// the bytes the kernel accepted.
+// the bytes the kernel accepted, adding the time that takes to `*hash_time`.
 BlobResult WriteAll(const TempFile& file, std::span<const std::byte> data,
-                    const BlobStoreHooks& hooks, Sha256* hasher) {
+                    const BlobStoreHooks& hooks, Sha256* hasher,
+                    std::chrono::nanoseconds* hash_time = nullptr) {
   while (!data.empty()) {
     const std::size_t want = std::min(data.size(), kChunk);
     if (hooks.write_error) {
@@ -117,7 +118,11 @@ BlobResult WriteAll(const TempFile& file, std::span<const std::byte> data,
       if (errno == EINTR) continue;
       return Failure("write", file.path(), errno);
     }
-    if (hasher != nullptr) hasher->Update(data.first(n));
+    if (hasher != nullptr) {
+      const auto start = std::chrono::steady_clock::now();
+      hasher->Update(data.first(n));
+      if (hash_time != nullptr) *hash_time += std::chrono::steady_clock::now() - start;
+    }
     data = data.subspan(n);
     if (!data.empty() && hooks.at_step) hooks.at_step(PutStep::kMidWrite);
   }
@@ -402,14 +407,15 @@ PutResult FsBlobStore::Put(std::span<const std::byte> data) const {
   if (hooks.at_step) hooks.at_step(PutStep::kTempCreated);
 
   Sha256 hasher;
-  if (BlobResult r = WriteAll(file, data, hooks, &hasher); !r.ok()) return {r};
+  std::chrono::nanoseconds hash_time{};
+  if (BlobResult r = WriteAll(file, data, hooks, &hasher, &hash_time); !r.ok()) return {r};
   const Digest digest = hasher.Finish();
 
   const std::string name = ToHex(digest);
   const fs::path shard = root_ / "sha256" / name.substr(0, 2);
   if (BlobResult r = Publish(file, shard / name, hooks); !r.ok()) return {r};
   if (BlobResult r = SyncDir(shard, hooks); !r.ok()) return {r};
-  return {{}, digest, data.size()};
+  return {{}, digest, data.size(), hash_time};
 }
 
 ReadResult FsBlobStore::Read(const Digest& digest, std::uint64_t size) const {

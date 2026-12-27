@@ -88,6 +88,8 @@ constexpr const char* kUsage = R"(usage: epochflow-worker [flags]
                               has checkpoints fails). Checked at startup
   --blob-reserve-bytes=N      free space a checkpoint write must leave there
                               (default 1073741824)
+  --log-steps                 log a line after every task=train step (used by the
+                              benchmark harness)
   --artifact-failure-backoff-ms=N
                               pause after checkpoints could not be loaded,
                               before reporting it and again before the next
@@ -302,7 +304,7 @@ int main(int argc, char** argv) {
                       {"coordinator", "worker-id", "work-ms", "rpc-timeout-ms", "idle-backoff-ms",
                        "provider-log", "fault", "work-after-effect-ms", "blob-dir",
                        "blob-reserve-bytes", "artifact-failure-backoff-ms", "fault-skip", "fault-count",
-                       "help"});
+                       "log-steps", "help"});
     if (flags.Has("help") || !flags.positional().empty()) {
       std::cout << kUsage;
       return flags.Has("help") ? 0 : 2;
@@ -375,6 +377,7 @@ int main(int argc, char** argv) {
       if (dir->empty()) throw std::invalid_argument("--blob-dir must not be empty");
       CheckBlobDir(*dir, task_options.checkpoints.store);
     }
+    task_options.checkpoints.log_steps = flags.Has("log-steps");
     task_options.checkpoints.log = [&worker_id](std::string_view line) {
       LogToStderr(std::format("worker={} {}", worker_id, line));
     };

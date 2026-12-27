@@ -29,8 +29,11 @@ struct CheckpointOptions {
   // binary sets both from WorkerOptions::report_attempts and report_backoff.
   int commit_attempts = 3;
   std::chrono::milliseconds commit_backoff{100};
-  // Optional event log (skipped saves).
+  // Optional event log: resume, save timings and skipped saves.
   LogFn log;
+  // Also log "step=S" after every step, so a harness can count the steps of an
+  // attempt that was killed. One line per step; off by default.
+  bool log_steps = false;
 };
 
 // Runs a train assignment. With refs in the assignment it first loads the newest
