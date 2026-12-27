@@ -100,6 +100,11 @@ path instead.
 
 ![Worker task choices: echo, payment or simulated external provider](docs/diagrams/task-paths.svg)
 
+A further task, `task=train`, runs a deterministic training-like computation
+(not shown above; [payload](docs/operations.md#job-payloads)). Saving and
+resuming its checkpoints is planned. Upgrade all workers together before using a
+build that changes its codec version.
+
 ### What if an external payment is uncertain?
 
 EpochFlow holds the job for an operator instead of blindly charging again.

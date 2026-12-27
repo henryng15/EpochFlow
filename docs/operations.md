@@ -180,10 +180,35 @@ for slow networks.
 | `task=payment;account=A;amount_cents=N[;op=ID]` | One ledger entry per `op` (default `job-<id>`) |
 | `...;idempotency=off` | Benchmark baseline only: a fresh operation id per attempt, so retries duplicate the effect |
 | `task=external;account=A;amount_cents=N[;op=ID]` | At most one provider charge per `op` |
+| `task=train;steps=N;state_mib=M;seed=S[;checkpoint_every=K]` | Deterministic training-like computation, no side effect: result `train_digest=<sha256>;steps=N` |
 | anything else | Echo: result `processed:<payload>` |
 
 Use a stable `op` for anything a client might submit twice (for example an
 order number): every job with that `op` and content shares one effect.
+
+#### Train task
+
+| Key | Valid values | Meaning |
+| --- | --- | --- |
+| `steps` | 1 or more, required | Number of steps |
+| `state_mib` | 1 to 1024, required | Size of the weights and momentum together; the worker holds it in memory |
+| `seed` | unsigned 64-bit, required | Seed of the random generator |
+| `checkpoint_every` | 0 or more, default 0 | Steps between checkpoints. Validated but not used yet |
+
+A missing or invalid value fails the job without retry. The digest is the
+SHA-256 of the encoded final state and depends only on `steps`, `state_mib` and
+`seed`, for the same build and CPU architecture. A worker that loses the lease
+stops before the next step.
+
+Saving checkpoints and resuming from them are planned (Phase A Stories 4.2 and
+4.3); today every attempt starts at step 0.
+
+**Codec upgrade rule.** The encoded state carries a format version (currently
+1). A change of that version requires upgrading all workers together, before
+jobs run on the new one. A new worker reads every older version; an old worker
+rejects a newer one, and once checkpoints exist it would skip such a blob and
+then supersede it. A version change also changes the digest of the same
+payload.
 
 ### Resolving UNKNOWN jobs
 
