@@ -153,6 +153,7 @@ Do not build or run other heavy work meanwhile: it changes the numbers.
 | coordinator | `--reclaim-interval-ms` | 1000 | Expired-lease recovery period |
 | coordinator | `--dsn` | none | PostgreSQL connection string; migrates at startup. Without it, state is in memory only |
 | coordinator | `--db-pool-size` | 4 | PostgreSQL connections |
+| coordinator | `--blob-dir` | none | Existing artifact directory; enables `CommitCheckpoint` (without it, `UNIMPLEMENTED`). With `--dsn` it requires the artifact lock |
 | worker | `--coordinator` | `127.0.0.1:50051` | Coordinator address |
 | worker | `--worker-id` | `HOST-PID` | Identity in job records and logs |
 | worker | `--work-ms` | 0 | Simulated processing time per job, before its side effect |
@@ -186,8 +187,47 @@ initialization refuses the directory. Restore the marker (it holds the store
 identity, byte for byte) or empty the directory; emptying it discards the
 checkpoints.
 
-Planned: no process uses the store yet. The `--blob-reserve-bytes` and
-`--blob-dir` flags do not exist until the worker and coordinator are wired to it.
+Only the coordinator uses the store so far (`--blob-dir`); it writes nothing but
+the marker and the directory layout. Planned: the worker's `--blob-dir` and
+`--blob-reserve-bytes`.
+
+### Artifact lock and store identity
+
+With `--dsn` and `--blob-dir`, the coordinator takes the session advisory lock
+`(1162234945, hashtext(current_schema()))` on its own connection, outside the
+pool (so it needs one connection more than `--db-pool-size`). One coordinator per
+schema can hold it: a second one with `--blob-dir` exits with status 1 and
+`cannot take the artifact lock`. Coordinators without `--blob-dir` need no lock.
+To see the holder:
+
+```sql
+SELECT pid FROM pg_locks WHERE locktype = 'advisory' AND granted AND classid = 1162234945;
+```
+
+The marker of the directory holds
+`system_identifier=... database=... schema=...`. The first start writes it; later
+starts refuse a directory with another identity (`belongs to`). Without `--dsn`
+the identity is random per process, so every start needs a new directory.
+
+**Lost lock session** (server restart, terminated backend, network loss). The
+coordinator checks the session with a round trip before every
+`CommitCheckpoint`. The commit that finds it lost is answered `UNAVAILABLE`;
+each later commit reconnects and tries the lock again, and commits stay
+`UNAVAILABLE` until that succeeds. There is no background retry. Planned garbage
+collection must not run while the lock is not held.
+
+**Residual risks.**
+
+- A worker pointed at another coordinator's correctly marked directory is not
+  detected. Its commits get `ABORTED`; checkpoints are wasted, results stay
+  correct.
+- A physical copy of a database cluster (restored base backup, promoted replica)
+  keeps the same identity, so a copy pointed at the original's directory is not
+  detected. Once garbage collection exists, one could delete the other's blobs
+  (recomputation, not wrong results).
+- The lock can be lost between the check and the end of a commit. Another
+  coordinator could then take it; only the planned collection grace period
+  protects the blob in that window.
 
 ### Job payloads
 
@@ -283,6 +323,12 @@ runs the same scenario automatically, including the SIGKILL recovery.
 
 ## Troubleshooting
 
+- **`cannot take the artifact lock`**: another coordinator with `--blob-dir`
+  serves this schema (or a session of a dead one has not timed out in
+  PostgreSQL yet). See "Artifact lock and store identity".
+- **`blob store ... belongs to ...`**: the directory was initialized for another
+  database or schema, or by a coordinator without `--dsn`. Use its own
+  directory, or empty it to discard its checkpoints.
 - **`cannot listen on ...`**: the port is taken; choose another or use port 0.
 - **Worker logs `acquire failed: rpc failed (14)`**: coordinator unreachable;
   the worker keeps retrying every idle backoff.

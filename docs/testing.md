@@ -198,7 +198,7 @@ cannot pass silently.
 | `scripts/bench.py`, `scripts/demo-docker.sh` | Benchmark (`bench.smoke`) and Docker demo |
 | `scripts/bench_matrix.py`, `tests/bench/` | Benchmark matrix and its tests (`bench.matrix_*`) |
 | `scripts/check-invariants.sql` | Invariant checker used by tests and operators |
-| `tests/integration/` | Database tests (contract on PostgreSQL, storage), binary `epochflow_integration_tests` |
+| `tests/integration/` | Database tests (contract on PostgreSQL, storage, coordinator artifact lock and identity), binary `epochflow_integration_tests` |
 | `docker-compose.test.yml`, `scripts/test-db.sh` | Disposable test database (tmpfs data) |
 
 ## Troubleshooting

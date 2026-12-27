@@ -25,6 +25,11 @@ whose side effects are deduplicated (owned ledger) or guarded against blind
 repetition (external provider). The in-process `LocalRunner` remains for tests
 and runs the same `Worker` code.
 
+Of Phase A, the coordinator side of checkpointing exists: with `--blob-dir` it
+owns an artifact directory (one coordinator per schema, I11) and records
+`CommitCheckpoint` after checking the blob (I10, [protocol](protocol.md)).
+Workers do not save or load checkpoints yet, and nothing collects blobs.
+
 ### Diagram walkthrough
 
 Read the maps in order: **system A–E → job #42 → component internals →
@@ -199,8 +204,8 @@ See [invariants.md](invariants.md).
 
 ## Planned evolution (proposed, not implemented)
 
-Nothing in this section exists in the code yet; the sections above describe the
-implemented system. The starting point, with the limitations the two phases
+The diagrams show the complete phases; apart from the parts of Phase A listed
+under Design, nothing in this section exists in the code yet. The starting point, with the limitations the two phases
 address, is [evolution-0-current](diagrams/evolution-0-current.svg). Colour and
 dash conventions: [diagrams/README.md](diagrams/README.md).
 
@@ -244,7 +249,7 @@ All processes, the protocols between them, and the data stores after both phases
 - [ADR 0004: PostgreSQL job store](decisions/0004-postgresql-job-store.md)
 - [ADR 0005: idempotent operations and UNKNOWN outcomes](decisions/0005-idempotent-operations-and-unknown-outcomes.md)
 - [ADR 0006: operation-level reconciliation](decisions/0006-operation-level-reconciliation.md)
-- [ADR 0007: content-addressed artifact store](decisions/0007-content-addressed-artifact-store.md) (Phase A, accepted, not yet implemented)
-- [ADR 0008: generation-fenced checkpoints](decisions/0008-generation-fenced-checkpoints.md) (Phase A, accepted; storage implemented, RPC and worker use planned)
+- [ADR 0007: content-addressed artifact store](decisions/0007-content-addressed-artifact-store.md) (Phase A, accepted; blob store and coordinator check implemented, worker use and collection planned)
+- [ADR 0008: generation-fenced checkpoints](decisions/0008-generation-fenced-checkpoints.md) (Phase A, accepted; storage and RPC implemented, worker use planned)
 - [ADR 0009: progress-aware bounded retries](decisions/0009-progress-aware-bounded-retries.md) (Phase A, accepted, not yet implemented)
 - [ADR 0010](decisions/0010-process-per-task-supervisor.md), [0011](decisions/0011-task-ipc-and-fenced-proxy.md), [0012](decisions/0012-task-cancellation-and-classification.md): Phase B, proposed
