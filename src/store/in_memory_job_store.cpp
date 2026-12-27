@@ -74,7 +74,11 @@ std::optional<Assignment> InMemoryJobStore::Acquire(const WorkerId& worker, Dura
   ++job.attempts;
   job.worker_id = worker;
   job.lease_until = clock_.Now() + lease;
-  return Assignment{id, job.generation, job.payload, *job.lease_until, lease, job.attempts};
+  Assignment assignment{id, job.generation, job.payload, *job.lease_until, lease, job.attempts};
+  if (const auto it = checkpoints_.find(id); it != checkpoints_.end()) {
+    assignment.checkpoints.assign(it->second.rbegin(), it->second.rend());  // newest first
+  }
+  return assignment;
 }
 
 RenewResult InMemoryJobStore::Renew(JobId id, Generation generation, Duration lease) {
@@ -296,7 +300,7 @@ CommitStatus InMemoryJobStore::CommitCheckpoint(JobId id, Generation generation,
   std::lock_guard lock(mu_);
   if (const CommitStatus s = CheckCurrent(id, generation); s != CommitStatus::kAccepted) return s;
   auto& rows = checkpoints_[id];
-  const bool duplicate = std::ranges::any_of(rows, [&](const Checkpoint& c) {
+  const bool duplicate = std::ranges::any_of(rows, [&](const CheckpointRef& c) {
     return c.step == step && c.generation == generation && c.digest == digest &&
            c.size_bytes == size_bytes;
   });
@@ -306,7 +310,7 @@ CommitStatus InMemoryJobStore::CommitCheckpoint(JobId id, Generation generation,
     return CommitStatus::kConflict;
   }
   // Rows at or above `step` belong to an earlier generation and are superseded.
-  std::erase_if(rows, [&](const Checkpoint& c) { return c.step >= step; });
+  std::erase_if(rows, [&](const CheckpointRef& c) { return c.step >= step; });
   rows.push_back({step, generation, digest, size_bytes});
   if (rows.size() > 2) rows.erase(rows.begin());
   JobRecord& job = jobs_.at(id);

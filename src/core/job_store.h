@@ -35,7 +35,8 @@ class JobStore {
   // Assigns the oldest PENDING job to `worker`: PENDING -> RUNNING, generation
   // and attempts incremented, lease set to now + `lease`. Returns nullopt when
   // no job is PENDING. Concurrent callers never receive the same assignment.
-  // Throws std::invalid_argument if lease <= 0.
+  // The assignment carries the job's checkpoints (see CommitCheckpoint), read
+  // in the same atomic step. Throws std::invalid_argument if lease <= 0.
   virtual std::optional<Assignment> Acquire(const WorkerId& worker, Duration lease) = 0;
 
   // Extends the lease to now + `lease` (also after the deadline passed, as long

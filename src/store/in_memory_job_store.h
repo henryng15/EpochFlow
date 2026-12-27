@@ -55,14 +55,6 @@ class InMemoryJobStore final : public JobStore {
     std::string result;   // ledger entry id, or provider confirmation
   };
 
-  // Mirrors a row of the checkpoints table of the PostgreSQL store.
-  struct Checkpoint {
-    std::int64_t step = 0;
-    Generation generation = 0;
-    CheckpointDigest digest{};
-    std::int64_t size_bytes = 0;
-  };
-
   // kAccepted if `id` is RUNNING with `generation`; else kStale / kNotFound.
   // Requires mu_.
   CommitStatus CheckCurrent(JobId id, Generation generation) const;
@@ -81,8 +73,9 @@ class InMemoryJobStore final : public JobStore {
   std::set<JobId> pending_;
   JobId next_id_ = 1;
   std::map<std::string, Operation> operations_;
-  // Kept checkpoints per job (at most two), in ascending step order.
-  std::map<JobId, std::vector<Checkpoint>> checkpoints_;
+  // Kept checkpoints per job (at most two, mirroring the checkpoints table), in
+  // ascending step order.
+  std::map<JobId, std::vector<CheckpointRef>> checkpoints_;
   std::int64_t next_ledger_entry_ = 1;
 };
 

@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace epochflow {
 
@@ -18,6 +19,17 @@ using WorkerId = std::string;
 
 // SHA-256 of a checkpoint blob's bytes; the same type as blob::Digest.
 using CheckpointDigest = std::array<std::uint8_t, 32>;
+
+// A stored checkpoint: the state after `step` is the blob named by `digest`.
+struct CheckpointRef {
+  std::int64_t step = 0;
+  // Assignment that committed it.
+  Generation generation = 0;
+  CheckpointDigest digest{};
+  std::int64_t size_bytes = 0;
+
+  bool operator==(const CheckpointRef&) const = default;
+};
 
 // Input for a new job.
 struct JobSpec {
@@ -63,6 +75,9 @@ struct Assignment {
   Duration lease{};
   // 1-based attempt number of this assignment.
   int attempt = 0;
+  // Where to resume from: the job's kept checkpoints, newest (highest step)
+  // first, at most two; empty if it never committed one.
+  std::vector<CheckpointRef> checkpoints{};
 };
 
 // Outcome of a generation-checked request (renew, complete, fail).

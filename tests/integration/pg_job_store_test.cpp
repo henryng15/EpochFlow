@@ -651,6 +651,21 @@ TEST_F(PgJobStoreTest, KeepsNewestTwo) {
   EXPECT_EQ(steps, (std::vector<std::int64_t>{20, 30}));
 }
 
+// Jobs without progress pay no extra statement: acquiring one works even with
+// no checkpoints table to read.
+TEST_F(PgJobStoreTest, AcquireWithoutProgressDoesNotQueryCheckpoints) {
+  MigrateDatabase(Dsn());
+  PgJobStore store{Dsn()};
+  store.Submit({"a", 3});
+  {
+    pqxx::connection conn{Dsn()};
+    pqxx::work tx{conn};
+    tx.exec("DROP TABLE checkpoints");
+    tx.commit();
+  }
+  EXPECT_TRUE(store.Acquire("w", seconds{30}).has_value());
+}
+
 TEST_F(PgJobStoreTest, MigrationFiveKeepsExistingRows) {
   {
     // A schema at version 4 holding a running job, as before the upgrade.

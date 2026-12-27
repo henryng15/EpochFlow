@@ -5,6 +5,7 @@
 #include <pqxx/pqxx>
 
 #include <chrono>
+#include <cstring>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -41,8 +42,13 @@ SET state = 'RUNNING',
 FROM next
 WHERE j.job_id = next.job_id AND j.state = 'PENDING'
 RETURNING j.job_id, j.generation, j.payload,
-          (extract(epoch FROM j.lease_until) * 1000000)::bigint, j.attempts
+          (extract(epoch FROM j.lease_until) * 1000000)::bigint, j.attempts, j.progress_step
 )sql";
+
+// The job's kept checkpoints, newest first; run only for a job with progress.
+constexpr std::string_view kCheckpointRefsSql =
+    "SELECT step, generation, digest, size_bytes FROM checkpoints WHERE job_id = $1 "
+    "ORDER BY step DESC LIMIT 2";
 
 // Fencing predicate shared by renew, complete, and fail: $1 job, $2 generation.
 #define EPOCHFLOW_CURRENT_ASSIGNMENT "job_id = $1 AND generation = $2 AND state = 'RUNNING'"
@@ -287,9 +293,19 @@ std::optional<Assignment> PgJobStore::Acquire(const WorkerId& worker, Duration l
   const pqxx::row_ref r = rows[0];
   tx.exec("INSERT INTO job_attempts (job_id, generation, worker_id) VALUES ($1, $2, $3)",
           pqxx::params{r[0].as<JobId>(), r[1].as<Generation>(), worker});
+  Assignment assignment{r[0].as<JobId>(), r[1].as<Generation>(), ToString(r[2].as<pqxx::bytes>()),
+                        FromMicros(r[3].as<std::int64_t>()), lease, r[4].as<int>()};
+  if (!r[5].is_null()) {
+    // The claim still holds the job row, so no commit can interleave.
+    for (const pqxx::row_ref c : tx.exec(kCheckpointRefsSql, pqxx::params{assignment.job_id})) {
+      CheckpointRef ref{c[0].as<std::int64_t>(), c[1].as<Generation>(), {}, c[3].as<std::int64_t>()};
+      const auto digest = c[2].as<pqxx::bytes>();  // 32 bytes by CHECK
+      std::memcpy(ref.digest.data(), digest.data(), ref.digest.size());
+      assignment.checkpoints.push_back(ref);
+    }
+  }
   tx.commit();
-  return Assignment{r[0].as<JobId>(), r[1].as<Generation>(), ToString(r[2].as<pqxx::bytes>()),
-                    FromMicros(r[3].as<std::int64_t>()), lease, r[4].as<int>()};
+  return assignment;
 }
 
 RenewResult PgJobStore::Renew(JobId id, Generation generation, Duration lease) {

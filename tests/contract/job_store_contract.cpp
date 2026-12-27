@@ -1119,5 +1119,29 @@ TEST_P(JobStoreContractTest, AnotherJobsUnresolvedOperationDoesNotBlockACheckpoi
   EXPECT_EQ(Commit(store(), *b, 1), CommitStatus::kAccepted);
 }
 
+TEST_P(JobStoreContractTest, AssignmentCarriesNewestCheckpointsFirst) {
+  store().Submit(Spec("a"));
+  const auto first = store().Acquire("w1", kLease);
+  for (const std::int64_t step : {10, 20, 30}) {
+    ASSERT_EQ(Commit(store(), *first, step), CommitStatus::kAccepted);
+  }
+  Expire(*harness_);
+
+  const auto second = store().Acquire("w2", kLease);
+
+  ASSERT_TRUE(second.has_value());
+  EXPECT_EQ(second->checkpoints,
+            (std::vector<CheckpointRef>{{30, first->generation, DigestOf(30), 130},
+                                        {20, first->generation, DigestOf(20), 120}}));
+}
+
+TEST_P(JobStoreContractTest, AssignmentWithoutCheckpointsIsEmpty) {
+  store().Submit(Spec("a"));
+  const auto first = store().Acquire("w1", kLease);
+  EXPECT_TRUE(first->checkpoints.empty());
+  Expire(*harness_);
+  EXPECT_TRUE(store().Acquire("w2", kLease)->checkpoints.empty());
+}
+
 }  // namespace
 }  // namespace epochflow::testing
