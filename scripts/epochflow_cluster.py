@@ -86,12 +86,12 @@ class Cluster:
         self.coordinator.kill()
         self.coordinator.wait()
 
-    def start_worker(self, name, fault=None, work_ms=0, work_after_effect_ms=0):
+    def start_worker(self, name, fault=None, work_ms=0, work_after_effect_ms=0, extra_args=()):
         """Starts (or restarts, appending to the same log) worker `name`."""
         args = [f"{self.bin}/epochflow-worker", f"--coordinator={self.address}",
                 f"--worker-id={name}", f"--provider-log={self.provider_log}",
                 "--idle-backoff-ms=20", "--rpc-timeout-ms=500", f"--work-ms={work_ms}",
-                f"--work-after-effect-ms={work_after_effect_ms}"]
+                f"--work-after-effect-ms={work_after_effect_ms}", *extra_args]
         if fault:
             args.append(f"--fault={fault}")
         proc = subprocess.Popen(args, stderr=self.open(f"{name}.log", "a"))

@@ -11,9 +11,11 @@ Exits 77 (skipped) when EPOCHFLOW_DSN or psql is missing. Standard library only.
 """
 
 import functools
+import hashlib
 import os
 import shutil
 import signal
+import subprocess
 import sys
 import time
 import unittest
@@ -242,6 +244,266 @@ class FaultScenarios(unittest.TestCase):
         self.assertIn("never confirmed", j["error"])
         self.assertEqual(len(c.provider_charges("charge-2")), 1)  # no blind retry
         self.assertIn("in doubt operation=charge-2", c.log("coordinator"))
+
+
+# --- checkpointed train jobs (task=train, --blob-dir) ------------------------
+
+# 2 MiB, so a blob takes more than one write; saves at steps 10, 20, ..., 50.
+TRAIN = "task=train;steps=60;state_mib=2;checkpoint_every=10;seed=7"
+REFERENCE = {}  # payload -> result of an uninterrupted run, computed once
+
+
+def blob_dir(c):
+    return os.path.join(c.dir, "artifacts")
+
+
+def start_store_coordinator(c, listen="127.0.0.1:0"):
+    if not os.path.isdir(blob_dir(c)):
+        os.mkdir(blob_dir(c))
+        c.coordinator_args.append(f"--blob-dir={blob_dir(c)}")
+    c.start_coordinator(listen=listen)
+
+
+def start_train_worker(c, name, fault=None, skip=0, count=1):
+    # No reserve, so a scenario does not depend on the free space in TMPDIR.
+    extra = [f"--blob-dir={blob_dir(c)}", "--blob-reserve-bytes=0"]
+    if skip:
+        extra.append(f"--fault-skip={skip}")
+    if count != 1:
+        extra.append(f"--fault-count={count}")
+    return c.start_worker(name, fault=fault, extra_args=extra)
+
+
+def reference_result(c, payload):
+    """Result of `payload` run uninterrupted and without checkpoints."""
+    if payload not in REFERENCE:
+        [job] = c.submit(payload)
+        worker = c.start_worker("reference")
+        c.wait_states([job], {"COMPLETED"})
+        worker.terminate()
+        worker.wait(timeout=TIMEOUT_S)
+        REFERENCE[payload] = c.job(job)["result"]
+    return REFERENCE[payload]
+
+
+def checkpoints(c, job_id):
+    """Recorded (step, generation, hex digest, size), newest first."""
+    rows = c.psql(f"SELECT step, generation, encode(digest, 'hex'), size_bytes FROM checkpoints "
+                  f"WHERE job_id = {job_id} ORDER BY step DESC")
+    return [(int(s), int(g), d, int(n)) for s, g, d, n in (r.split("|") for r in rows)]
+
+
+def blob_path(c, digest):
+    return os.path.join(blob_dir(c), "sha256", digest[:2], digest)
+
+
+def bad_references(c):
+    """Recorded digests whose blob is missing, has another size, or does not verify."""
+    bad = []
+    for row in c.psql("SELECT encode(digest, 'hex'), size_bytes FROM checkpoints"):
+        digest, size = row.split("|")
+        try:
+            with open(blob_path(c, digest), "rb") as f:
+                data = f.read()
+        except FileNotFoundError:
+            bad.append(f"missing {digest}")
+            continue
+        if len(data) != int(size) or hashlib.sha256(data).hexdigest() != digest:
+            bad.append(f"damaged {digest}")
+    return bad
+
+
+def stored_blobs(c):
+    """{name: whether the content matches it} for every file under sha256/."""
+    out = {}
+    for folder, _, names in os.walk(os.path.join(blob_dir(c), "sha256")):
+        for name in names:
+            with open(os.path.join(folder, name), "rb") as f:
+                out[name] = hashlib.sha256(f.read()).hexdigest() == name
+    return out
+
+
+class CheckpointFaultScenarios(unittest.TestCase):
+
+    def assert_completed_like_reference(self, c, job, expected, attempts):
+        c.wait_states([job], {"COMPLETED"})
+        j = c.job(job)
+        self.assertEqual((j["result"], j["attempts"]), (expected, str(attempts)))
+        self.assertEqual(bad_references(c), [])
+
+    def crash_and_resume(self, c, fault, skip, resume_step):
+        """A worker dies at `fault`; a second one resumes from `resume_step`."""
+        start_store_coordinator(c)
+        expected = reference_result(c, TRAIN)
+        [job] = c.submit(TRAIN)
+        crashed = start_train_worker(c, "crashed", fault=fault, skip=skip)
+        self.assertEqual(crashed.wait(timeout=TIMEOUT_S), -signal.SIGKILL)
+        self.assertIn(f"fault={fault} firing", c.log("crashed"))
+        self.assertEqual(c.job(job)["progress_step"], str(resume_step))
+        self.assertEqual(bad_references(c), [])
+        start_train_worker(c, "rescuer")
+        self.assert_completed_like_reference(c, job, expected, attempts=2)
+        self.assertIn(f"resumed from step={resume_step}", c.log("rescuer"))
+
+    @with_cluster
+    def test_crash_mid_put(self, c):
+        self.crash_and_resume(c, "crash-mid-put", skip=1, resume_step=10)
+        # The torn write stayed under tmp/; no final name holds partial data.
+        self.assertTrue(all(stored_blobs(c).values()), stored_blobs(c))
+        torn = os.listdir(os.path.join(blob_dir(c), "tmp"))
+        self.assertEqual(len(torn), 1, torn)
+
+    @with_cluster
+    def test_crash_before_commit(self, c):
+        self.crash_and_resume(c, "crash-before-commit", skip=1, resume_step=10)
+
+    @with_cluster
+    def test_crash_after_commit(self, c):
+        self.crash_and_resume(c, "crash-after-commit", skip=1, resume_step=20)
+
+    @with_cluster
+    def test_stale_checkpoint_after_reassignment(self, c):
+        start_store_coordinator(c)
+        expected = reference_result(c, TRAIN)
+        [job] = c.submit(TRAIN)
+        start_train_worker(c, "paused", fault="pause-before-commit")
+        c.wait_for(lambda: c.state("paused") == "T", "worker to stop before its commit")
+
+        start_train_worker(c, "rescuer")
+        self.assert_completed_like_reference(c, job, expected, attempts=2)
+        os.kill(c.processes["paused"].pid, signal.SIGCONT)
+        c.wait_for(lambda: f"rejected checkpoint job={job} generation=1 step=10 status=STALE"
+                   in c.log("coordinator"), "the stale checkpoint to be rejected")
+        c.wait_for(lambda: "assignment no longer current" in c.log("paused"), "the task to stop")
+        self.assertEqual([r for r in checkpoints(c, job) if r[1] == 1], [])
+        self.assertIsNone(c.processes["paused"].poll(), "resumed worker should keep running")
+
+    def damage_and_resume(self, c, damage, newest, resume_log):
+        """Two checkpoints are committed and the worker dies; `damage` is applied
+        to the `newest` most recent blobs before a second worker runs."""
+        start_store_coordinator(c)
+        expected = reference_result(c, TRAIN)
+        [job] = c.submit(TRAIN)
+        crashed = start_train_worker(c, "crashed", fault="crash-before-commit", skip=2)
+        self.assertEqual(crashed.wait(timeout=TIMEOUT_S), -signal.SIGKILL)
+        rows = checkpoints(c, job)
+        self.assertEqual([r[0] for r in rows], [20, 10])
+        for row in rows[:newest]:
+            damage(blob_path(c, row[2]))
+        start_train_worker(c, "rescuer")
+        self.assert_completed_like_reference(c, job, expected, attempts=2)
+        for row in rows[:newest]:
+            self.assertIn(f"checkpoint step={row[0]} unusable", c.log("rescuer"))
+        self.assertIn(resume_log, c.log("rescuer"))
+
+    @with_cluster
+    def test_corrupt_checkpoint_falls_back(self, c):
+        self.damage_and_resume(c, flip_byte, newest=1, resume_log="resumed from step=10")
+
+    @with_cluster
+    def test_both_checkpoints_corrupt_start_from_scratch(self, c):
+        self.damage_and_resume(c, flip_byte, newest=2,
+                               resume_log="no valid checkpoint; starting from step 0")
+
+    @with_cluster
+    def test_missing_checkpoints_start_from_scratch(self, c):
+        self.damage_and_resume(c, os.remove, newest=2,
+                               resume_log="no valid checkpoint; starting from step 0")
+
+    def saves_fail_for_a_window(self, c, fault, error):
+        """Saves 2 and 3 of 5 fail; the job completes on its first attempt."""
+        start_store_coordinator(c)
+        expected = reference_result(c, TRAIN)
+        [job] = c.submit(TRAIN)
+        start_train_worker(c, "w1", fault=fault, skip=1, count=2)
+        self.assert_completed_like_reference(c, job, expected, attempts=1)
+        log = c.log("w1")
+        self.assertIn(f"fault={fault} firing", log)
+        for step in (20, 30):
+            self.assertRegex(log, f"skipped checkpoint step={step}: .*{error}")
+        self.assertIn("skipped_checkpoints=2", log)
+        self.assertEqual([r[0] for r in checkpoints(c, job)], [50, 40])
+        self.assertEqual(os.listdir(os.path.join(blob_dir(c), "tmp")), [])
+
+    @with_cluster
+    def test_disk_full_job_completes(self, c):
+        self.saves_fail_for_a_window(c, "disk-full", "No space left on device")
+
+    @with_cluster
+    def test_reserve_reached_job_completes(self, c):
+        self.saves_fail_for_a_window(c, "reserve-reached", "free space reserve")
+
+    @with_cluster
+    def test_second_coordinator_refuses_to_start(self, c):
+        start_store_coordinator(c)
+        second = subprocess.run(
+            [f"{BIN}/epochflow-coordinator", "--listen=127.0.0.1:0", f"--dsn={c.dsn}",
+             f"--blob-dir={blob_dir(c)}"], capture_output=True, text=True, timeout=TIMEOUT_S)
+        self.assertNotEqual(second.returncode, 0, second.stderr)
+        self.assertNotIn("listening on", second.stdout)
+        self.assertIn("lock", second.stderr)
+        # The first one is unaffected.
+        expected = reference_result(c, TRAIN)
+        [job] = c.submit(TRAIN)
+        start_train_worker(c, "w1")
+        self.assert_completed_like_reference(c, job, expected, attempts=1)
+
+    @with_cluster
+    def test_unusable_worker_exits(self, c):
+        start_store_coordinator(c)
+        expected = reference_result(c, TRAIN)
+        [job] = c.submit(TRAIN)
+        marker = os.path.join(blob_dir(c), "epochflow-blobstore")
+        os.rename(marker, marker + ".away")
+        unusable = start_train_worker(c, "unusable")
+        self.assertEqual(unusable.wait(timeout=TIMEOUT_S), 1)
+        self.assertIn("--blob-dir: not a blob store", c.log("unusable"))
+        j = c.job(job)
+        self.assertEqual((j["state"], j["attempts"]), ("PENDING", "0"))
+        os.rename(marker + ".away", marker)
+        start_train_worker(c, "w1")
+        self.assert_completed_like_reference(c, job, expected, attempts=1)
+
+    @with_cluster
+    def test_coordinator_killed_jobs_complete(self, c):
+        payload = "task=train;steps=300;state_mib=2;checkpoint_every=10;seed=11"
+        start_store_coordinator(c)
+        listen = c.address
+        expected = reference_result(c, payload)
+        ids = c.submit(payload, count=3)
+        for name in ("w1", "w2"):
+            start_train_worker(c, name)
+        c.wait_for(lambda: any(c.job(i)["progress_step"] for i in ids), "a checkpoint")
+        c.kill_coordinator()
+        self.assertNotEqual(c.psql("SELECT count(*) FROM jobs WHERE state = 'COMPLETED'"), ["3"],
+                            "the crash must interrupt work in progress")
+        start_store_coordinator(c, listen=listen)
+        c.wait_states(ids, {"COMPLETED"})
+        self.assertEqual([c.job(i)["result"] for i in ids], [expected] * 3)
+        self.assertEqual(bad_references(c), [])
+
+    @with_cluster
+    def test_no_checkpoint_over_unresolved_charge(self, c):
+        start_store_coordinator(c)
+        [job] = c.submit(external("charge-ckpt"))
+        start_train_worker(c, "w1", fault="checkpoint-over-charge")
+        c.wait_states([job], {"UNKNOWN"})
+        self.assertIn(f"fault=checkpoint-over-charge firing job={job} generation=1 "
+                      "checkpoint=conflict", c.log("w1"))
+        self.assertIn(f"rejected checkpoint job={job} generation=1 step=1 status=CONFLICT",
+                      c.log("coordinator"))
+        self.assertEqual(checkpoints(c, job), [])
+        time.sleep(2 * LEASE_MS / 1000)  # never retried, however long we wait
+        j = c.job(job)
+        self.assertEqual((j["state"], j["attempts"], j["progress_step"]), ("UNKNOWN", "1", ""))
+        self.assertEqual(len(c.provider_charges("charge-ckpt")), 1)
+
+
+def flip_byte(path):
+    with open(path, "r+b") as f:
+        byte = f.read(1)
+        f.seek(0)
+        f.write(bytes([byte[0] ^ 0xFF]))
 
 
 if __name__ == "__main__":
