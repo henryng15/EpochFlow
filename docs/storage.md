@@ -80,9 +80,28 @@ The store records references only; it does not read or check the blob. Rows
 survive reclaim, retries, and terminal states. Because of the foreign key,
 `CommitCheckpoint` throws for a job still `RUNNING` at a generation assigned
 before migration 3 (it has no attempt row); such a database already fails the
-checker's I2 check. Pruning rows of finished jobs is
-planned with artifact garbage collection, and no RPC or task commits checkpoints
-yet.
+checker's I2 check. No RPC or task commits checkpoints yet.
+
+**Pruning and the reference listing.** Two store methods serve artifact garbage
+collection; the collector that calls them is planned.
+
+- `PruneTerminalCheckpoints` deletes the rows of `COMPLETED` and `FAILED` jobs
+  (`DELETE FROM checkpoints c USING jobs j WHERE ... j.state IN (...)`) and
+  returns the row count. `UNKNOWN`, `PENDING`, and `RUNNING` jobs keep theirs.
+  It needs no lock or gate: those two states are final (I7) and a commit requires
+  `RUNNING`, so a job seen as terminal can gain no further row. A job that
+  becomes terminal during the statement is left for the next call. The job's
+  progress mark is not changed.
+- `ReferencedDigests` returns `SELECT DISTINCT digest FROM checkpoints`, so a
+  blob shared by several jobs stays listed while any of their rows remains. The
+  statement includes every commit that finished before it started and may miss
+  one running beside it. The caller must therefore take the GC gate
+  (exclusive) before calling and hold it until it has finished unlinking. The
+  store takes no gate, and it runs the query on a pooled connection, not on the
+  coordinator's lock session.
+
+A commit with an unknown `COMMIT` outcome can finish after the gate is released;
+only the GC grace period protects its blob.
 
 ### State changes
 
@@ -94,6 +113,8 @@ isolation:
 | Submit | `INSERT ... RETURNING job_id` |
 | Acquire | CTE `SELECT job_id ... WHERE state='PENDING' ORDER BY job_id LIMIT 1 FOR UPDATE SKIP LOCKED`, then `UPDATE ... SET state='RUNNING', generation=generation+1, attempts=attempts+1, lease_until=now()+lease ... AND state='PENDING' RETURNING ...` |
 | Renew | Fenced `UPDATE ... SET lease_until = now() + lease` |
+| PruneTerminalCheckpoints | One `DELETE FROM checkpoints ... USING jobs` for `COMPLETED` and `FAILED` jobs |
+| ReferencedDigests | `SELECT DISTINCT digest FROM checkpoints` in a read transaction |
 | CommitCheckpoint | Fenced `SELECT ... FOR UPDATE` on the job, then, each in its own statement: identical row (accepted), `STARTED` external operation (conflict), newest row of this generation with `step <=` it (conflict), `DELETE` rows with `step >=` it, `INSERT`, delete all but the newest two, raise `progress_step` if higher |
 | Complete | Fenced `UPDATE ... SET state='COMPLETED', result=$3`, clear lease |
 | Fail | Fenced `SELECT ... FOR UPDATE`, then a second statement `UPDATE ... SET state`: `PENDING` if retryable with attempts left, else `UNKNOWN` if the job has a `STARTED` external operation, else `FAILED` |
