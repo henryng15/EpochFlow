@@ -20,6 +20,14 @@ each layer must cover.
   job completed with no duplicate effect or invariant violation.
   `bench.matrix_logic` (label `bench` only) unit-tests the matrix plan, resume,
   and aggregation; `bench.matrix_smoke` runs a one-seed matrix end to end.
+- **Phase A harness** (label `bench`): `bench.phase_a_logic` unit-tests the
+  seeded plan, resume, exclusion and blocking rules, log parsing, and the
+  acceptance verdicts. `bench.phase_a_smoke` (also label `db`; skipped without
+  `EPOCHFLOW_DSN`) runs `bench_phase_a.py --smoke` over E-A0 to E-A4, every
+  fault cell included, and fails unless every planned run completes without
+  error and every E-A4 check passes. E-A0 compares the build with itself there.
+  The harness writes its per-run artifact directories under
+  `build/bench-artifacts`.
 - **Docker demo** (CI job `docker-demo`): builds the image and runs
   `scripts/demo-docker.sh`, which kills and freezes worker containers and runs
   the invariant checker.
@@ -262,6 +270,7 @@ cannot pass silently.
 | `scripts/epochflow_cluster.py` | Process control shared by the fault scenarios and the benchmark |
 | `scripts/bench.py`, `scripts/demo-docker.sh` | Benchmark (`bench.smoke`) and Docker demo |
 | `scripts/bench_matrix.py`, `tests/bench/` | Benchmark matrix and its tests (`bench.matrix_*`) |
+| `scripts/bench_phase_a.py`, `tests/bench/test_bench_phase_a.py` | Phase A experiments and their tests (`bench.phase_a_*`) |
 | `scripts/check-invariants.sql` | Invariant checker used by tests and operators |
 | `tests/integration/` | Database tests (contract on PostgreSQL, storage, coordinator artifact lock and identity), binary `epochflow_integration_tests` |
 | `docker-compose.test.yml`, `scripts/test-db.sh` | Disposable test database (tmpfs data) |

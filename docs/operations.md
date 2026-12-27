@@ -193,6 +193,59 @@ scripts/bench_matrix.py aggregate --out docs/benchmarks/phase-2
 
 Do not build or run other heavy work meanwhile: it changes the numbers.
 
+### Phase A benchmark
+
+`scripts/bench_phase_a.py` runs the experiments of the
+[Phase A methodology](benchmarks/phase-a/methodology.md). Each run uses a fresh
+schema and artifact directory, waits for a quiet host, and appends one row to
+`OUT/<experiment>/raw.jsonl`; rerunning a command runs only what has no
+completed row (errored runs are retried). After each experiment it writes
+`OUT/<experiment>/summary.md` and `OUT/summary.md`, whose first table holds the
+acceptance criteria. It stops with exit status 1 at a blocking result (digest
+mismatch, invariant violation, duplicate effect, dangling reference).
+
+Prepare once: the benchmark database, the Release build, and for E-A0 the
+baseline build of commit `e077807` in its own worktree (amendment 1 of the
+methodology):
+
+```bash
+scripts/bench-db.sh up
+cmake --preset release && cmake --build --preset release -j6
+git worktree add ../epochflow-baseline e077807
+(cd ../epochflow-baseline && cmake --preset release && cmake --build --preset release -j6)
+```
+
+Then one command per experiment:
+
+```bash
+# E-A0: capacity without checkpointing, against the baseline
+scripts/bench_phase_a.py run --experiment e-a0 --bin build-release/bin --baseline-bin ../epochflow-baseline/build-release/bin --dsn "$(scripts/bench-db.sh dsn)" --pg-container epochflow-bench-postgres-1 --out docs/benchmarks/phase-a
+# E-A1: overhead against checkpoint interval and state size
+scripts/bench_phase_a.py run --experiment e-a1 --bin build-release/bin --dsn "$(scripts/bench-db.sh dsn)" --pg-container epochflow-bench-postgres-1 --out docs/benchmarks/phase-a
+# E-A2: recovery after one SIGKILL
+scripts/bench_phase_a.py run --experiment e-a2 --bin build-release/bin --dsn "$(scripts/bench-db.sh dsn)" --pg-container epochflow-bench-postgres-1 --out docs/benchmarks/phase-a
+# E-A3: goodput under periodic SIGKILL
+scripts/bench_phase_a.py run --experiment e-a3 --bin build-release/bin --dsn "$(scripts/bench-db.sh dsn)" --pg-container epochflow-bench-postgres-1 --out docs/benchmarks/phase-a
+# E-A4: correctness under faults
+scripts/bench_phase_a.py run --experiment e-a4 --bin build-release/bin --dsn "$(scripts/bench-db.sh dsn)" --pg-container epochflow-bench-postgres-1 --out docs/benchmarks/phase-a
+```
+
+- `--artifact-root` (default `bench-artifacts` in the build tree) holds the
+  per-run artifact directories; it must not be on tmpfs.
+- `--pg-container` leaves PostgreSQL's CPU out of the host-busy flag; without
+  it the database counts as another process and runs are over-flagged.
+- `--reps` overrides the repetitions; `--smoke` shrinks every experiment to
+  seconds to check the harness (its numbers mean nothing).
+- A result directory only accepts runs with the same parameters, seed, build
+  type, and database. Change any of them with a new `--out`.
+- Calibration (`calibration.json`, step time per state size) and reference
+  digests (`references.json`) are measured once per directory. Delete the whole
+  directory, not these files, to start over after changing binaries.
+- `aggregate --out docs/benchmarks/phase-a` rewrites the summaries from the raw
+  rows.
+
+Do not build or run other heavy work meanwhile. E-A1 to E-A3 take hours.
+
 ### Configuration
 
 | Binary | Flag | Default | Meaning |
@@ -211,6 +264,7 @@ Do not build or run other heavy work meanwhile: it changes the numbers.
 | worker | `--work-ms` | 0 | Simulated processing time per job, before its side effect |
 | worker | `--work-after-effect-ms` | 0 | Simulated processing after a side effect, before reporting |
 | worker | `--provider-log` | none | File acting as the external provider; required for `task=external` jobs |
+| worker | `--log-steps` | off | Log a line after every `task=train` step; used by the Phase A benchmark |
 | worker | `--fault` | none | Test only: inject one failure (see `epochflow-worker --help` and the table below) |
 | worker | `--fault-skip` | 0 | Test only: saves (commits, for the `*-commit` faults) left untouched before a checkpoint fault |
 | worker | `--fault-count` | 1 | Test only: length of the `disk-full` and `reserve-reached` window, in saves |
@@ -489,6 +543,20 @@ Coordinator: `coordinator started store=postgres|memory`, `assigned`,
 operation`, `in doubt operation`, `unknown job`, `reconciled job`, store errors.
 Worker: `acquired`, `reported success|failure|unknown ... status=`, `lease
 lost`, `report attempt failed`, `gave up reporting`, `fault=... firing`.
+
+A `task=train` worker also logs, each prefixed `train job=J generation=G` (the
+Phase A benchmark parses them):
+
+```text
+resumed from step=S load_ms=T
+no valid checkpoint; starting from step 0 load_ms=T
+saved step=S bytes=B serialize_ms=T hash_ms=T put_ms=T commit_ms=T
+skipped checkpoint step=S: REASON
+step=S                      (only with --log-steps)
+```
+
+`load_ms` covers reading, verifying, and decoding. `put_ms` excludes
+`hash_ms`, the time spent hashing while writing; `commit_ms` includes retries.
 
 ## Verification
 

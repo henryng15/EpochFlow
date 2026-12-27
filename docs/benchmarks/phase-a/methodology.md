@@ -170,10 +170,23 @@ checkpointing trigger in the PRD); it is a separate decision.
 
 | Piece | File |
 | --- | --- |
-| Harness | `scripts/bench_phase_a.py`, `tests/bench/test_bench_phase_a.py` (planned) |
-| E-A0 | `scripts/bench_capacity.py` |
+| Harness | `scripts/bench_phase_a.py`, `tests/bench/test_bench_phase_a.py` |
+| E-A0 | `scripts/bench_phase_a.py`, one `scripts/bench_capacity.py` run per cell |
 | Database | `docker-compose.bench.yml`, `scripts/bench-db.sh` |
 | Results | `docs/benchmarks/phase-a/` |
+
+Choices the method leaves open, fixed in the harness before any measured run:
+
+- E-A1 and E-A2 use the coordinator's default lease (10 s) and reclaim interval
+  (1 s); E-A4 uses 1 s and 100 ms.
+- `steps` and `K` come from one calibration run per state size: 60 s and the
+  interval divided by the measured step time.
+- E-A2's kill time is the first step plus the seeded fraction of the
+  uninterrupted run time, the same for both arms of a pair.
+- "Time to resume" ends when the next attempt logs its first completed step.
+- E-A3 jobs have distinct seeds, so their blobs are not shared.
+- E-A4 state is 4 MiB and a job about 8 s; corrupt and missing blobs are two
+  cells each (newest, both), so 20 repetitions apply to each.
 
 ## Operating and testing
 
@@ -198,4 +211,9 @@ unit-tested and smoke-tested before measured runs.
 
 ## Amendments
 
-None.
+1. **2026-12-27, before any measured run: E-A0 baseline.** No commit on `main`
+   is both after the I5 fix and before the first Phase A change: the first one
+   (`cf4faa2`, a SHA-256 helper library) precedes the fix (`ab6fea7`). The
+   baseline is `e077807`, the last commit before the first Phase A change to a
+   binary's behaviour (`946b7e8`). It contains the helper, which no job path
+   uses.
