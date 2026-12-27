@@ -17,6 +17,8 @@
 #include <memory>
 #include <string>
 
+#include <unistd.h>
+
 namespace epochflow::testing {
 namespace {
 
@@ -365,6 +367,21 @@ TEST_F(CheckpointGrpcTest, MissingBlobIsAborted) {
             CheckpointStatus::kBlobMissing);
   EXPECT_EQ(client_->CommitCheckpoint(id, a->generation, 1, digest_, size_ + 1),
             CheckpointStatus::kBlobMissing);
+  EXPECT_FALSE(store_.Get(id)->progress_step.has_value());
+}
+
+TEST_F(CheckpointGrpcTest, StatIoErrorIsUnavailableNotAborted) {
+  if (::geteuid() == 0) GTEST_SKIP() << "root ignores directory permissions";
+  const JobId id = client_->Submit({"a", 3});
+  const auto a = client_->Acquire("w1");
+  const auto shard = dir_.path() / "sha256" / blob::ToHex(digest_).substr(0, 2);
+
+  std::filesystem::permissions(shard, std::filesystem::perms::none);
+  const auto code =
+      CodeOf([&] { client_->CommitCheckpoint(id, a->generation, 1, digest_, size_); });
+  std::filesystem::permissions(shard, std::filesystem::perms::owner_all);
+
+  EXPECT_EQ(code, grpc::StatusCode::UNAVAILABLE);
   EXPECT_FALSE(store_.Get(id)->progress_step.has_value());
 }
 
