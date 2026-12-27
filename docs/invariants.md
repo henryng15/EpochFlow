@@ -22,6 +22,7 @@ See [architecture.md](architecture.md) for job, lease, generation, and reclaim.
 | I6 | Committed job state survives a coordinator restart. | PostgreSQL store (M3) |
 | I7 | Once a job is terminal, its outcome (`result` or `error`) never changes. | Both stores (M1, M3) |
 | I8 | A job is completed with a provider effect only after the durable operation record confirms that operation, request, and provider answer: a worker needs a recorded confirmation, and an operator decision resolves the operation together with the job. | Workers (Phase 2, P0); both stores (P1) |
+| I10 | A blob is durable before a row refers to it, and verified before its content is used. | Blob store only (`FsBlobStore`); the coordinator's existence check and verification on load are planned, and no row refers to a blob yet |
 
 External effects are at most once, not exactly once: a provider without
 idempotency keys cannot be deduplicated, so EpochFlow guarantees only that it
@@ -66,6 +67,7 @@ resolved.
 | I6 | Every acknowledged change is committed before the RPC returns; the coordinator keeps no state of its own | `StateSurvivesStoreRestart`, `e2e.restart` |
 | I7 | Duplicate check for the finishing generation returns `kAccepted`/`kConflict` without writing; this is what makes `Worker` report retries safe | `DuplicateCompleteWithDifferentResultConflicts`, `DuplicateFinalFailureIsIdempotent`, `CompleteAfterFinalFailureIsStale`, `RetriesReportWhenAcknowledgementIsLost` |
 | I8 | After the provider call, the external task (`src/worker/tasks.cpp`) succeeds only if `ConfirmExternal` returns `kAccepted` (an identical duplicate counts, so a lost acknowledgement is safe); a rejection, or three transport failures, returns `JobUnknown` without calling the provider again. `ReconcileExternal` changes the operation and the job in one transaction (both stores); job-only `Reconcile` is refused while the job has a `STARTED` external operation | `RejectedConfirmationMakesTheOutcomeUnknownWithoutCallingTheProviderAgain`, `ConfirmationThatNeverReachesTheStoreMakesTheOutcomeUnknown`, `LostConfirmationAcknowledgementIsRecognizedOnRetry`, `UnrecordedConfirmationLeavesTheJobUnknownNotCompleted`, `test_lost_confirmation_is_unknown_not_completed`, `ReconcileExternal*` and `JobOnlyReconcileIsRefusedWhileAnExternalOperationIsUnresolved` (both stores), `FailedReconciliationLeavesJobAndOperationUnchanged`, `InvariantCheckerReportsJobOperationDivergence`, checker `I8 completed job has unresolved external operation` and `I8 reconciled operation disagrees with job` |
+| I10 | Blob side only: `FsBlobStore::Put` hashes the bytes it writes, syncs the file before `rename` and the shard directory before reporting success; `Read` returns bytes only if size and digest match (`src/blob/fs_blob_store.cpp`). Planned: coordinator stat before commit, verification on load | `FsBlobStore.RoundTrip`, `DetectsCorruptAndTruncatedBlob`, `PutRepairsCorruptCopy`, `PutReturnsDigestOfWrittenBytes`, `InitFsyncsEveryDirectory`, `CrashMidWriteLeavesNoPartialBlob`, `DiskFullFailsPutCleanly`, `FsyncFailureFailsPut` |
 
 ## Related documents
 

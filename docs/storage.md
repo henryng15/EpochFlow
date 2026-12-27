@@ -4,7 +4,7 @@
 
 How EpochFlow stores job state in PostgreSQL: schema, the SQL behind each
 state change, transaction and concurrency behavior, migrations, and failure
-handling.
+handling. It also covers the artifact store that holds checkpoint bytes.
 
 ## Context and terminology
 
@@ -140,6 +140,46 @@ order. `PgJobStore` refuses to start unless the schema is at the latest
 version. The schema used is the connection's `search_path` (for example
 `options='-csearch_path=myschema'` in the DSN).
 
+### Artifact store
+
+`blob::FsBlobStore` keeps checkpoint bytes in a directory, named by their
+SHA-256 ([ADR 0007](decisions/0007-content-addressed-artifact-store.md)). The
+library exists; no job, coordinator, or worker uses it yet. Store identity
+computation, the coordinator lock, `--blob-dir`, references from PostgreSQL, and
+garbage collection are planned.
+
+```text
+<root>/epochflow-blobstore         marker: the store identity, byte for byte
+<root>/tmp/                        files being written
+<root>/sha256/<2 hex>/<64 hex>     blobs, in 256 shard directories
+```
+
+- **Initialize** (coordinator, sole caller): needs an existing directory;
+  creates `tmp/` and the shards, syncs every shard, `sha256/`, and the root,
+  then writes the marker. An interrupted run is repeated in full. With a marker
+  present it changes nothing and fails if the identity differs.
+- **Open** (coordinator and worker): creates nothing. Fails without a marker,
+  if `tmp/` is not writable, if a shard is missing or on another device than
+  `tmp/`, or if the caller gives an identity and the marker holds another.
+  Workers give none.
+- **Put** takes bytes only and returns their SHA-256 and size:
+  1. refuse with no-space if free space (`statvfs`) minus the size would be
+     below the reserve;
+  2. write a unique file in `tmp/`, hashing exactly the bytes written;
+  3. `fdatasync`, then `rename` over the final name, which also replaces a
+     damaged copy;
+  4. `fsync` the shard directory. Only then does Put succeed.
+- **Read** returns bytes only if their SHA-256 is the requested name and their
+  length matches the file and the caller's expected size, if given. Otherwise
+  it reports not-found, invalid, or an I/O error, with no bytes.
+
+A failed Put removes its temp file and never retries a sync; calling it again
+writes a new file. A failed shard `fsync` can leave the final name with unknown
+durability, so it must not be referenced. A process killed during Put can leave
+a file in `tmp/` (removal is planned with garbage collection), never a partial
+blob under a final name. Power-loss durability follows from the call order and
+is not tested.
+
 ## Invariants and failure semantics
 
 - **I1-I3:** the transition, the generation bump, and the fencing check are all
@@ -172,6 +212,8 @@ version. The schema used is the connection's `search_path` (for example
 | `src/store/pg_job_store.*` | SQL for every operation |
 | `tests/integration/pg_job_store_test.cpp` | Contract on PostgreSQL plus storage tests |
 | `tests/e2e/restart_test.sh` | Coordinator restart with real processes |
+| `src/blob/fs_blob_store.*`, `src/blob/sha256.*` | Artifact store and hashing |
+| `tests/unit/fs_blob_store_test.cpp` | Artifact store, including crash and I/O error cases |
 
 ## Operating and testing
 
@@ -188,6 +230,8 @@ See [operations.md](operations.md) for `--dsn` and the invariant checker, and
   constraints catch impossible rows but not every illegal transition (for
   example `FAILED` back to `PENDING`).
 - Migrations are forward-only; there are no down migrations.
+- The artifact reserve is checked per Put, not atomically, so it must also cover
+  the sum of concurrent writes. Read hashes and buffers the whole blob.
 
 ## Related documents
 
@@ -197,3 +241,4 @@ See [operations.md](operations.md) for `--dsn` and the invariant checker, and
 - [ADR 0004: PostgreSQL job store](decisions/0004-postgresql-job-store.md)
 - [ADR 0005: idempotent operations and UNKNOWN outcomes](decisions/0005-idempotent-operations-and-unknown-outcomes.md)
 - [ADR 0006: operation-level reconciliation](decisions/0006-operation-level-reconciliation.md)
+- [ADR 0007: content-addressed artifact store](decisions/0007-content-addressed-artifact-store.md)

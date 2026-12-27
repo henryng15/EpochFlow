@@ -173,6 +173,17 @@ renewal can take up to `rpc-timeout`, so it lands in time only if
 of `--lease-ms` (the defaults, 5000 and 10000, satisfy this). Leave headroom
 for slow networks.
 
+### Artifact free-space reserve
+
+The artifact store refuses a write that would leave less than its reserve free,
+1 GiB by default, and reports it as no space. The reserve is checked per writer,
+so it must also cover concurrent writes. Keep the artifact directory on a
+filesystem separate from PostgreSQL's: a full shared disk can make PostgreSQL
+PANIC on WAL `ENOSPC`. In the Compose demo both would share one Docker disk.
+
+Planned: no process uses the store yet. The `--blob-reserve-bytes` and
+`--blob-dir` flags do not exist until the worker and coordinator are wired to it.
+
 ### Job payloads
 
 | Payload | Effect |

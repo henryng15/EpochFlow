@@ -124,6 +124,23 @@ EPOCHFLOW_BIN=build/bin EPOCHFLOW_DSN=... python3 tests/faults/test_faults.py \
   FaultScenarios.test_crash_after_effect_is_deduplicated
 ```
 
+### Artifact store faults
+
+`tests/unit/fs_blob_store_test.cpp` injects failures through `BlobStoreHooks`,
+which production leaves empty.
+
+| Injected | Expected outcome |
+| --- | --- |
+| SIGKILL of a forked writer after temp creation, mid-write, before rename, after rename | The blob is absent, or complete after rename |
+| `ENOSPC` on write | Put reports no-space; no temp or final file |
+| `EIO` on `fdatasync` | Put fails after one sync; no temp or final file |
+| Shard directory `fsync` failure | Put fails after one sync; no temp file |
+| Another `st_dev` for one shard | Open fails |
+| `statvfs` free space below the reserve | Put reports no-space and writes nothing |
+
+A flipped byte and truncation are made directly on the file. Power loss is not
+simulated.
+
 ### Mutation checks
 
 Key guarantees were verified by breaking them on purpose and confirming the
