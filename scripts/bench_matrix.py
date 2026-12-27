@@ -276,7 +276,9 @@ def render(out):
              f"- OS: {env.get('os')}",
              f"- CPU: {env.get('cpu')}",
              f"- Memory: {env.get('memory')}",
-             f"- PostgreSQL: {env.get('postgres')}",
+             f"- PostgreSQL: {env.get('postgres')}"
+             + (" at " + ", ".join(f"{k}={v}" for k, v in env["database"].items())
+                if env.get("database") else ""),
              f"- Build type: {env.get('build_type', 'not recorded')}",
              "- Durability: " + (", ".join(f"{k}={v}" for k, v in env.get("durability", {}).items())
                                  or "not recorded"),
@@ -525,13 +527,19 @@ def host_environment(out):
     }
 
 
+def database_identity(dsn):
+    """The host, port, and database name of a key=value DSN: enough to say
+    which database a run used, without credentials."""
+    fields = dict(part.split("=", 1) for part in dsn.split() if "=" in part)
+    return {k: fields[k] for k in ("host", "port", "dbname") if k in fields}
+
+
 def environment(a, settings):
-    command = " ".join(["scripts/bench_matrix.py"] +
-                       [('--dsn="$(scripts/test-db.sh dsn)"' if x.startswith("--dsn=") else x)
-                        for x in _redacted_argv()])
+    command = " ".join(["scripts/bench_matrix.py"] + _redacted_argv())
     return {
         "command": command,
         **host_environment(a.out),
+        "database": database_identity(a.dsn),
         "postgres": shell_output("psql", a.dsn, "-X", "-tAc", "SHOW server_version"),
         "build_type": build_type(a.bin),
         "durability": durability_settings(a.dsn),
@@ -540,14 +548,16 @@ def environment(a, settings):
 
 
 def _redacted_argv():
+    """argv with the DSN (which may hold a password) replaced by $DSN; the
+    database used is recorded separately by database_identity()."""
     argv, out, skip = sys.argv[1:], [], False
-    for i, x in enumerate(argv):
+    for x in argv:
         if skip:
             skip = False
             continue
-        if x == "--dsn":
-            out.append('--dsn="$(scripts/test-db.sh dsn)"')
-            skip = True
+        if x == "--dsn" or x.startswith("--dsn="):
+            out.append("--dsn=$DSN")
+            skip = x == "--dsn"
         else:
             out.append(x)
     return out

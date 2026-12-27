@@ -111,6 +111,28 @@ class BuildGuardTest(unittest.TestCase):
         self.assertIn("fsync=on", report)
 
 
+class RedactionTest(unittest.TestCase):
+    """The recorded command must not claim a database it did not use (E5 was
+    recorded as the tmpfs test database while it ran on the bench database)."""
+
+    def test_dsn_is_redacted_without_naming_a_database(self):
+        saved = sys.argv
+        try:
+            for argv in (["x", "--dsn", "host=h password=secret"],
+                         ["x", "--dsn=host=h password=secret"]):
+                sys.argv = argv
+                self.assertEqual(bench_matrix._redacted_argv(), ["--dsn=$DSN"])
+        finally:
+            sys.argv = saved
+
+    def test_database_identity_keeps_host_port_and_name_only(self):
+        self.assertEqual(
+            bench_matrix.database_identity(
+                "host=127.0.0.1 port=15433 user=epochflow password=epochflow dbname=epochflow_bench"),
+            {"host": "127.0.0.1", "port": "15433", "dbname": "epochflow_bench"})
+        self.assertEqual(bench_matrix.database_identity("dbname=x"), {"dbname": "x"})
+
+
 class SummarizeTest(unittest.TestCase):
     def test_statistics_per_cell_and_mode(self):
         rows = [row(s, "epochflow", throughput_jobs_per_s=t, recovery_samples_s=r)
