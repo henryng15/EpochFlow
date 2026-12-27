@@ -167,7 +167,7 @@ garbage collection are planned.
   `tmp/`, or if the caller gives an identity and the marker holds another.
   Workers give none.
 - **Put** takes bytes only and returns their SHA-256 and size:
-  1. refuse with no-space if free space (`statvfs`) minus the size would be
+  1. refuse with no-space if free space (`statvfs` on `tmp/`) minus the size would be
      below the reserve;
   2. write a unique file in `tmp/`, hashing exactly the bytes written;
   3. `fdatasync`, then `rename` over the final name, which also replaces a

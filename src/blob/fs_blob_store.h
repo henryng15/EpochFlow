@@ -64,7 +64,8 @@ struct BlobStoreHooks {
   std::function<int(const std::filesystem::path&)> dir_fsync_error;
   // Replaces st_dev of tmp/ or a shard directory in Open's device check.
   std::function<dev_t(const std::filesystem::path&, dev_t)> device;
-  std::function<std::uint64_t()> free_bytes;  // replaces statvfs
+  // Replaces statvfs; gets the directory that would be queried.
+  std::function<std::uint64_t(const std::filesystem::path&)> free_bytes;
 };
 
 inline constexpr std::uint64_t kDefaultReserveBytes = 1ULL << 30;

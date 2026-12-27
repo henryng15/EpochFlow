@@ -426,7 +426,11 @@ TEST_F(FsBlobStore, RefusesWriteBelowReserve) {
     return 0;
   };
   std::uint64_t free = options.reserve_bytes + data.size() - 1;
-  options.hooks.free_bytes = [&] { return free; };
+  fs::path queried;
+  options.hooks.free_bytes = [&](const fs::path& dir) {
+    queried = dir;
+    return free;
+  };
   const auto store = Ready(options);
   const auto before = Snapshot();
 
@@ -434,6 +438,7 @@ TEST_F(FsBlobStore, RefusesWriteBelowReserve) {
   free = 0;  // less than the reserve itself: no unsigned wrap-around
   EXPECT_EQ(store->Put(data).status, BlobStatus::kNoSpace);
   EXPECT_EQ(writes, 0);
+  EXPECT_EQ(queried, root_ / "tmp") << "the filesystem that takes the write";
   EXPECT_EQ(Snapshot(), before);
 }
 
@@ -441,7 +446,9 @@ TEST_F(FsBlobStore, WritesAboveReserve) {
   const Bytes data = TestBytes(4096);
   BlobStoreOptions options = options_;
   options.reserve_bytes = 1 << 20;
-  options.hooks.free_bytes = [&] { return options.reserve_bytes + data.size(); };
+  options.hooks.free_bytes = [&](const fs::path&) {
+    return options.reserve_bytes + data.size();
+  };
   const auto store = Ready(options);
   const blob::PutResult put = store->Put(data);
   EXPECT_TRUE(put.ok()) << put.error;

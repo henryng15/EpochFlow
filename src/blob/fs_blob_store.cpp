@@ -295,13 +295,16 @@ OpenResult FsBlobStore::Open(const fs::path& root,
 PutResult FsBlobStore::Put(std::span<const std::byte> data) const {
   const BlobStoreHooks& hooks = options_.hooks;
 
+  // Ask about tmp/, where the bytes are written: `root_` may be on another
+  // filesystem than tmp/ and the shards.
+  const fs::path tmp = root_ / "tmp";
   std::uint64_t free = 0;
   if (hooks.free_bytes) {
-    free = hooks.free_bytes();
+    free = hooks.free_bytes(tmp);
   } else {
     struct statvfs info {};
-    if (::statvfs(root_.c_str(), &info) != 0) {
-      return {Failure("statvfs", root_, errno)};
+    if (::statvfs(tmp.c_str(), &info) != 0) {
+      return {Failure("statvfs", tmp, errno)};
     }
     free = static_cast<std::uint64_t>(info.f_bavail) * info.f_frsize;
   }
@@ -313,9 +316,9 @@ PutResult FsBlobStore::Put(std::span<const std::byte> data) const {
                  std::to_string(options_.reserve_bytes) + " reserved"}};
   }
 
-  TempFile file(root_ / "tmp");
+  TempFile file(tmp);
   if (file.create_error() != 0) {
-    return {Failure("create in", root_ / "tmp", file.create_error())};
+    return {Failure("create in", tmp, file.create_error())};
   }
   if (hooks.at_step) hooks.at_step(PutStep::kTempCreated);
 
