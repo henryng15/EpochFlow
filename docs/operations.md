@@ -211,7 +211,9 @@ Do not build or run other heavy work meanwhile: it changes the numbers.
 | worker | `--work-ms` | 0 | Simulated processing time per job, before its side effect |
 | worker | `--work-after-effect-ms` | 0 | Simulated processing after a side effect, before reporting |
 | worker | `--provider-log` | none | File acting as the external provider; required for `task=external` jobs |
-| worker | `--fault` | none | Test only: inject one failure (see `epochflow-worker --help`) |
+| worker | `--fault` | none | Test only: inject one failure (see `epochflow-worker --help` and the table below) |
+| worker | `--fault-skip` | 0 | Test only: saves (commits, for the `*-commit` faults) left untouched before a checkpoint fault |
+| worker | `--fault-count` | 1 | Test only: length of the `disk-full` and `reserve-reached` window, in saves |
 | worker | `--blob-dir` | none | Artifact directory shared with the coordinator; `task=train` saves and loads checkpoints there; checked at startup. Without it nothing is saved, and a job that has checkpoints fails |
 | worker | `--blob-reserve-bytes` | 1073741824 | Free space a checkpoint write must leave on that filesystem |
 | worker | `--artifact-failure-backoff-ms` | 5000 | Pause after checkpoints could not be loaded, before reporting and again before the next job |
@@ -220,6 +222,20 @@ Do not build or run other heavy work meanwhile: it changes the numbers.
 | epochflowctl | `--coordinator` | `127.0.0.1:50051` | Coordinator address |
 | `epochflowctl submit` | `--max-attempts` | 0 | Attempts allowed; 0 = coordinator default (3) |
 | `epochflowctl submit` | `--stall-limit` | 0 | Attempts in a row that may end without new checkpoint progress; 0 = `max_attempts` |
+
+Checkpoint faults of the worker (test and benchmark only). All need
+`--blob-dir`; the worker refuses to start without it. Saves and commits are
+counted per process. Each crash or pause fires once.
+
+| `--fault` | Effect |
+| --- | --- |
+| `crash-mid-put` | SIGKILL after the first 1 MiB of a blob is written; only blobs over 1 MiB (`state_mib` 1 or more) reach the point |
+| `crash-before-commit` | SIGKILL with the blob durable, before `CommitCheckpoint` is sent |
+| `crash-after-commit` | SIGKILL right after a commit is accepted |
+| `pause-before-commit` | SIGSTOP before `CommitCheckpoint` is sent; resume with SIGCONT |
+| `disk-full` | `--fault-count` saves fail with an injected `ENOSPC` |
+| `reserve-reached` | `--fault-count` saves see no free space and write nothing |
+| `checkpoint-over-charge` | As `lose-confirm` for an external job, and also tries to commit a checkpoint while the charge is unresolved (I13); ignores `--fault-skip` |
 
 All binaries take `--help`. Exit status: 0 success, 1 runtime failure, 2 usage
 error.

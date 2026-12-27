@@ -104,7 +104,9 @@ dependencies) gives every scenario a fresh schema, a coordinator with a 1.5 s
 lease, workers, and a provider log. Failures come from the worker's `--fault`
 flag, which fires once per process at a precise point (`raise()` on the
 calling thread, so the process stops before running another line), from
-SIGCONT by the harness, and from SIGKILL of the coordinator.
+SIGCONT by the harness, from SIGKILL of the coordinator, and from changes to
+the artifact directory. The flags work in every build, so the benchmark drives
+the same faults ([flags](operations.md#configuration)).
 
 | Scenario | Expected outcome |
 | --- | --- |
@@ -118,6 +120,28 @@ SIGCONT by the harness, and from SIGKILL of the coordinator.
 | Provider times out after charging | `UNKNOWN`, not retried; job-only reconcile refused; `reconcile --operation` resolves job and operation together |
 | Crash after the provider charged, before confirming | Next attempt `UNKNOWN`; provider charged once |
 | Provider charged, but no confirmation reaches the coordinator | `UNKNOWN`, not `COMPLETED` (I8); after `reconcile --operation`, a new job with the same id reuses the confirmation; provider charged once |
+
+The checkpoint scenarios run `task=train` with 2 MiB of state and a save every
+10 of 60 steps, against a coordinator with `--blob-dir`. Besides the outcome
+below, a completed job must report the digest of an uninterrupted run, and
+every digest left in `checkpoints` must exist on disk with its recorded size and
+hash (SQL cannot check that).
+
+| Phase A fault | How injected | Expected outcome |
+| --- | --- | --- |
+| Torn temp write | `crash-mid-put`, `--fault-skip=1` | Partial file only under `tmp/`; next attempt resumes from step 10 |
+| Crash before a commit | `crash-before-commit`, `--fault-skip=1` | Resumes from step 10 |
+| Crash after a commit | `crash-after-commit`, `--fault-skip=1` | Resumes from step 20 |
+| Commit by a stale worker | `pause-before-commit`, SIGCONT after another worker finished | `STALE`, no row from generation 1; the stale task stops |
+| Corrupt newest blob | Worker killed after two saves; one byte flipped | Resumes from the older checkpoint |
+| Both blobs corrupt, or deleted | Same, on both | Starts from step 0, logged |
+| Disk full for a window | `disk-full`, `--fault-skip=1 --fault-count=2` | Saves 2 and 3 skipped and counted; completes on attempt 1 |
+| Reserve reached for a window | `reserve-reached`, same window | Same, and nothing written |
+| Second coordinator | Started on the same schema and directory | Refuses to start; the first keeps working |
+| Unusable worker directory | Marker renamed away | Worker exits 1; job stays `PENDING` with 0 attempts |
+| Coordinator SIGKILL (3 jobs, 2 workers) | After the first checkpoint | All complete after restart |
+| GC racing a commit | Collector with `--test-only-allow-short-gc-grace`, grace 100 ms, interval 10 ms, a save every 5 of 300 steps; `pause-before-commit` holds one commit until its blob is collected | That commit is refused (`ABORTED`), the blob written again and committed; no referenced blob is ever missing |
+| Checkpoint over an unresolved charge | `checkpoint-over-charge` on an external job | Commit rejected as conflict (I13); `UNKNOWN`; 1 charge |
 
 Every scenario, and every PostgreSQL contract test (through
 `StoreHarness::VerifyInvariants`), ends by running
