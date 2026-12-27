@@ -11,6 +11,7 @@
 #include <iostream>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -50,13 +51,20 @@ JobId ParseJobId(const std::string& text) {
   return id;
 }
 
+// The value of an int flag (0 if absent); out of range is a usage error rather
+// than a truncation.
+int IntFlag(const epochflow::Flags& flags, const std::string& name) {
+  const std::int64_t value = flags.GetInt(name, 0);
+  if (!std::in_range<int>(value)) throw std::invalid_argument("--" + name + " is out of range");
+  return static_cast<int>(value);
+}
+
 int Submit(CoordinatorClient& client, const epochflow::Flags& flags) {
   if (!flags.Has("payload")) throw std::invalid_argument("submit requires --payload");
   const std::int64_t count = flags.GetInt("count", 1);
   if (count < 1) throw std::invalid_argument("--count must be >= 1");
   const epochflow::JobSpec spec{flags.GetString("payload", ""),
-                                static_cast<int>(flags.GetInt("max-attempts", 0)),
-                                static_cast<int>(flags.GetInt("stall-limit", 0))};
+                                IntFlag(flags, "max-attempts"), IntFlag(flags, "stall-limit")};
   for (std::int64_t i = 0; i < count; ++i) std::cout << client.Submit(spec) << '\n';
   return 0;
 }

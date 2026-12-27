@@ -50,6 +50,13 @@ mapfile -t ids < <(ctl submit --payload=hello --count=10)
 ctl wait "${ids[@]}" --timeout-ms=20000 || fail "batch did not complete"
 ctl get "${ids[0]}" | grep -qx 'result=processed:hello' || fail "unexpected result"
 
+# A limit that does not fit in int is a usage error, never silently truncated.
+for flag in --max-attempts=4294967297 --stall-limit=4294967297 --stall-limit=-4294967295; do
+  status=0
+  ctl submit --payload=x "$flag" >/dev/null 2>&1 || status=$?
+  [[ $status -eq 2 ]] || fail "submit $flag exited $status, expected 2"
+done
+
 # 2. Graceful shutdown.
 kill -TERM "$w1" "$w2"
 wait "$w1" || fail "worker w1 exited with an error after SIGTERM"
