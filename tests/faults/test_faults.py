@@ -483,6 +483,41 @@ class CheckpointFaultScenarios(unittest.TestCase):
         self.assertEqual(bad_references(c), [])
 
     @with_cluster
+    def test_gc_racing_commit_never_leaves_dangling_ref(self, c):
+        # A grace far below the supported floor, only to provoke the race.
+        c.coordinator_args += ["--blob-gc-interval-ms=10", "--blob-gc-grace-ms=100",
+                               "--test-only-allow-short-gc-grace"]
+        payload = "task=train;steps=300;state_mib=2;checkpoint_every=5;seed=13"
+        start_store_coordinator(c)
+        expected = reference_result(c, payload)
+        [job] = c.submit(payload)
+        start_train_worker(c, "w1", fault="pause-before-commit", skip=1)
+        c.wait_for(lambda: c.state("w1") == "T", "worker to stop before its commit")
+        # Only the first checkpoint is referenced; wait for the other blob to go.
+        [(_, _, first, _)] = checkpoints(c, job)
+        c.wait_for(lambda: set(stored_blobs(c)) == {first}, "the uncommitted blob to be collected")
+        os.kill(c.processes["w1"].pid, signal.SIGCONT)
+
+        dangling = []
+
+        def completed():
+            # A row can be superseded and its blob collected between the query
+            # and the read, so only a digest that is still referenced counts.
+            for problem in bad_references(c):
+                digest = problem.split()[1]
+                if problem in bad_references(c) and c.psql(
+                        f"SELECT 1 FROM checkpoints WHERE digest = decode('{digest}', 'hex')"):
+                    dangling.append(problem)
+            return c.job(job)["state"] == "COMPLETED"
+
+        c.wait_for(completed, "the job to complete")
+        self.assertEqual(dangling, [])
+        self.assert_completed_like_reference(c, job, expected, attempts=1)
+        self.assertRegex(c.log("coordinator"),
+                         f"rejected checkpoint job={job} generation=1 step=10: no ")
+        self.assertRegex(c.log("coordinator"), "deleted_blobs=[1-9]")
+
+    @with_cluster
     def test_no_checkpoint_over_unresolved_charge(self, c):
         start_store_coordinator(c)
         [job] = c.submit(external("charge-ckpt"))
