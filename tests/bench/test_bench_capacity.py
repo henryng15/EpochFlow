@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""Parsing, planning, and aggregation logic of scripts/bench_capacity.py (no
+database, no processes)."""
+
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts"))
+import bench_capacity as cap  # noqa: E402
+import bench_matrix  # noqa: E402
+import epochflow_cluster  # noqa: E402
+
+T = "2026-12-26T12:00:{}Z"
+
+
+def ts(seconds):
+    return cap.parse_ts(T.format(seconds))
+
+
+def acquired(at, job, worker="w1", generation=1):
+    return f"{T.format(at)} worker={worker} acquired job={job} generation={generation} attempt=1"
+
+
+def reported(at, job, status="ACCEPTED", kind="success", worker="w1", generation=1):
+    return (f"{T.format(at)} worker={worker} reported {kind} job={job} "
+            f"generation={generation} status={status}")
+
+
+class LogTest(unittest.TestCase):
+    def test_timestamp_has_millisecond_resolution_and_is_utc(self):
+        self.assertEqual(cap.parse_ts("1970-01-01T00:00:01.250Z"), 1.25)
+        self.assertAlmostEqual(ts("01.500") - ts("00.000"), 1.5)
+
+    def test_lines_are_parsed(self):
+        a = cap.parse_log_line(acquired("00.000", 5))
+        self.assertEqual((a["event"], a["job"], a["generation"], a["worker"]),
+                         ("acquired", 5, 1, "w1"))
+        r = cap.parse_log_line(reported("00.100", 5, status="STALE", kind="failure"))
+        self.assertEqual((r["event"], r["kind"], r["status"]), ("reported", "failure", "STALE"))
+        lost = cap.parse_log_line(
+            f"{T.format('00.200')} worker=w1 lease lost job=5 generation=2; result discarded")
+        self.assertEqual((lost["event"], lost["job"], lost["generation"]), ("lease_lost", 5, 2))
+        self.assertIsNone(cap.parse_log_line(f"{T.format('00.000')} worker=w1 started"))
+        self.assertIsNone(cap.parse_log_line("garbage"))
+
+    def test_window_includes_its_start_and_excludes_its_end(self):
+        events = cap.parse_worker_log("\n".join(
+            [reported("01.999", 1), reported("02.000", 2), reported("09.999", 3),
+             reported("10.000", 4), reported("05.000", 5, status="STALE")]))
+        stats = cap.log_stats(events, ts("02.000"), ts("10.000"))
+        self.assertEqual(stats["completed_in_window"], 2)
+        self.assertEqual(stats["rejected_reports"], 1)
+
+    def test_latency_pairs_acquire_and_report_of_the_same_assignment(self):
+        events = cap.parse_worker_log("\n".join([
+            acquired("01.000", 1),             # before the window, reported inside it
+            acquired("02.000", 2), acquired("02.000", 2, generation=2),
+            reported("02.010", 1), reported("02.030", 2, generation=2),
+            acquired("09.990", 3), reported("10.010", 3),  # reported after the window
+            reported("03.000", 9),             # never acquired: not paired
+        ]))
+        ms = cap.log_stats(events, ts("02.000"), ts("10.000"))["acquired_to_reported_ms"]
+        self.assertEqual(ms, {"p50": 30.0, "p95": 1010.0, "p99": 1010.0})
+
+    def test_problem_lines_are_counted_over_the_whole_log(self):
+        events = cap.parse_worker_log("\n".join([
+            reported("00.000", 1, kind="failure"), reported("00.000", 2, kind="unknown"),
+            reported("00.000", 3, status="CONFLICT"),
+            f"{T.format('00.000')} worker=w1 lease lost job=4 generation=1; result discarded"]))
+        stats = cap.log_stats(events, ts("02.000"), ts("10.000"))
+        self.assertEqual((stats["failures"], stats["rejected_reports"], stats["lease_lost"]),
+                         (2, 1, 1))
+        self.assertEqual(stats["completed_in_window"], 0)
+        self.assertEqual(stats["acquired_to_reported_ms"],
+                         {"p50": None, "p95": None, "p99": None})
+
+    def test_percentile_is_nearest_rank(self):
+        self.assertEqual(cap.percentiles([5, 1, 4, 2, 3]), {"p50": 3, "p95": 5, "p99": 5})
+
+
+class ProcTest(unittest.TestCase):
+    def test_cpu_seconds_from_stat_with_spaces_and_parentheses_in_comm(self):
+        fields = ["S"] + ["0"] * 10 + ["250", "150"] + ["0"] * 20  # fields 3..; 14, 15
+        line = "123 (a ) (weird) name) " + " ".join(fields)
+        self.assertEqual(cap.parse_proc_stat(line, ticks=100), 4.0)
+
+    def test_cgroup_usage(self):
+        self.assertEqual(cap.parse_cpu_stat("usage_usec 35703428\nuser_usec 1\n"), 35703428)
+        self.assertIsNone(cap.parse_cpu_stat("user_usec 1\n"))
+
+
+class BuildTypeTest(unittest.TestCase):
+    def test_read_from_the_cmake_cache_above_bin(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.mkdir(os.path.join(d, "bin"))
+            self.assertEqual(bench_matrix.build_type(os.path.join(d, "bin")), "unknown")
+            with open(os.path.join(d, "CMakeCache.txt"), "w") as f:
+                f.write("FOO:STRING=1\nCMAKE_BUILD_TYPE:STRING=Release\n")
+            self.assertEqual(bench_matrix.build_type(os.path.join(d, "bin")), "Release")
+
+    def test_only_release_runs_unless_debug_is_allowed(self):
+        bench_matrix.require_release("Release", "rel", allow_debug=False)
+        bench_matrix.require_release("Debug", "dev", allow_debug=True)
+        for build in ("Debug", "unknown", ""):
+            with self.assertRaisesRegex(SystemExit, "dev.*--allow-debug"):
+                bench_matrix.require_release(build, "dev", allow_debug=False)
+
+
+class ConfigTest(unittest.TestCase):
+    def test_dsn_keeps_its_spaces_and_memory_means_no_dsn(self):
+        self.assertEqual(cap.parse_config("rel=build/bin,host=h port=1 password=p"),
+                         ("rel", "build/bin", "host=h port=1 password=p"))
+        self.assertEqual(cap.parse_config("mem=build/bin,memory"), ("mem", "build/bin", None))
+
+    def test_dsns_are_redacted_from_the_recorded_command(self):
+        argv = ["run", "--config", "a=bin,host=h password=secret", "--config=b=bin,memory",
+                "--config=c=bin,password=secret"]
+        self.assertEqual(cap.redact_argv(argv),
+                         ["run", "--config", "a=bin,$DSN", "--config=b=bin,memory",
+                          "--config=c=bin,$DSN"])
+
+    def test_libpq_options_are_merged_into_one_keyword(self):
+        build = epochflow_cluster.build_dsn
+        self.assertEqual(build("host=h", "s", None), "host=h options='-csearch_path=s'")
+        self.assertEqual(build("host=h", "s", "-csynchronous_commit=off"),
+                         "host=h options='-csearch_path=s -csynchronous_commit=off'")
+        self.assertEqual(build("host=h", None, "-cfoo=bar"), "host=h options='-cfoo=bar'")
+        self.assertEqual(build("host=h", None, None), "host=h")
+        self.assertIsNone(build(None, None, None))
+
+
+class PlanTest(unittest.TestCase):
+    CONFIGS = [("pg", False), ("mem", True)]
+    TASKS = ["echo", "payment", "payment-naive"]
+
+    def plan(self, seed=1):
+        return cap.plan(self.CONFIGS, self.TASKS, [1, 2], [4, 1], 3, seed)
+
+    def test_memory_configs_use_one_pool_value_recorded_as_none(self):
+        plan = self.plan()
+        self.assertEqual(len(plan), 3 * (2 * 2 * 3) + 3 * (2 * 1 * 3))
+        self.assertEqual(len(set(plan)), len(plan))
+        self.assertEqual({p[3] for p in plan if p[0] == "mem"}, {None})
+        self.assertEqual({p[3] for p in plan if p[0] == "pg"}, {1, 4})
+
+    def test_order_is_seeded_with_paired_tasks_adjacent(self):
+        plan = self.plan()
+        self.assertEqual(plan, self.plan())
+        self.assertNotEqual(plan, self.plan(seed=2))
+        first = set()
+        for i, (c, task, w, p, r) in enumerate(plan):
+            if task != "payment":
+                continue
+            other = (c, "payment-naive", w, p, r)
+            j = plan.index(other)
+            self.assertEqual(abs(i - j), 1)
+            first.add(i < j)
+        self.assertEqual(first, {True, False})  # the order within a pair varies
+
+    def test_resume_skips_successful_rows_and_retries_failed_ones(self):
+        plan = [("pg", "echo", 1, 1, 1), ("pg", "echo", 2, 1, 1), ("mem", "echo", 1, None, 1)]
+        done = [row(), row(workers=2, error="boom"), row(config="mem", pool=None)]
+        self.assertEqual(cap.pending(plan, done), [("pg", "echo", 2, 1, 1)])
+
+
+def row(config="pg", task="echo", workers=1, pool=1, rep=1, tput=100.0, **extra):
+    base = {"config": config, "task": task, "workers": workers, "pool": pool, "rep": rep,
+            "throughput_jobs_per_s": tput, "backlog_exhausted": False,
+            "invariant_violations": 0, "duplicate_ledger_entries": 0, "retries": 0,
+            "lease_expirations": 0, "rejected_reports": 0,
+            "acquired_to_reported_ms": {"p50": 1.0, "p95": 2.0, "p99": 3.0},
+            "cpu_cores": {"coordinator": 0.5, "workers": 0.25, "postgres": None},
+            "pg": {"commits_per_wal_sync": 2.0}}
+    base.update(extra)
+    return base
+
+
+class AggregateTest(unittest.TestCase):
+    def test_exhausted_and_incorrect_runs_are_excluded_from_statistics(self):
+        rows = [row(rep=1, tput=10.0), row(rep=2, tput=999.0, backlog_exhausted=True),
+                row(rep=3, tput=999.0, invariant_violations=1),
+                row(rep=4, tput=999.0, duplicate_ledger_entries=2),
+                row(rep=5, tput=30.0, invariant_violations=None, duplicate_ledger_entries=None)]
+        self.assertEqual([r["rep"] for r in cap.included(rows)], [1, 5])
+        cell = cap.summarize(rows)[("pg", "echo", 1, 1)]
+        self.assertEqual((cell["n"], cell["median"], cell["min"], cell["max"]),
+                         (2, 20.0, 10.0, 30.0))
+
+    def test_overloaded_runs_are_excluded_from_statistics(self):
+        # No chaos: any of these means the system was loaded past its lease.
+        rows = [row(rep=1), row(rep=2, retries=1), row(rep=3, lease_expirations=1),
+                row(rep=4, rejected_reports=1), row(rep=5, lease_lost=1)]
+        self.assertEqual([r["rep"] for r in cap.included(rows)], [1])
+
+    def test_duplicates_are_expected_from_the_naive_mode(self):
+        self.assertEqual(len(cap.included([row(task="payment-naive",
+                                               duplicate_ledger_entries=2)])), 1)
+
+    def test_paired_ratio_uses_only_complete_included_pairs(self):
+        rows = [row(task="payment", rep=1, tput=30.0),
+                row(task="payment-naive", rep=1, tput=20.0, duplicate_ledger_entries=3),
+                row(task="payment", rep=2, tput=10.0),
+                row(task="payment-naive", rep=2, tput=20.0),
+                row(task="payment", rep=3, tput=10.0),  # naive missing
+                row(task="payment", rep=4, tput=10.0),
+                row(task="payment-naive", rep=4, tput=20.0, backlog_exhausted=True)]
+        cell = cap.paired(rows)[("pg", 1, 1)]
+        self.assertEqual((cell["pairs"], cell["median"], cell["min"], cell["max"]),
+                         (2, 1.0, 0.5, 1.5))
+        self.assertEqual((cell["duplicates"], cell["naive_duplicates"]), (0, 3))
+
+    def test_report(self):
+        rows = [row(rep=1, tput=100.4), row(rep=2, error="timed out"),
+                row(task="payment", tput=30.0), row(task="payment-naive", tput=20.0),
+                row(workers=2, backlog_exhausted=True,
+                    wait_events=[{"state": "active", "wait": "IO:WalSync", "samples": 3},
+                                 {"state": "idle", "wait": "Client:ClientRead", "samples": 1}],
+                    top_statements=[{"query": "UPDATE jobs\n SET a | b", "calls": 5,
+                                     "total_exec_time": 12.0, "mean_exec_time": 2.4}])]
+        planned = [["pg", "echo", 1, 1, 1], ["pg", "echo", 1, 1, 2], ["pg", "echo", 2, 1, 1],
+                   ["pg", "payment", 1, 1, 1], ["pg", "payment-naive", 1, 1, 1]]
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "raw.jsonl"), "w") as f:
+                f.writelines(json.dumps(r) + "\n" for r in rows)
+            with open(os.path.join(d, "environment.json"), "w") as f:
+                json.dump({"command": "cmd", "git": "abc", "planned": planned,
+                           "parameters": {"reps": 2, "warmup_s": 2, "measure_s": 8},
+                           "configs": {"pg": {"build_type": "Release", "store": "postgres",
+                                              "server_version": "16.15",
+                                              "settings": {"fsync": "on"}}}}, f)
+            report = cap.render(d)
+        for text in ("this machine only", "Release", "fsync=on", "16.15",
+                     # planned, complete, failed, incorrect, overloaded, exhausted
+                     "| pg | echo | 3 | 2 | 1 | 0 | 0 | 1 |",
+                     "| 1 | 100 (n=1) |", "1.50", "IO:WalSync", "75.0%",
+                     "UPDATE jobs SET a \\| b", "pg echo workers=2 pool=1 rep=1: backlog"):
+            self.assertIn(text, report)
+
+
+if __name__ == "__main__":
+    unittest.main()

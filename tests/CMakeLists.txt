@@ -83,3 +83,12 @@ add_test(NAME bench.matrix_smoke
   COMMAND sh -c "[ -n \"$EPOCHFLOW_DSN\" ] || exit 77; out='${CMAKE_CURRENT_BINARY_DIR}/bench-matrix-smoke'; rm -rf \"$out\" && python3 '${PROJECT_SOURCE_DIR}/scripts/bench_matrix.py' run --bin '${PROJECT_BINARY_DIR}/bin' --dsn \"$EPOCHFLOW_DSN\" --out \"$out\" --seeds 1 --workers 2 --jobs 30 --allow-debug && python3 '${PROJECT_SOURCE_DIR}/scripts/bench_matrix.py' aggregate --out \"$out\" && grep -q '| 2 | 30 | epochflow | 1 | 0 | 0 |' \"$out/summary.md\"")
 set_tests_properties(bench.matrix_smoke PROPERTIES LABELS "bench;db" TIMEOUT 300 SKIP_RETURN_CODE 77)
 
+# Capacity benchmark: parsing, plan, and aggregation logic (no database), then
+# a short run against PostgreSQL and the in-memory store. The grep requires
+# every run to complete and the PostgreSQL ones to pass the correctness checks.
+add_test(NAME bench.capacity_logic
+  COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/bench/test_bench_capacity.py")
+set_tests_properties(bench.capacity_logic PROPERTIES LABELS "bench")
+add_test(NAME bench.capacity_smoke
+  COMMAND sh -c "[ -n \"$EPOCHFLOW_DSN\" ] || exit 77; out='${CMAKE_CURRENT_BINARY_DIR}/bench-capacity-smoke'; rm -rf \"$out\" && python3 '${PROJECT_SOURCE_DIR}/scripts/bench_capacity.py' run --config \"dev=${PROJECT_BINARY_DIR}/bin,$EPOCHFLOW_DSN\" --config 'mem=${PROJECT_BINARY_DIR}/bin,memory' --tasks echo,payment --workers 2 --pool 2 --reps 1 --warmup-s 1 --measure-s 2 --backlog 3000 --allow-debug --out \"$out\" && python3 '${PROJECT_SOURCE_DIR}/scripts/bench_capacity.py' aggregate --out \"$out\" && for row in 'dev | echo | 1 | 1 | 0 | 0' 'dev | payment | 1 | 1 | 0 | 0' 'mem | echo | 1 | 1 | 0' 'mem | payment | 1 | 1 | 0'; do grep -q \"| $row |\" \"$out/summary.md\" || exit 1; done")
+set_tests_properties(bench.capacity_smoke PROPERTIES LABELS "bench;db" TIMEOUT 300 SKIP_RETURN_CODE 77)

@@ -18,27 +18,44 @@ CHECKER = os.path.join(REPO, "scripts", "check-invariants.sql")
 TIMEOUT_S = 30
 
 
+def build_dsn(base, schema, pg_options):
+    """`base` plus the schema's search_path and `pg_options` ("-cname=value ...")
+    in ONE options keyword: libpq keeps only the last duplicate keyword."""
+    opts = [f"-csearch_path={schema}"] if schema else []
+    if pg_options:
+        opts.append(pg_options)
+    return f"{base} options='{' '.join(opts)}'" if opts else base
+
+
 class Cluster:
-    """One coordinator, its workers, a private schema, and a provider log."""
+    """One coordinator, its workers, a private schema, and a provider log.
+
+    With dsn=None the coordinator keeps state in memory: there is no schema,
+    and psql() and violations() are unusable."""
 
     _counter = 0
 
-    def __init__(self, bin_dir, dsn, prefix="cluster", lease_ms=1500, reclaim_ms=100):
+    def __init__(self, bin_dir, dsn, prefix="cluster", lease_ms=1500, reclaim_ms=100,
+                 pool_size=None, pg_options=None, coordinator_args=()):
         Cluster._counter += 1
         self.bin = bin_dir
         self.base_dsn = dsn
         self.lease_ms = lease_ms
         self.reclaim_ms = reclaim_ms
-        self.schema = f"{prefix}_{os.getpid()}_{Cluster._counter}"
+        self.schema = f"{prefix}_{os.getpid()}_{Cluster._counter}" if dsn else None
+        self.coordinator_args = list(coordinator_args)
+        if pool_size is not None:
+            self.coordinator_args.append(f"--db-pool-size={pool_size}")
         self.dir = tempfile.mkdtemp(prefix="epochflow-faults-")
         self.provider_log = os.path.join(self.dir, "provider.log")
-        self.dsn = f"{dsn} options='-csearch_path={self.schema}'"
+        self.dsn = build_dsn(dsn, self.schema, pg_options) if dsn else None
         self.processes = {}
         self.retired = []  # replaced worker processes, still to be reaped
         self.files = []
         self.coordinator = None
         self.address = None
-        self.psql(f"CREATE SCHEMA {self.schema}", dsn=dsn)
+        if dsn:
+            self.psql(f"CREATE SCHEMA {self.schema}", dsn=dsn)
 
     # --- processes -------------------------------------------------------
 
@@ -53,8 +70,10 @@ class Cluster:
 
     def start_coordinator(self, listen="127.0.0.1:0"):
         self.coordinator = subprocess.Popen(
-            [f"{self.bin}/epochflow-coordinator", f"--listen={listen}", f"--dsn={self.dsn}",
-             f"--lease-ms={self.lease_ms}", f"--reclaim-interval-ms={self.reclaim_ms}"],
+            [f"{self.bin}/epochflow-coordinator", f"--listen={listen}",
+             *([f"--dsn={self.dsn}"] if self.dsn else []),
+             f"--lease-ms={self.lease_ms}", f"--reclaim-interval-ms={self.reclaim_ms}",
+             *self.coordinator_args],
             stdout=self.open("coordinator.out", "w"), stderr=self.open("coordinator.log", "a"))
         self.wait_for(lambda: "listening on" in self.read("coordinator.out"),
                       "coordinator to listen")
@@ -96,7 +115,8 @@ class Cluster:
             p.wait()
         for f in self.files:
             f.close()
-        self.psql(f"DROP SCHEMA IF EXISTS {self.schema} CASCADE", dsn=self.base_dsn)
+        if self.base_dsn:
+            self.psql(f"DROP SCHEMA IF EXISTS {self.schema} CASCADE", dsn=self.base_dsn)
         shutil.rmtree(self.dir, ignore_errors=True)
 
     def logs(self):
