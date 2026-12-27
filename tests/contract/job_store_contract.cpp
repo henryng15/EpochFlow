@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 namespace epochflow::testing {
@@ -1141,6 +1142,56 @@ TEST_P(JobStoreContractTest, AssignmentWithoutCheckpointsIsEmpty) {
   EXPECT_TRUE(first->checkpoints.empty());
   Expire(harness());
   EXPECT_TRUE(store().Acquire("w2", kLease)->checkpoints.empty());
+}
+
+// --- Pruning and references (I11) ---------------------------------------------
+
+TEST_P(JobStoreContractTest, PruneRemovesOnlyTerminalCheckpoints) {
+  for (int i = 0; i < 5; ++i) store().Submit(Spec("a"));
+  std::vector<Assignment> jobs;
+  for (int i = 0; i < 5; ++i) jobs.push_back(*store().Acquire("w", kLease));
+  // Job i saves at step i + 1, so every job has its own digest.
+  for (int i = 0; i < 5; ++i) {
+    ASSERT_EQ(Commit(store(), jobs[i], i + 1), CommitStatus::kAccepted);
+  }
+  const auto& [completed, failed, unknown, pending, running] =
+      std::tie(jobs[0], jobs[1], jobs[2], jobs[3], jobs[4]);
+  ASSERT_EQ(store().Complete(completed.job_id, completed.generation, "ok"),
+            CommitStatus::kAccepted);
+  ASSERT_EQ(store().Fail(failed.job_id, failed.generation, "boom", false),
+            CommitStatus::kAccepted);
+  ASSERT_EQ(store().MarkUnknown(unknown.job_id, unknown.generation, "?"),
+            CommitStatus::kAccepted);
+  ASSERT_EQ(store().Fail(pending.job_id, pending.generation, "again", true),
+            CommitStatus::kAccepted);
+  ASSERT_EQ(store().ReferencedDigests().size(), 5u);
+
+  EXPECT_EQ(store().PruneTerminalCheckpoints(), 2u);
+
+  EXPECT_EQ(store().ReferencedDigests(),
+            (std::set<CheckpointDigest>{DigestOf(3), DigestOf(4), DigestOf(5)}));
+  EXPECT_EQ(store().PruneTerminalCheckpoints(), 0u);
+  // The re-queued job still resumes from its checkpoint.
+  EXPECT_EQ(store().Acquire("w2", kLease)->checkpoints.size(), 1u);
+  // Reconciling makes the UNKNOWN job terminal, so the next pass takes its row.
+  ASSERT_EQ(store().Reconcile(unknown.job_id, JobState::kFailed, "no"), CommitStatus::kAccepted);
+  EXPECT_EQ(store().PruneTerminalCheckpoints(), 1u);
+  EXPECT_EQ(store().ReferencedDigests(),
+            (std::set<CheckpointDigest>{DigestOf(4), DigestOf(5)}));
+}
+
+TEST_P(JobStoreContractTest, SharedDigestStaysReferenced) {
+  store().Submit(Spec("a"));
+  store().Submit(Spec("b"));
+  const auto a = store().Acquire("w1", kLease);
+  const auto b = store().Acquire("w2", kLease);
+  ASSERT_EQ(Commit(store(), *a, 10), CommitStatus::kAccepted);
+  ASSERT_EQ(Commit(store(), *b, 10), CommitStatus::kAccepted);
+  ASSERT_EQ(store().Complete(a->job_id, a->generation, "ok"), CommitStatus::kAccepted);
+
+  EXPECT_EQ(store().PruneTerminalCheckpoints(), 1u);
+
+  EXPECT_EQ(store().ReferencedDigests(), (std::set<CheckpointDigest>{DigestOf(10)}));
 }
 
 }  // namespace

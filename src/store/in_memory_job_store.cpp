@@ -321,6 +321,27 @@ CommitStatus InMemoryJobStore::CommitCheckpoint(JobId id, Generation generation,
   return CommitStatus::kAccepted;
 }
 
+std::size_t InMemoryJobStore::PruneTerminalCheckpoints() {
+  std::lock_guard lock(mu_);
+  std::size_t removed = 0;
+  std::erase_if(checkpoints_, [&](const auto& entry) {
+    const JobState state = jobs_.at(entry.first).state;
+    if (state != JobState::kCompleted && state != JobState::kFailed) return false;
+    removed += entry.second.size();
+    return true;
+  });
+  return removed;
+}
+
+std::set<CheckpointDigest> InMemoryJobStore::ReferencedDigests() const {
+  std::lock_guard lock(mu_);
+  std::set<CheckpointDigest> digests;
+  for (const auto& [id, rows] : checkpoints_) {
+    for (const CheckpointRef& c : rows) digests.insert(c.digest);
+  }
+  return digests;
+}
+
 std::size_t InMemoryJobStore::ReclaimExpired() {
   std::lock_guard lock(mu_);
   const TimePoint now = clock_.Now();

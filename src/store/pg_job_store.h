@@ -3,6 +3,7 @@
 #include "core/job_store.h"
 #include "store/pg_connection_pool.h"
 
+#include <set>
 #include <string>
 
 namespace epochflow {
@@ -54,6 +55,8 @@ class PgJobStore final : public JobStore {
                                  const std::string& evidence) override;
   CommitStatus CommitCheckpoint(JobId id, Generation generation, std::int64_t step,
                                 const CheckpointDigest& digest, std::int64_t size_bytes) override;
+  std::size_t PruneTerminalCheckpoints() override;
+  std::set<CheckpointDigest> ReferencedDigests() const override;
   std::size_t ReclaimExpired() override;
 
  private:

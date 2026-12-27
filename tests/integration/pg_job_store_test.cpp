@@ -742,6 +742,27 @@ TEST_F(PgJobStoreTest, MigrationFiveKeepsExistingRows) {
   EXPECT_EQ(InvariantViolations(Dsn()), std::vector<std::string>{});
 }
 
+TEST_F(PgJobStoreTest, InvariantCheckerPassesAfterPruning) {
+  MigrateDatabase(Dsn());
+  PgJobStore store{Dsn()};
+  const JobId done = store.Submit({"done", 3});
+  const JobId live = store.Submit({"live", 3});
+  for (const JobId id : {done, live}) {
+    const auto a = store.Acquire("w", seconds{30});
+    ASSERT_EQ(a->job_id, id);
+    ASSERT_EQ(store.CommitCheckpoint(id, a->generation, 10, kDigest, 100),
+              CommitStatus::kAccepted);
+  }
+  ASSERT_EQ(store.Complete(done, 1, "ok"), CommitStatus::kAccepted);
+
+  EXPECT_EQ(store.PruneTerminalCheckpoints(), 1u);
+
+  EXPECT_EQ(store.ReferencedDigests(), (std::set<CheckpointDigest>{kDigest}));
+  // The progress mark outlives the pruned rows.
+  EXPECT_EQ(store.Get(done)->progress_step, 10);
+  EXPECT_EQ(InvariantViolations(Dsn()), std::vector<std::string>{});
+}
+
 TEST_F(PgJobStoreTest, InvariantCheckerReportsCheckpointViolations) {
   MigrateDatabase(Dsn());
   PgJobStore store{Dsn()};

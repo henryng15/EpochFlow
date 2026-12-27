@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <optional>
+#include <set>
 #include <string>
 
 namespace epochflow {
@@ -157,6 +158,22 @@ class JobStore {
   virtual CommitStatus CommitCheckpoint(JobId id, Generation generation, std::int64_t step,
                                         const CheckpointDigest& digest,
                                         std::int64_t size_bytes) = 0;
+
+  // Removes the checkpoint references of every COMPLETED and FAILED job and
+  // returns how many were removed. Those states are final (invariant I7) and
+  // admit no further commit, so nothing can need the removed rows again. Every
+  // other job keeps its rows, UNKNOWN included until it is reconciled. Safe to
+  // call at any time without a lock: a job that becomes terminal during the call
+  // may be left for the next one. Blobs are not touched.
+  virtual std::size_t PruneTerminalCheckpoints() = 0;
+
+  // The distinct digests of all checkpoint references currently stored, whatever
+  // the job's state. The result is one consistent read: it includes every
+  // CommitCheckpoint that returned before this call started, and may or may not
+  // include one running concurrently. A caller that deletes unlisted blobs must
+  // therefore keep commits out from before this call until the deletion is done
+  // (the GC gate, invariant I11); the store does not do that for it.
+  virtual std::set<CheckpointDigest> ReferencedDigests() const = 0;
 
   // Recovers every RUNNING job whose lease deadline is strictly in the past:
   // PENDING if attempts remain, otherwise FAILED, or UNKNOWN if the job owns a

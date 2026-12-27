@@ -50,6 +50,10 @@ class ForwardingJobStore : public JobStore {
                                 const CheckpointDigest& digest, std::int64_t size) override {
     return inner_.CommitCheckpoint(id, g, step, digest, size);
   }
+  std::size_t PruneTerminalCheckpoints() override { return inner_.PruneTerminalCheckpoints(); }
+  std::set<CheckpointDigest> ReferencedDigests() const override {
+    return inner_.ReferencedDigests();
+  }
   std::size_t ReclaimExpired() override { return inner_.ReclaimExpired(); }
 
  protected:

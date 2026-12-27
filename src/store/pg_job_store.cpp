@@ -162,6 +162,14 @@ constexpr std::string_view kRaiseProgressSql =
     "UPDATE jobs SET progress_step = $2, progress_generation = $3, updated_at = now() "
     "WHERE job_id = $1 AND (progress_step IS NULL OR progress_step < $2)";
 
+// One statement, no job lock: terminal states are final (I7), so a job seen as
+// terminal can gain no row afterwards.
+constexpr std::string_view kPruneTerminalSql =
+    "DELETE FROM checkpoints c USING jobs j "
+    "WHERE c.job_id = j.job_id AND j.state IN ('COMPLETED', 'FAILED')";
+
+constexpr std::string_view kReferencedDigestsSql = "SELECT DISTINCT digest FROM checkpoints";
+
 #undef EPOCHFLOW_NO_UNRESOLVED_EXTERNAL
 #undef EPOCHFLOW_CURRENT_ASSIGNMENT
 
@@ -169,6 +177,13 @@ TimePoint FromMicros(std::int64_t us) { return TimePoint{std::chrono::microsecon
 
 std::string ToString(const pqxx::bytes& b) {
   return std::string(reinterpret_cast<const char*>(b.data()), b.size());
+}
+
+CheckpointDigest ToDigest(const pqxx::field_ref& f) {
+  CheckpointDigest digest{};
+  const auto bytes = f.as<pqxx::bytes>();  // 32 bytes by CHECK
+  std::memcpy(digest.data(), bytes.data(), digest.size());
+  return digest;
 }
 
 JobState ParseState(std::string_view s) {
@@ -298,10 +313,9 @@ std::optional<Assignment> PgJobStore::Acquire(const WorkerId& worker, Duration l
   if (!r[5].is_null()) {
     // The claim still holds the job row, so no commit can interleave.
     for (const pqxx::row_ref c : tx.exec(kCheckpointRefsSql, pqxx::params{assignment.job_id})) {
-      CheckpointRef ref{c[0].as<std::int64_t>(), c[1].as<Generation>(), {}, c[3].as<std::int64_t>()};
-      const auto digest = c[2].as<pqxx::bytes>();  // 32 bytes by CHECK
-      std::memcpy(ref.digest.data(), digest.data(), ref.digest.size());
-      assignment.checkpoints.push_back(ref);
+      assignment.checkpoints.push_back(
+          {c[0].as<std::int64_t>(), c[1].as<Generation>(), ToDigest(c[2]),
+           c[3].as<std::int64_t>()});
     }
   }
   tx.commit();
@@ -612,6 +626,24 @@ CommitStatus PgJobStore::CommitCheckpoint(JobId id, Generation generation, std::
   tx.exec(kRaiseProgressSql, pqxx::params{id, step, generation});
   tx.commit();
   return CommitStatus::kAccepted;
+}
+
+std::size_t PgJobStore::PruneTerminalCheckpoints() {
+  auto conn = pool_.Acquire();
+  pqxx::work tx{*conn};
+  const auto removed = tx.exec(kPruneTerminalSql).affected_rows();
+  tx.commit();
+  return static_cast<std::size_t>(removed);
+}
+
+std::set<CheckpointDigest> PgJobStore::ReferencedDigests() const {
+  auto conn = pool_.Acquire();
+  pqxx::read_transaction tx{*conn};
+  std::set<CheckpointDigest> digests;
+  for (const pqxx::row_ref r : tx.exec(kReferencedDigestsSql)) {
+    digests.insert(ToDigest(r[0]));
+  }
+  return digests;
 }
 
 std::size_t PgJobStore::ReclaimExpired() {
