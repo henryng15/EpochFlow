@@ -8,7 +8,7 @@ Hand-drawn-style diagrams used by the README and `docs/architecture.md`. Each
 | Source | Shows |
 | --- | --- |
 | `job-execution-example.d2` | A concrete payment job from submission through leased execution and completion |
-| `architecture.d2` | Processes, data flow, and where each guarantee is enforced |
+| `architecture.d2` | Current processes, stores and data flow (colours show what Phase A changed) |
 | `coordinator-flow.d2` | A worker claim through the coordinator and PostgreSQL |
 | `concurrent-claim.d2` | Two workers competing for one pending job |
 | `coordinator-restart.d2` | Durable job state through a coordinator restart |
@@ -22,22 +22,22 @@ Hand-drawn-style diagrams used by the README and `docs/architecture.md`. Each
 | `external-summary.d2` | A compact external effect path for the README |
 | `roadmap.d2` | Version 1 milestones and Phase 2 |
 | `evolution-0-current.d2` | Architecture before Phase A, with the limitations Phases A and B address |
-| `evolution-1-phase-a.d2` | Proposed: checkpoints and resumable execution |
+| `evolution-1-phase-a.d2` | Phase A: checkpoints and resumable execution |
 | `evolution-2-phase-b.d2` | Proposed: process isolation and enforced cancellation, on top of Phase A |
-| `evolution-3-final.d2` | Proposed: end-to-end processes, protocols and data stores |
-| `flow-checkpoint-recovery.d2` | Proposed: checkpoint, worker death, verified resume |
-| `flow-stale-worker-rejection.d2` | Proposed: stale checkpoint, ledger and completion requests rejected |
+| `evolution-3-final.d2` | End-to-end processes, protocols and data stores; Phase B parts proposed |
+| `flow-checkpoint-recovery.d2` | Checkpoint, worker death, verified resume |
+| `flow-stale-worker-rejection.d2` | Stale checkpoint, ledger and completion requests rejected |
 | `flow-process-isolation.d2` | Proposed: one job in an isolated task process (process group, rlimits; no namespaces or seccomp) |
 | `flow-cancellation.d2` | Proposed: lease loss to cooperative stop, process group kill and reap |
 | `flow-crash-recovery.d2` | Proposed: task crash or allocation failure, failure report, resume |
 
-The `evolution-*.d2` diagrams and the proposed `flow-*.d2` diagrams share one
-style, [lib/evolution-style.d2](lib/evolution-style.d2), which holds the classes
-and the legend: blue is existing, orange modified, green new, a dashed border or
-line marks something proposed (not yet implemented), and red marks a failure
-path or limitation. Colours are relative to today, except in
-`evolution-2-phase-b.d2`, where they are relative to Phase A, so blue dashed
-means "planned in Phase A, unchanged by Phase B".
+`architecture.d2`, the `evolution-*.d2` diagrams and the `flow-*.d2` diagrams
+share one style, [lib/evolution-style.d2](lib/evolution-style.d2), which holds
+the classes and the legend: blue is existing, orange modified, green new, a
+dashed border or line marks something proposed (not yet implemented; solid means
+in the code), and red marks a failure path or limitation. Colours are relative
+to the architecture before Phase A, except in `evolution-2-phase-b.d2`, where
+they are relative to Phase A.
 
 ## Prerequisites
 

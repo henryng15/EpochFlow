@@ -1,17 +1,24 @@
-# Distributed deployment with PostgreSQL. Render: scripts/render-diagrams.sh
-vars: {d2-config: {layout-engine: elk}}
+# Current architecture: distributed deployment with PostgreSQL and the artifact
+# directory. Colours show what Phase A changed; see lib/evolution-style.d2.
+# Render: scripts/render-diagrams.sh
+...@lib/evolution-style
 direction: right
-cli: "A · Client\nepochflowctl" {style.fill: "#e7f5ff"}
-coord: "B · Coordinator\ngRPC + reclaimer" {style.fill: "#e7f5ff"; icon: https://icons.terrastruct.com/dev%2Fcplusplus.svg}
-db: "C · PostgreSQL\njobs · effects" {shape: cylinder; icon: https://icons.terrastruct.com/dev%2Fpostgresql.svg}
+cli: "A · Client\nepochflowctl" {class: existing}
+coord: "B · Coordinator\ngRPC + reclaimer\n+ blob GC" {class: modified; icon: https://icons.terrastruct.com/dev%2Fcplusplus.svg}
+db: "C · PostgreSQL\njobs · effects\n+ checkpoint refs" {class: [store; modified]; icon: https://icons.terrastruct.com/dev%2Fpostgresql.svg}
 workers: "D · Worker processes" {
+  class: process-mod
   direction: down
-  w1: "Worker w1" {icon: https://icons.terrastruct.com/dev%2Fcplusplus.svg}
-  w2: "Worker w2" {icon: https://icons.terrastruct.com/dev%2Fcplusplus.svg}
+  w1: "Worker w1" {class: modified; icon: https://icons.terrastruct.com/dev%2Fcplusplus.svg}
+  w2: "Worker w2" {class: modified; icon: https://icons.terrastruct.com/dev%2Fcplusplus.svg}
 }
-provider: "E · Provider simulator\n(file log)" {style.fill: "#fff3bf"}
-cli -> coord: "submit / get\ngRPC"
-workers.w1 -> coord: "poll / report\ngRPC"
-workers.w2 -> coord: "gRPC"
-coord -> db: "read / write"
-workers.w1 -> provider: "external task"
+provider: "E · Provider simulator\n(file log)" {class: existing}
+vol: "F · Artifact directory\ncheckpoint blobs\n(--blob-dir)" {class: [directory; new]}
+cli -> coord: "submit / get\ngRPC" {class: call}
+workers.w1 -> coord: "poll / report,\nCommitCheckpoint\ngRPC" {class: call-mod}
+workers.w2 -> coord: "gRPC" {class: call-mod}
+coord -> db: "read / write" {class: call-mod}
+workers.w1 -> provider: "external task" {class: call}
+workers.w1 -> vol: "write / read blobs" {class: call-new}
+workers.w2 -> vol {class: call-new}
+coord -> vol: "check, collect" {class: call-new}

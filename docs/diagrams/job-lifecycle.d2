@@ -9,8 +9,8 @@ unknown: UNKNOWN {shape: oval; style.fill: "#fff3bf"}
 
 pending -> running: "acquire\n(generation + 1, lease)"
 running -> completed: "complete\n(current generation only)"
-running -> pending: "retryable failure or\nexpired lease, attempts left"
-running -> failed: "non-retryable failure,\nno attempts left"
+running -> pending: "retryable failure or expired lease,\nwithin both retry limits"
+running -> failed: "non-retryable failure, no attempts\nleft, or stall limit reached"
 running -> unknown: "external effect\nnot confirmed"
 unknown -> completed: "operator reconcile\n(job + operation)"
 unknown -> failed: "operator reconcile\n(no charge at provider)"
