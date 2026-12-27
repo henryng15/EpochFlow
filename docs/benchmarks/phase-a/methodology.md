@@ -5,8 +5,8 @@
 Defines, before any measured run, how Phase A measures the cost and benefit of
 checkpointing and checks correctness under faults, and fixes the acceptance
 criteria. Results will go in `summary.md`; after the first measured run this
-page changes only through a dated amendment at the end. Status: **thresholds
-accepted 2026-12-27**, to be frozen by committing this page before any run.
+page changes only through a dated amendment at the end. Status: **frozen
+2026-12-27** (thresholds accepted and committed before any Phase A run).
 Nothing has been measured.
 
 ## Context and terminology
