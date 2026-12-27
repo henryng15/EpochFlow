@@ -325,9 +325,8 @@ the identity is random per process, so every start needs a new directory.
 a session-mode pooler. PgBouncer transaction or statement pooling does not keep
 a session, so the advisory lock would not stay with the coordinator. Neither
 `idle_session_timeout` nor a NAT or firewall idle timeout may end the lock
-session: the session is idle between commits, and the lock is only checked when
-a commit arrives (until garbage collection adds a periodic check), so meanwhile
-another coordinator could take it.
+session: it is idle between commits and collection cycles, the only times the
+lock is checked, so meanwhile another coordinator could take it.
 
 **Lock connection limits.** The coordinator appends these to the DSN for the
 lock connection only; they override the same settings in the DSN.
@@ -347,10 +346,10 @@ clears it.
 
 **Lost lock session** (server restart, terminated backend, network loss). The
 coordinator checks the session with a round trip before every
-`CommitCheckpoint`. The commit that finds it lost is answered `UNAVAILABLE`;
-each later commit reconnects and tries the lock again, and commits stay
-`UNAVAILABLE` until that succeeds. There is no background retry. Planned garbage
-collection must not run while the lock is not held.
+`CommitCheckpoint` and in every collection cycle. A commit that finds it lost is
+answered `UNAVAILABLE`; each later commit or cycle reconnects and tries the lock
+again, and commits stay `UNAVAILABLE` and nothing is deleted until that
+succeeds.
 
 **Residual risks.**
 
@@ -359,14 +358,15 @@ collection must not run while the lock is not held.
   correct.
 - A physical copy of a database cluster (restored base backup, promoted replica)
   keeps the same identity, so a copy pointed at the original's directory is not
-  detected. Once garbage collection exists, one could delete the other's blobs
+  detected. Garbage collection of one can delete the other's blobs
   (recomputation, not wrong results).
 - The lock key is a 32-bit hash of the schema name. Two schemas of one database
   whose names collide (about 1 in 2^32 per pair) share a lock, so the second
   coordinator is refused although the directories differ. Rename one schema.
 - The lock can be lost between the check and the end of a commit. Another
-  coordinator could then take it; only the planned collection grace period
-  protects the blob in that window.
+  coordinator could then take it; only the collection grace period protects the
+  blob in that window. Likewise a session lost after the collector's last check
+  does not stop the unlinks of that cycle.
 
 ### Job payloads
 
