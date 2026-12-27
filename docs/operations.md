@@ -236,8 +236,8 @@ job stopped by the stall limit while it still had attempts says `stall limit
 reached, attempts without progress: N` in `error`, after the failure reason or
 `lease expired`.
 To give long jobs room for interruptions, submit a larger `--max-attempts` with
-a small `--stall-limit`. No shipped task commits checkpoints yet, so today every attempt
-counts as stalled.
+a small `--stall-limit`. Only `task=train` with `checkpoint_every > 0` commits
+checkpoints, so for every other task each interrupted attempt counts as stalled.
 
 ### Artifact free-space reserve
 
