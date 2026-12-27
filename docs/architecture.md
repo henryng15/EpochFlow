@@ -31,7 +31,9 @@ owns an artifact directory (one coordinator per schema, I11) and records
 Workers with `--blob-dir` save checkpoints of `task=train`
 and resume from them ([data flow](#checkpoint-save-and-resume)). The Compose
 deployment shares the directory as a named volume
-([operations](operations.md#docker-compose)). Nothing collects blobs yet.
+([operations](operations.md#docker-compose)). The coordinator also collects unreferenced
+blobs behind a gate that commits hold shared
+([operations](operations.md#artifact-garbage-collection)).
 
 ### Diagram walkthrough
 
@@ -215,6 +217,7 @@ See [invariants.md](invariants.md).
 | `src/worker/lease_keeper.*` | Background lease renewal with lost-lease signal |
 | `src/worker/work_source.h`, `src/worker/worker.*` | Worker loop over a `WorkSource`; report retries |
 | `src/coordinator/reclaimer.*` | Periodic expired-lease recovery |
+| `src/coordinator/blob_gc.*`, `src/coordinator/gc_gate.*` | Periodic artifact garbage collection; the gate between it and checkpoint commits |
 | `src/coordinator/coordinator*.*` | gRPC service and server |
 | `src/client/coordinator_client.*` | gRPC client (`WorkSource`) |
 | `src/rpc/convert.*` | Wire conversion and status mapping |
@@ -284,7 +287,7 @@ All processes, the protocols between them, and the data stores after both phases
 - [ADR 0004: PostgreSQL job store](decisions/0004-postgresql-job-store.md)
 - [ADR 0005: idempotent operations and UNKNOWN outcomes](decisions/0005-idempotent-operations-and-unknown-outcomes.md)
 - [ADR 0006: operation-level reconciliation](decisions/0006-operation-level-reconciliation.md)
-- [ADR 0007: content-addressed artifact store](decisions/0007-content-addressed-artifact-store.md) (Phase A, accepted; blob store, coordinator check and worker saving implemented, worker loading implemented, collection planned)
+- [ADR 0007: content-addressed artifact store](decisions/0007-content-addressed-artifact-store.md) (Phase A, accepted; blob store, coordinator check and worker saving implemented, worker loading and collection implemented)
 - [ADR 0008: generation-fenced checkpoints](decisions/0008-generation-fenced-checkpoints.md) (Phase A, accepted; storage, RPC worker saving and resume implemented)
 - [ADR 0009: progress-aware bounded retries](decisions/0009-progress-aware-bounded-retries.md) (Phase A, accepted, not yet implemented)
 - [ADR 0010](decisions/0010-process-per-task-supervisor.md), [0011](decisions/0011-task-ipc-and-fenced-proxy.md), [0012](decisions/0012-task-cancellation-and-classification.md): Phase B, proposed

@@ -87,7 +87,7 @@ before migration 3 (it has no attempt row); such a database already fails the
 checker's I2 check. No RPC or task commits checkpoints yet.
 
 **Pruning and the reference listing.** Two store methods serve artifact garbage
-collection; the collector that calls them is planned.
+collection (`BlobGc`, [operations](operations.md#artifact-garbage-collection)).
 
 - `PruneTerminalCheckpoints` deletes the rows of `COMPLETED` and `FAILED` jobs
   (`DELETE FROM checkpoints c USING jobs j WHERE ... j.state IN (...)`) and
@@ -262,7 +262,8 @@ initializes and opens the directory for that store identity
 ([operations](operations.md#artifact-lock-and-store-identity)), and records a
 checkpoint reference only if `Stat` finds the blob
 ([protocol](protocol.md#checkpoints)). Planned: workers that write and read
-blobs, and garbage collection.
+blobs. The coordinator collects garbage
+([operations](operations.md#artifact-garbage-collection)).
 
 ```text
 <root>/epochflow-blobstore         marker: the store identity, byte for byte
@@ -302,10 +303,20 @@ blobs, and garbage collection.
   to 4 KiB, the longest identity. A symbolic link, FIFO, or other non-regular
   file at either place is invalid: it is not followed and cannot block.
 
+- **ListBlobs, ListTemps** (collector): regular files with name, inode, and
+  mtime; blobs only if the name is a digest in its own shard. A directory that
+  cannot be read is reported and the others are still listed.
+- **RemoveBlob, RemoveTemp** (collector): `lstat` by name, and unlink only if
+  inode and mtime still match the listing; a changed or missing file is left
+  (`kNotFound`). The two calls are not atomic. For blobs the gate keeps commits
+  out, so a Put renaming over the name in between costs that commit an
+  `ABORTED` and another Put. The directory is not synced: a lost unlink leaves
+  an orphan for a later cycle.
+
 A failed Put removes its temp file and never retries a sync; calling it again
 writes a new file. A failed shard `fsync` can leave the final name with unknown
 durability, so it must not be referenced. A process killed during Put can leave
-a file in `tmp/` (removal is planned with garbage collection), never a partial
+a file in `tmp/` (removed by garbage collection after the grace), never a partial
 blob under a final name. Power-loss durability follows from the call order and
 is not tested.
 
@@ -346,6 +357,8 @@ is not tested.
 | `tests/e2e/restart_test.sh` | Coordinator restart with real processes |
 | `src/blob/fs_blob_store.*`, `src/blob/sha256.*` | Artifact store and hashing |
 | `tests/unit/fs_blob_store_test.cpp` | Artifact store, including crash and I/O error cases |
+| `src/coordinator/blob_gc.*`, `src/coordinator/gc_gate.*` | Artifact garbage collection and the commit gate |
+| `tests/grpc/blob_gc_test.cpp`, `tests/integration/blob_gc_pg_test.cpp` | Collection against commits and against a lost lock |
 
 ## Operating and testing
 

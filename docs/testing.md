@@ -159,6 +159,18 @@ have. Planned verification: the appended settings are checked as strings; drop
 the database's traffic with a firewall rule once, by hand, when the Compose demo
 gets the artifact directory.
 
+### Artifact garbage collection
+
+`tests/grpc/blob_gc_test.cpp` runs the collector against commits with the
+in-memory store: a commit paused between its blob check and its store call, and
+1000 commits racing a continuous collector, half of the blobs aged with
+`utimensat` so that they are deletable before their row exists. Removing the
+gate makes both fail. `tests/integration/blob_gc_pg_test.cpp` terminates the
+lock session before a cycle and between the reference query and the unlinks
+(`BlobGcHooks`). TSan: build and run the gRPC and integration binaries with
+`TSAN_OPTIONS=ignore_noninstrumented_modules=1`; the preset covers only the
+unit tests.
+
 ### Mutation checks
 
 Key guarantees were verified by breaking them on purpose and confirming the

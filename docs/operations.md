@@ -203,6 +203,9 @@ Do not build or run other heavy work meanwhile: it changes the numbers.
 | coordinator | `--dsn` | none | PostgreSQL connection string; migrates at startup. Without it, state is in memory only |
 | coordinator | `--db-pool-size` | 4 | PostgreSQL connections |
 | coordinator | `--blob-dir` | none | Existing artifact directory; enables `CommitCheckpoint` (without it, `UNIMPLEMENTED`). With `--dsn` it requires the artifact lock |
+| coordinator | `--blob-gc-interval-ms` | 60000 | Artifact garbage collection period (only with `--blob-dir`) |
+| coordinator | `--blob-gc-grace-ms` | 120000 | Minimum age of a deletable artifact file; below 30000 the coordinator refuses to start (exit 2) |
+| coordinator | `--test-only-allow-short-gc-grace` | off | Permits a shorter grace, for race tests; unsafe otherwise |
 | worker | `--coordinator` | `127.0.0.1:50051` | Coordinator address |
 | worker | `--worker-id` | `HOST-PID` | Identity in job records and logs |
 | worker | `--work-ms` | 0 | Simulated processing time per job, before its side effect |
@@ -255,13 +258,47 @@ checkpoints.
 
 The coordinator initializes the directory (`--blob-dir`); workers given the same
 directory write checkpoint blobs into it, each leaving `--blob-reserve-bytes`
-free. Nothing deletes blobs yet.
+free. Only the coordinator deletes them
+([garbage collection](#artifact-garbage-collection)).
 
 Before its first job a worker with `--blob-dir` checks that the directory holds
 the marker, that its shards are on one device with `tmp/`, and that it can
 create and remove a file in `tmp/`; otherwise it exits with status 1 and
 `error: --blob-dir: ...`. It does not check the store identity. The coordinator
 must therefore have initialized the directory first.
+
+### Artifact garbage collection
+
+With `--blob-dir`, the coordinator runs a cycle every `--blob-gc-interval-ms`,
+the first one interval after start. It removes the checkpoint rows of
+`COMPLETED` and `FAILED` jobs, then the blobs that are older than the grace and
+named by no row, then files in `tmp/` older than the grace. Age is the file's
+mtime against the coordinator host's clock. Other files in the shard
+directories are left alone.
+
+- **The grace is a safety margin.** A commit whose outcome was ambiguous
+  (database connection lost during `COMMIT`, coordinator crash) can reach the
+  database after the gate is gone; only the blob's age protects it then. A
+  commit delayed beyond the grace can leave a row without a blob, which
+  verification on load catches. It also bounds how long a `Put` may take: a
+  slower one loses its temp file and fails at rename with `ENOENT`, so keep the
+  grace well above the longest write.
+- **One coordinator, one directory per database schema.** Only the holder of the
+  artifact lock collects. Two schemas, or a physical copy of the cluster,
+  sharing a directory would delete each other's blobs.
+- **Commits come first, up to a bound.** A cycle with something to delete makes
+  new commits wait and waits itself for those in flight, at most 10 s; if they
+  do not finish it keeps the blobs until the next cycle and lets commits go on.
+  Commits also wait while the collector reads the references and unlinks.
+- **A lost lock session** stops deletion: a cycle without the lock, or during
+  which the session changed, deletes no blob. The cycle also checks the session
+  on an idle coordinator.
+
+Each cycle logs `blob gc: pruned=N deleted_blobs=N deleted_temps=N skipped=N`,
+where `skipped` counts old files that changed or vanished before their unlink or
+could not be removed; `stopped short: <reason>` follows when it gave up. Other
+lines: `blob gc: listing incomplete: ...`, `blob gc: unlink ...`, `blob gc
+failed: ...` (retried next cycle).
 
 ### Artifact lock and store identity
 
