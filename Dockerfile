@@ -32,7 +32,9 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       libgrpc++1.51t64 libprotobuf32t64 libpqxx-8.0 libssl3t64 postgresql-client \
  && rm -rf /var/lib/apt/lists/* \
- && useradd --system --no-create-home epochflow
+ && useradd --system --no-create-home epochflow \
+ # The artifacts volume is mounted here; a new named volume copies this owner.
+ && install -d -o epochflow /var/lib/epochflow/artifacts
 COPY --from=build /src/build/bin/ /usr/local/bin/
 COPY scripts/check-invariants.sql /usr/local/share/epochflow/check-invariants.sql
 USER epochflow

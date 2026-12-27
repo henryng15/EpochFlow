@@ -2,6 +2,7 @@
 #   docker compose up -d --build --wait
 #   docker compose run --rm ctl submit --payload="task=payment;account=a;amount_cents=100"
 #   scripts/demo-docker.sh            # scripted crash/pause demo
+# Killing a train worker and resuming from its checkpoint: docs/operations.md.
 # Credentials are for local demos only. See docs/operations.md.
 name: epochflow
 
@@ -35,6 +36,17 @@ services:
       - --dsn=host=postgres user=epochflow password=epochflow dbname=epochflow
       - --lease-ms=3000
       - --reclaim-interval-ms=250
+      - --blob-dir=/var/lib/epochflow/artifacts
+    # Checkpoint blobs, shared by the coordinator and every worker.
+    volumes:
+      - artifacts:/var/lib/epochflow/artifacts
+    # A worker exits unless the artifact directory is initialized, so workers
+    # start only once the coordinator has written its marker file.
+    healthcheck:
+      test: ["CMD", "test", "-f", "/var/lib/epochflow/artifacts/epochflow-blobstore"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
     depends_on:
       postgres:
         condition: service_healthy
@@ -49,8 +61,12 @@ services:
       - --coordinator=coordinator:50051
       - --work-ms=150
       - --work-after-effect-ms=100
+      - --blob-dir=/var/lib/epochflow/artifacts
+    volumes:
+      - artifacts:/var/lib/epochflow/artifacts
     depends_on:
-      - coordinator
+      coordinator:
+        condition: service_healthy
     deploy:
       replicas: 3
 
@@ -65,3 +81,6 @@ services:
 
 volumes:
   pgdata:
+  # Tied to pgdata: the coordinator refuses a directory initialized for another
+  # database, so remove both together (docker compose down -v).
+  artifacts:
