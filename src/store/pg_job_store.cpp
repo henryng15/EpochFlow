@@ -19,7 +19,8 @@ namespace {
 constexpr std::string_view kJobColumns =
     "job_id, state, generation, worker_id, "
     "(extract(epoch FROM lease_until) * 1000000)::bigint AS lease_until_us, "
-    "attempts, max_attempts, payload, result, error, progress_step, progress_generation";
+    "attempts, max_attempts, payload, result, error, progress_step, progress_generation, "
+    "coalesce(stall_limit, max_attempts) AS stall_limit, stalled_attempts";
 
 // Claims the oldest PENDING job. SKIP LOCKED makes concurrent claimers pick
 // different rows instead of queueing on the same one; the outer UPDATE
@@ -91,17 +92,33 @@ constexpr std::string_view kNoUnresolvedExternal = EPOCHFLOW_NO_UNRESOLVED_EXTER
 constexpr std::string_view kUnconfirmedSuffix =
     "; external operation unconfirmed, outcome unknown: reconcile against the provider";
 
-// Fail, step 2: RUNNING -> PENDING (retryable, attempts left), else UNKNOWN
-// (unresolved intent) or FAILED. $1 job, $2 generation, $3 reason,
-// $4 retryable, $5 suffix.
+// Stall accounting (I12, ADR 0009), for Fail and ReclaimExpired: an attempt that
+// ends resets the counter if its generation raised the progress mark, and
+// otherwise (also with no checkpoint at all, NULL) adds one. In one UPDATE
+// every SET expression sees the old row, so the state and error expressions
+// repeat this instead of reading the new column.
+#define EPOCHFLOW_NEW_STALLED                              \
+  "(CASE WHEN progress_generation IS NOT DISTINCT FROM generation " \
+  "THEN 0 ELSE stalled_attempts + 1 END)"
+
+// Both limits still allow another attempt.
+#define EPOCHFLOW_MAY_REQUEUE                \
+  "(attempts < max_attempts AND " EPOCHFLOW_NEW_STALLED \
+  " < coalesce(stall_limit, max_attempts))"
+
+// Fail, step 2: RUNNING -> PENDING (retryable, both limits allow it), else
+// UNKNOWN (unresolved intent) or FAILED. A stall termination adds nothing to the
+// error: duplicates are recognized by exact text (ClassifyRejected).
+// $1 job, $2 generation, $3 reason, $4 retryable, $5 suffix.
 constexpr std::string_view kFailSql =
     "UPDATE jobs SET state = CASE "
-    "WHEN $4 AND attempts < max_attempts THEN 'PENDING' "
+    "WHEN $4 AND " EPOCHFLOW_MAY_REQUEUE " THEN 'PENDING' "
     "WHEN " EPOCHFLOW_NO_UNRESOLVED_EXTERNAL " THEN 'FAILED' "
     "ELSE 'UNKNOWN' END, "
     "error = CASE "
-    "WHEN ($4 AND attempts < max_attempts) OR " EPOCHFLOW_NO_UNRESOLVED_EXTERNAL
+    "WHEN ($4 AND " EPOCHFLOW_MAY_REQUEUE ") OR " EPOCHFLOW_NO_UNRESOLVED_EXTERNAL
     " THEN $3::text ELSE $3::text || $5::text END, "
+    "stalled_attempts = " EPOCHFLOW_NEW_STALLED ", "
     "worker_id = NULL, lease_until = NULL, updated_at = now() "
     "WHERE " EPOCHFLOW_CURRENT_ASSIGNMENT " RETURNING state";
 
@@ -115,18 +132,19 @@ constexpr std::string_view kLockExpiredSql =
     "FOR UPDATE SKIP LOCKED";
 
 // Reclaim, step 2, on the rows locked above ($1 ids, $2 suffix): RUNNING ->
-// PENDING (attempts left), else UNKNOWN (unresolved intent) or FAILED; the open
+// PENDING (both limits allow it), else UNKNOWN (unresolved intent) or FAILED; the open
 // attempt closes as LEASE_EXPIRED, or UNKNOWN for a parked job.
 constexpr std::string_view kReclaimSql =
     "WITH reclaimed AS ("
     "UPDATE jobs SET state = CASE "
-    "WHEN attempts < max_attempts THEN 'PENDING' "
+    "WHEN " EPOCHFLOW_MAY_REQUEUE " THEN 'PENDING' "
     "WHEN " EPOCHFLOW_NO_UNRESOLVED_EXTERNAL " THEN 'FAILED' "
     "ELSE 'UNKNOWN' END, "
     "error = CASE "
-    "WHEN attempts < max_attempts THEN 'lease expired' "
+    "WHEN " EPOCHFLOW_MAY_REQUEUE " THEN 'lease expired' "
     "WHEN " EPOCHFLOW_NO_UNRESOLVED_EXTERNAL " THEN 'lease expired; no attempts left' "
     "ELSE 'lease expired; no attempts left' || $2::text END, "
+    "stalled_attempts = " EPOCHFLOW_NEW_STALLED ", "
     "worker_id = NULL, lease_until = NULL, updated_at = now() "
     "WHERE job_id = ANY($1::bigint[]) AND state = 'RUNNING' "
     "RETURNING job_id, generation, state"
@@ -170,6 +188,8 @@ constexpr std::string_view kPruneTerminalSql =
 
 constexpr std::string_view kReferencedDigestsSql = "SELECT DISTINCT digest FROM checkpoints";
 
+#undef EPOCHFLOW_MAY_REQUEUE
+#undef EPOCHFLOW_NEW_STALLED
 #undef EPOCHFLOW_NO_UNRESOLVED_EXTERNAL
 #undef EPOCHFLOW_CURRENT_ASSIGNMENT
 
@@ -204,6 +224,8 @@ JobRecord ToRecord(const pqxx::row_ref& r) {
   if (!r["lease_until_us"].is_null()) job.lease_until = FromMicros(r["lease_until_us"].as<std::int64_t>());
   job.attempts = r["attempts"].as<int>();
   job.max_attempts = r["max_attempts"].as<int>();
+  job.stall_limit = r["stall_limit"].as<int>();
+  job.stalled_attempts = r["stalled_attempts"].as<int>();
   job.payload = ToString(r["payload"].as<pqxx::bytes>());
   if (!r["result"].is_null()) job.result = ToString(r["result"].as<pqxx::bytes>());
   if (!r["error"].is_null()) job.error = r["error"].as<std::string>();
@@ -281,11 +303,13 @@ PgJobStore::PgJobStore(const std::string& dsn, PgStoreOptions options)
 
 JobId PgJobStore::Submit(const JobSpec& spec) {
   if (spec.max_attempts < 1) throw std::invalid_argument("max_attempts must be >= 1");
+  if (spec.stall_limit < 0) throw std::invalid_argument("stall_limit must be >= 0");
   auto conn = pool_.Acquire();
   pqxx::work tx{*conn};
   const auto id = tx.query_value<JobId>(
-      "INSERT INTO jobs (max_attempts, payload) VALUES ($1, $2) RETURNING job_id",
-      pqxx::params{spec.max_attempts, pqxx::binary_cast(spec.payload)});
+      "INSERT INTO jobs (max_attempts, payload, stall_limit) "
+      "VALUES ($1, $2, nullif($3::integer, 0)) RETURNING job_id",
+      pqxx::params{spec.max_attempts, pqxx::binary_cast(spec.payload), spec.stall_limit});
   tx.commit();
   return id;
 }

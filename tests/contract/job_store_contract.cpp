@@ -1194,5 +1194,159 @@ TEST_P(JobStoreContractTest, SharedDigestStaysReferenced) {
   EXPECT_EQ(store().ReferencedDigests(), (std::set<CheckpointDigest>{DigestOf(10)}));
 }
 
+// --- Stall limit (I12) --------------------------------------------------------
+
+JobId SubmitStallLimited(JobStore& store, int max_attempts, int stall_limit) {
+  return store.Submit(JobSpec{"train", max_attempts, stall_limit});
+}
+
+TEST_P(JobStoreContractTest, SubmitRejectsNegativeStallLimit) {
+  EXPECT_THROW(store().Submit(JobSpec{"x", 3, -1}), std::invalid_argument);
+}
+
+TEST_P(JobStoreContractTest, DefaultStallLimitMatchesOldBehaviour) {
+  const JobId id = store().Submit(Spec("a", 3));
+  EXPECT_EQ(store().Get(id)->stall_limit, 3);
+  EXPECT_EQ(store().Get(id)->stalled_attempts, 0);
+
+  store().Acquire("w1", kLease);
+  Expire(harness());
+  EXPECT_EQ(store().Get(id)->state, JobState::kPending);
+  const auto second = store().Acquire("w2", kLease);
+  ASSERT_EQ(store().Fail(id, second->generation, "boom", true), CommitStatus::kAccepted);
+  EXPECT_EQ(store().Get(id)->state, JobState::kPending);
+  store().Acquire("w3", kLease);
+  Expire(harness());
+
+  const auto job = store().Get(id);
+  EXPECT_EQ(job->state, JobState::kFailed);
+  EXPECT_EQ(job->attempts, 3);
+  EXPECT_EQ(job->stalled_attempts, 3);
+  EXPECT_EQ(job->error, "lease expired; no attempts left");
+}
+
+TEST_P(JobStoreContractTest, StallLimitStopsRetries) {
+  const JobId id = SubmitStallLimited(store(), 10, 2);
+  EXPECT_EQ(store().Get(id)->stall_limit, 2);
+
+  store().Acquire("w1", kLease);
+  Expire(harness());
+  EXPECT_EQ(store().Get(id)->state, JobState::kPending);
+  EXPECT_EQ(store().Get(id)->stalled_attempts, 1);
+  store().Acquire("w2", kLease);
+  Expire(harness());
+
+  auto job = store().Get(id);
+  EXPECT_EQ(job->state, JobState::kFailed);
+  EXPECT_EQ(job->attempts, 2);
+  EXPECT_EQ(job->stalled_attempts, 2);
+  EXPECT_EQ(job->error, "lease expired; no attempts left");
+  EXPECT_FALSE(store().Acquire("w3", kLease).has_value());
+
+  // Reported failures count the same way.
+  const JobId reported = SubmitStallLimited(store(), 10, 2);
+  for (int i = 0; i < 2; ++i) {
+    const auto a = store().Acquire("w1", kLease);
+    ASSERT_EQ(store().Fail(reported, a->generation, "boom", true), CommitStatus::kAccepted);
+  }
+  EXPECT_EQ(store().Get(reported)->state, JobState::kFailed);
+  EXPECT_EQ(store().Get(reported)->attempts, 2);
+
+  // A non-retryable failure is terminal whatever the counters say.
+  const JobId fatal = SubmitStallLimited(store(), 10, 5);
+  const auto a = store().Acquire("w1", kLease);
+  ASSERT_EQ(Commit(store(), *a, 1), CommitStatus::kAccepted);
+  ASSERT_EQ(store().Fail(fatal, a->generation, "bad payload", false), CommitStatus::kAccepted);
+  job = store().Get(fatal);
+  EXPECT_EQ(job->state, JobState::kFailed);
+  EXPECT_EQ(job->stalled_attempts, 0);
+}
+
+TEST_P(JobStoreContractTest, ProgressResetsStallCount) {
+  const JobId id = SubmitStallLimited(store(), 10, 2);
+  for (int i = 1; i <= 4; ++i) {
+    const auto a = store().Acquire("w1", kLease);
+    ASSERT_TRUE(a.has_value());
+    ASSERT_EQ(Commit(store(), *a, i * 10), CommitStatus::kAccepted);
+    Expire(harness());
+    EXPECT_EQ(store().Get(id)->state, JobState::kPending);
+    EXPECT_EQ(store().Get(id)->stalled_attempts, 0);
+  }
+  // Only consecutive stalls count: one, then progress, starts again from zero.
+  store().Acquire("w1", kLease);
+  Expire(harness());
+  EXPECT_EQ(store().Get(id)->stalled_attempts, 1);
+  const auto a = store().Acquire("w1", kLease);
+  ASSERT_EQ(Commit(store(), *a, 50), CommitStatus::kAccepted);
+  ASSERT_EQ(store().Fail(id, a->generation, "boom", true), CommitStatus::kAccepted);
+  EXPECT_EQ(store().Get(id)->state, JobState::kPending);
+  EXPECT_EQ(store().Get(id)->stalled_attempts, 0);
+}
+
+TEST_P(JobStoreContractTest, RecomputationIsNotProgress) {
+  const JobId id = SubmitStallLimited(store(), 10, 3);
+  const auto first = store().Acquire("w1", kLease);
+  ASSERT_EQ(Commit(store(), *first, 20), CommitStatus::kAccepted);
+  Expire(harness());
+
+  const auto second = store().Acquire("w2", kLease);
+  ASSERT_EQ(Commit(store(), *second, 10), CommitStatus::kAccepted);  // below the mark
+  Expire(harness());
+  EXPECT_EQ(store().Get(id)->stalled_attempts, 1);
+
+  const auto third = store().Acquire("w3", kLease);
+  ASSERT_EQ(Commit(store(), *third, 20), CommitStatus::kAccepted);  // reaches it only
+  Expire(harness());
+  EXPECT_EQ(store().Get(id)->stalled_attempts, 2);
+  EXPECT_EQ(store().Get(id)->state, JobState::kPending);
+}
+
+TEST_P(JobStoreContractTest, StallTerminationWithStartedOperationIsUnknown) {
+  const JobId reported = SubmitStallLimited(store(), 10, 1);
+  const auto a = store().Acquire("w1", kLease);
+  ASSERT_EQ(store().BeginExternal(reported, a->generation, "ext-1", "req").status,
+            CommitStatus::kAccepted);
+  const JobId expired = SubmitStallLimited(store(), 10, 1);
+  const auto b = store().Acquire("w2", kLease);
+  ASSERT_EQ(store().BeginExternal(expired, b->generation, "ext-2", "req").status,
+            CommitStatus::kAccepted);
+
+  ASSERT_EQ(store().Fail(reported, a->generation, "boom", true), CommitStatus::kAccepted);
+  Expire(harness());
+
+  EXPECT_EQ(store().Get(reported)->state, JobState::kUnknown);
+  EXPECT_EQ(store().Get(reported)->error, "boom" + kUnconfirmedSuffix);
+  EXPECT_EQ(store().Get(expired)->state, JobState::kUnknown);
+  EXPECT_EQ(store().Get(expired)->error, "lease expired; no attempts left" + kUnconfirmedSuffix);
+  EXPECT_EQ(store().Get(expired)->stalled_attempts, 1);
+}
+
+TEST_P(JobStoreContractTest, RetriedFinalFailAfterStallIsAccepted) {
+  const JobId id = SubmitStallLimited(store(), 10, 2);
+  const auto first = store().Acquire("w1", kLease);
+  ASSERT_EQ(store().Fail(id, first->generation, "boom", true), CommitStatus::kAccepted);
+  // A retry of a re-queued failure is stale and is not counted again.
+  EXPECT_EQ(store().Fail(id, first->generation, "boom", true), CommitStatus::kStale);
+  EXPECT_EQ(store().Get(id)->stalled_attempts, 1);
+  const auto second = store().Acquire("w1", kLease);
+  ASSERT_EQ(store().Fail(id, second->generation, "boom", true), CommitStatus::kAccepted);
+  ASSERT_EQ(store().Get(id)->state, JobState::kFailed);
+
+  EXPECT_EQ(store().Fail(id, second->generation, "boom", true), CommitStatus::kAccepted);
+  EXPECT_EQ(store().Fail(id, second->generation, "other", true), CommitStatus::kConflict);
+  EXPECT_EQ(store().Get(id)->error, "boom");
+  EXPECT_EQ(store().Get(id)->stalled_attempts, 2);
+
+  const JobId parked = SubmitStallLimited(store(), 10, 1);
+  const auto a = store().Acquire("w1", kLease);
+  ASSERT_EQ(store().BeginExternal(parked, a->generation, "ext-1", "req").status,
+            CommitStatus::kAccepted);
+  ASSERT_EQ(store().Fail(parked, a->generation, "boom", true), CommitStatus::kAccepted);
+  EXPECT_EQ(store().Fail(parked, a->generation, "boom", true), CommitStatus::kAccepted);
+  EXPECT_EQ(store().Get(parked)->state, JobState::kUnknown);
+  EXPECT_EQ(store().Get(parked)->error, "boom" + kUnconfirmedSuffix);
+  EXPECT_EQ(store().Get(parked)->stalled_attempts, 1);
+}
+
 }  // namespace
 }  // namespace epochflow::testing

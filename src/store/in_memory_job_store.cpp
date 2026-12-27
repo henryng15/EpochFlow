@@ -32,6 +32,15 @@ bool IsCurrentAssignment(const JobRecord& job, Generation generation) {
   return job.state == JobState::kRunning && job.generation == generation;
 }
 
+// Stall accounting for an attempt ending by failure or expiry (I12, ADR 0009):
+// the counter resets if this generation raised the progress mark. Returns
+// whether both limits allow another attempt.
+bool CountStall(JobRecord& job) {
+  job.stalled_attempts =
+      job.progress_generation == job.generation ? 0 : job.stalled_attempts + 1;
+  return job.attempts < job.max_attempts && job.stalled_attempts < job.stall_limit;
+}
+
 void ValidateLease(Duration lease) {
   if (lease <= Duration::zero()) throw std::invalid_argument("lease must be positive");
 }
@@ -42,11 +51,13 @@ InMemoryJobStore::InMemoryJobStore(const Clock& clock) : clock_(clock) {}
 
 JobId InMemoryJobStore::Submit(const JobSpec& spec) {
   if (spec.max_attempts < 1) throw std::invalid_argument("max_attempts must be >= 1");
+  if (spec.stall_limit < 0) throw std::invalid_argument("stall_limit must be >= 0");
   std::lock_guard lock(mu_);
   const JobId id = next_id_++;
   JobRecord job;
   job.id = id;
   job.max_attempts = spec.max_attempts;
+  job.stall_limit = spec.stall_limit == 0 ? spec.max_attempts : spec.stall_limit;
   job.payload = spec.payload;
   jobs_.emplace(id, std::move(job));
   pending_.insert(id);
@@ -125,7 +136,8 @@ CommitStatus InMemoryJobStore::Fail(JobId id, Generation generation, const std::
                                                                  : CommitStatus::kConflict;
   }
   if (!IsCurrentAssignment(job, generation)) return CommitStatus::kStale;
-  const bool requeue = retryable && job.attempts < job.max_attempts;
+  const bool may_requeue = CountStall(job);
+  const bool requeue = retryable && may_requeue;
   // Invariant I5: never FAILED while an external effect may have happened.
   const bool park = !requeue && HasUnresolvedExternal(id);
   TransitionTo(job, requeue ? JobState::kPending
@@ -348,7 +360,7 @@ std::size_t InMemoryJobStore::ReclaimExpired() {
   std::size_t reclaimed = 0;
   for (auto& [id, job] : jobs_) {
     if (job.state != JobState::kRunning || !(now > *job.lease_until)) continue;
-    const bool requeue = job.attempts < job.max_attempts;
+    const bool requeue = CountStall(job);
     const bool park = !requeue && HasUnresolvedExternal(id);  // invariant I5
     TransitionTo(job, requeue ? JobState::kPending
                       : park  ? JobState::kUnknown

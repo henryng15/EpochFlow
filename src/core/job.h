@@ -36,6 +36,10 @@ struct JobSpec {
   std::string payload;
   // Total executions allowed, including the first. Must be >= 1.
   int max_attempts = 3;
+  // Attempts allowed to end in a row, by failure or lease expiry, without
+  // raising the progress mark (ADR 0009, invariant I12). 0 means max_attempts;
+  // must not be negative.
+  int stall_limit = 0;
 };
 
 // Snapshot of a job as stored. Copies are not kept in sync with the store.
@@ -61,6 +65,11 @@ struct JobRecord {
   std::optional<std::int64_t> progress_step;
   // Generation that last raised progress_step; set exactly when it is.
   std::optional<Generation> progress_generation;
+  // Effective stall limit: the submitted one, or max_attempts.
+  int stall_limit = 0;
+  // Consecutive attempts, up to the last one ended by Fail or reclaim, that did
+  // not raise the progress mark.
+  int stalled_attempts = 0;
 };
 
 // What a worker receives from a successful acquire. The generation must be

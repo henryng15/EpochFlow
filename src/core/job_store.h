@@ -28,7 +28,7 @@ class JobStore {
   virtual ~JobStore() = default;
 
   // Creates a PENDING job with generation 0. Throws std::invalid_argument if
-  // spec.max_attempts < 1.
+  // spec.max_attempts < 1 or spec.stall_limit < 0.
   virtual JobId Submit(const JobSpec& spec) = 0;
 
   virtual std::optional<JobRecord> Get(JobId id) const = 0;
@@ -50,8 +50,10 @@ class JobStore {
   virtual CommitStatus Complete(JobId id, Generation generation,
                                 const std::string& result) = 0;
 
-  // Records a failed attempt. Retryable with attempts left: RUNNING -> PENDING.
-  // Otherwise RUNNING -> FAILED, or, if the job owns a STARTED external
+  // Records a failed attempt and counts it in stalled_attempts: reset to 0 if
+  // this generation raised progress_step, otherwise incremented (invariant I12).
+  // Retryable, with attempts left and the new count below stall_limit: RUNNING
+  // -> PENDING. Otherwise RUNNING -> FAILED, or, if the job owns a STARTED external
   // operation, RUNNING -> UNKNOWN with a fixed suffix appended to `reason`
   // (invariant I5; resolve with ReconcileExternal). A duplicate for the
   // generation that failed or parked the job returns kAccepted if `reason`
@@ -176,7 +178,8 @@ class JobStore {
   virtual std::set<CheckpointDigest> ReferencedDigests() const = 0;
 
   // Recovers every RUNNING job whose lease deadline is strictly in the past:
-  // PENDING if attempts remain, otherwise FAILED, or UNKNOWN if the job owns a
+  // counted in stalled_attempts as in Fail, then PENDING if attempts remain and
+  // the count is below stall_limit, otherwise FAILED, or UNKNOWN if the job owns a
   // STARTED external operation (invariant I5). The generation is unchanged;
   // the next Acquire increments it. Returns the number of jobs recovered.
   // Recovery is permission to re-run, not proof the old worker stopped.
