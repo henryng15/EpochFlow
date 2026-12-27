@@ -169,6 +169,13 @@ and skipping the attempt trace. Repeat this after changing enforcement code.
 
 ### Threaded components
 
+GCC 13's ThreadSanitizer does not intercept `pthread_mutex_clocklock` or
+`pthread_cond_clockwait` (`std::timed_mutex::try_lock_for`,
+`condition_variable::wait_for`), so it reports false errors and misses races
+around them; bounded waits on shared state use `try_lock` polling or
+`pthread_rwlock_timedwrlock`, which it sees.
+
+
 `LeaseKeeper` and `LocalRunner` tests run real threads with short intervals and
 long timeouts (`tests/support/wait.h`), asserting outcomes, never timing. Lost
 leases are simulated with a store decorator that rejects renewals, not with

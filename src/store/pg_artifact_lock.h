@@ -68,7 +68,7 @@ class PgArtifactLock {
   const LogFn log_;
   const PgArtifactLockHooks hooks_;
   std::string identity_;
-  std::timed_mutex mu_;
+  std::mutex mu_;
   std::unique_ptr<pqxx::connection> conn_;  // guarded by mu_; null once lost
 };
 

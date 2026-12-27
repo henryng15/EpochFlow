@@ -2,6 +2,7 @@
 
 #include <format>
 #include <stdexcept>
+#include <thread>
 #include <utility>
 
 namespace epochflow {
@@ -14,6 +15,19 @@ constexpr const char* kLockConnectionLimits[] = {
     "connect_timeout=5",       "keepalives=1",       "keepalives_idle=5",
     "keepalives_interval=2",   "keepalives_count=3", "tcp_user_timeout=10000",
 };
+
+// Not std::timed_mutex: its try_lock_for is pthread_mutex_clocklock, which GCC
+// 13's ThreadSanitizer does not see (docs/testing.md), and neither is the wait
+// of std::condition_variable::wait_for.
+std::unique_lock<std::mutex> LockWithin(std::mutex& mu, std::chrono::milliseconds wait) {
+  const auto deadline = std::chrono::steady_clock::now() + wait;
+  std::unique_lock lock(mu, std::try_to_lock);
+  while (!lock && std::chrono::steady_clock::now() < deadline) {
+    std::this_thread::sleep_for(std::chrono::milliseconds{1});
+    (void)lock.try_lock();
+  }
+  return lock;
+}
 
 }  // namespace
 
@@ -63,7 +77,7 @@ PgArtifactLock::Session PgArtifactLock::TryLock() const {
 
 bool PgArtifactLock::EnsureHeld() {
   // A round trip that hangs must not queue every later commit behind it.
-  const std::unique_lock guard(mu_, kLockWait);
+  const std::unique_lock guard = LockWithin(mu_, kLockWait);
   if (!guard) return false;
   try {
     if (conn_) {
