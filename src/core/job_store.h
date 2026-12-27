@@ -49,9 +49,12 @@ class JobStore {
                                 const std::string& result) = 0;
 
   // Records a failed attempt. Retryable with attempts left: RUNNING -> PENDING.
-  // Otherwise RUNNING -> FAILED. A duplicate for the generation that failed the
-  // job returns kAccepted if `reason` matches, else kConflict. A duplicate of a
-  // retryable failure that re-queued the job returns kStale.
+  // Otherwise RUNNING -> FAILED, or, if the job owns a STARTED external
+  // operation, RUNNING -> UNKNOWN with a fixed suffix appended to `reason`
+  // (invariant I5; resolve with ReconcileExternal). A duplicate for the
+  // generation that failed or parked the job returns kAccepted if `reason`
+  // matches, else kConflict. A duplicate of a retryable failure that re-queued
+  // the job returns kStale.
   virtual CommitStatus Fail(JobId id, Generation generation, const std::string& reason,
                             bool retryable) = 0;
 
@@ -132,7 +135,8 @@ class JobStore {
                                          JobState outcome, const std::string& evidence) = 0;
 
   // Recovers every RUNNING job whose lease deadline is strictly in the past:
-  // PENDING if attempts remain, otherwise FAILED. The generation is unchanged;
+  // PENDING if attempts remain, otherwise FAILED, or UNKNOWN if the job owns a
+  // STARTED external operation (invariant I5). The generation is unchanged;
   // the next Acquire increments it. Returns the number of jobs recovered.
   // Recovery is permission to re-run, not proof the old worker stopped.
   virtual std::size_t ReclaimExpired() = 0;

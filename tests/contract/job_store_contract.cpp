@@ -8,6 +8,7 @@
 #include <chrono>
 #include <set>
 #include <stdexcept>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -829,6 +830,125 @@ TEST_P(JobStoreContractTest, JobOnlyReconcileIsRefusedWhileAnExternalOperationIs
   // Once the provider's answer is recorded, nothing is left unresolved.
   ASSERT_EQ(store().ConfirmExternal(kOp, kReq, "ch_9"), CommitStatus::kAccepted);
   EXPECT_EQ(store().Reconcile(id, JobState::kCompleted, "ch_9"), CommitStatus::kAccepted);
+}
+
+// --- Terminal failure with an unconfirmed external effect (invariant I5) ------
+
+const std::string kUnconfirmedSuffix =
+    "; external operation unconfirmed, outcome unknown: reconcile against the provider";
+
+// A job on the given attempt budget, RUNNING, with a STARTED external operation.
+Assignment RunningWithIntent(JobStore& store, int max_attempts) {
+  const JobId id = store.Submit(JobSpec{"charge", max_attempts});
+  const Assignment a = *store.Acquire("w1", kLease);
+  EXPECT_EQ(a.job_id, id);
+  EXPECT_EQ(store.BeginExternal(id, a.generation, kOp, kReq).state, ExternalState::kStart);
+  return a;
+}
+
+TEST_P(JobStoreContractTest, NonRetryableFailureWithUnconfirmedIntentParksJobUnknown) {
+  const Assignment a = RunningWithIntent(store(), 3);
+
+  EXPECT_EQ(store().Fail(a.job_id, a.generation, "provider threw", false),
+            CommitStatus::kAccepted);
+  const auto job = store().Get(a.job_id);
+  EXPECT_EQ(job->state, JobState::kUnknown);
+  EXPECT_EQ(job->error, "provider threw" + kUnconfirmedSuffix);
+  EXPECT_FALSE(job->worker_id.has_value());
+  EXPECT_FALSE(job->lease_until.has_value());
+
+  EXPECT_EQ(store().Fail(a.job_id, a.generation, "provider threw", false),
+            CommitStatus::kAccepted);
+  EXPECT_EQ(store().Fail(a.job_id, a.generation, "other", false), CommitStatus::kConflict);
+
+  AdvanceTime(kLease * 10);
+  EXPECT_EQ(store().ReclaimExpired(), 0u);
+  EXPECT_FALSE(store().Acquire("w2", kLease).has_value());
+  EXPECT_EQ(store().Get(a.job_id)->state, JobState::kUnknown);
+}
+
+TEST_P(JobStoreContractTest, LastRetryableFailureWithUnconfirmedIntentParksJobUnknown) {
+  const Assignment a = RunningWithIntent(store(), 1);
+
+  EXPECT_EQ(store().Fail(a.job_id, a.generation, "rpc deadline", true), CommitStatus::kAccepted);
+  EXPECT_EQ(store().Get(a.job_id)->state, JobState::kUnknown);
+  EXPECT_EQ(store().Get(a.job_id)->error, "rpc deadline" + kUnconfirmedSuffix);
+}
+
+TEST_P(JobStoreContractTest, RetryableFailureWithUnconfirmedIntentStillRequeues) {
+  const Assignment a = RunningWithIntent(store(), 3);
+
+  EXPECT_EQ(store().Fail(a.job_id, a.generation, "transient", true), CommitStatus::kAccepted);
+  EXPECT_EQ(store().Get(a.job_id)->state, JobState::kPending);
+  EXPECT_EQ(store().Get(a.job_id)->error, "transient");
+
+  const auto again = store().Acquire("w2", kLease);
+  EXPECT_EQ(store().BeginExternal(a.job_id, again->generation, kOp, kReq).state,
+            ExternalState::kInDoubt);
+}
+
+TEST_P(JobStoreContractTest, ReclaimOfLastAttemptWithUnconfirmedIntentParksJobUnknown) {
+  const Assignment a = RunningWithIntent(store(), 1);
+  AdvanceTime(kLease + seconds{1});
+
+  EXPECT_EQ(store().ReclaimExpired(), 1u);
+  const auto job = store().Get(a.job_id);
+  EXPECT_EQ(job->state, JobState::kUnknown);
+  EXPECT_EQ(job->error, "lease expired; no attempts left" + kUnconfirmedSuffix);
+  EXPECT_FALSE(job->worker_id.has_value());
+  EXPECT_FALSE(job->lease_until.has_value());
+  EXPECT_EQ(store().ReclaimExpired(), 0u);
+  EXPECT_FALSE(store().Acquire("w2", kLease).has_value());
+}
+
+TEST_P(JobStoreContractTest, ReclaimWithAttemptsLeftAndUnconfirmedIntentStillRequeues) {
+  const Assignment a = RunningWithIntent(store(), 2);
+  AdvanceTime(kLease + seconds{1});
+
+  EXPECT_EQ(store().ReclaimExpired(), 1u);
+  EXPECT_EQ(store().Get(a.job_id)->state, JobState::kPending);
+  EXPECT_EQ(store().Get(a.job_id)->error, "lease expired");
+}
+
+TEST_P(JobStoreContractTest, ResolvedOrLedgerOperationsDoNotParkAFailedJob) {
+  const JobId confirmed_fail = store().Submit(Spec("a", 1));
+  const JobId ledger_fail = store().Submit(Spec("b", 1));
+  const JobId confirmed_expire = store().Submit(Spec("c", 1));
+  const JobId ledger_expire = store().Submit(Spec("d", 1));
+  std::vector<Assignment> a;
+  for (int i = 0; i < 4; ++i) a.push_back(*store().Acquire("w1", kLease));
+
+  store().BeginExternal(confirmed_fail, a[0].generation, "ext-1", "req");
+  ASSERT_EQ(store().ConfirmExternal("ext-1", "req", "ch_1"), CommitStatus::kAccepted);
+  store().ApplyLedger(ledger_fail, a[1].generation, "ledger-1", LedgerEntry{"bob", 1});
+  store().BeginExternal(confirmed_expire, a[2].generation, "ext-2", "req");
+  ASSERT_EQ(store().ConfirmExternal("ext-2", "req", "ch_2"), CommitStatus::kAccepted);
+  store().ApplyLedger(ledger_expire, a[3].generation, "ledger-2", LedgerEntry{"bob", 1});
+
+  ASSERT_EQ(store().Fail(confirmed_fail, a[0].generation, "x", false), CommitStatus::kAccepted);
+  ASSERT_EQ(store().Fail(ledger_fail, a[1].generation, "x", false), CommitStatus::kAccepted);
+  AdvanceTime(kLease + seconds{1});
+  ASSERT_EQ(store().ReclaimExpired(), 2u);
+
+  for (const JobId id : {confirmed_fail, ledger_fail, confirmed_expire, ledger_expire}) {
+    EXPECT_EQ(store().Get(id)->state, JobState::kFailed) << "job " << id;
+  }
+  EXPECT_EQ(store().Get(confirmed_fail)->error, "x");
+  EXPECT_EQ(store().Get(confirmed_expire)->error, "lease expired; no attempts left");
+}
+
+TEST_P(JobStoreContractTest, ParkedFailureIsResolvedByReconcileExternal) {
+  const Assignment a = RunningWithIntent(store(), 1);
+  ASSERT_EQ(store().Fail(a.job_id, a.generation, "provider threw", false),
+            CommitStatus::kAccepted);
+  // Job-only reconciliation would leave the intent unresolved.
+  EXPECT_EQ(store().Reconcile(a.job_id, JobState::kFailed, "no charge"), CommitStatus::kStale);
+
+  EXPECT_EQ(store().ReconcileExternal(a.job_id, kOp, JobState::kFailed, "no charge"),
+            CommitStatus::kAccepted);
+  EXPECT_EQ(store().Get(a.job_id)->state, JobState::kFailed);
+  EXPECT_EQ(store().Get(a.job_id)->error, "no charge");
+  EXPECT_EQ(BeginFromNewJob(store()).state, ExternalState::kFailed);
 }
 
 }  // namespace

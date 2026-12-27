@@ -2,9 +2,15 @@
 
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 namespace epochflow {
 namespace {
+
+// Appended to the error of a job parked because of an unconfirmed external
+// operation (invariant I5).
+constexpr std::string_view kUnconfirmedSuffix =
+    "; external operation unconfirmed, outcome unknown: reconcile against the provider";
 
 // Applies a state change only if the transition table allows it (invariant
 // I1). A violation is a bug in this store, not a caller error.
@@ -108,11 +114,20 @@ CommitStatus InMemoryJobStore::Fail(JobId id, Generation generation, const std::
   if (job.state == JobState::kFailed && job.generation == generation) {
     return job.error == reason ? CommitStatus::kAccepted : CommitStatus::kConflict;
   }
+  // A duplicate of the failure that parked the job UNKNOWN.
+  if (job.state == JobState::kUnknown && job.generation == generation) {
+    return job.error == reason + std::string(kUnconfirmedSuffix) ? CommitStatus::kAccepted
+                                                                 : CommitStatus::kConflict;
+  }
   if (!IsCurrentAssignment(job, generation)) return CommitStatus::kStale;
   const bool requeue = retryable && job.attempts < job.max_attempts;
-  TransitionTo(job, requeue ? JobState::kPending : JobState::kFailed);
+  // Invariant I5: never FAILED while an external effect may have happened.
+  const bool park = !requeue && HasUnresolvedExternal(id);
+  TransitionTo(job, requeue ? JobState::kPending
+                    : park  ? JobState::kUnknown
+                            : JobState::kFailed);
   if (requeue) pending_.insert(id);
-  job.error = reason;
+  job.error = park ? reason + std::string(kUnconfirmedSuffix) : reason;
   ReleaseLease(job);
   return CommitStatus::kAccepted;
 }
@@ -122,6 +137,14 @@ CommitStatus InMemoryJobStore::CheckCurrent(JobId id, Generation generation) con
   if (it == jobs_.end()) return CommitStatus::kNotFound;
   return IsCurrentAssignment(it->second, generation) ? CommitStatus::kAccepted
                                                      : CommitStatus::kStale;
+}
+
+bool InMemoryJobStore::HasUnresolvedExternal(JobId id) const {
+  // Scans every operation: acceptable for the reference store.
+  for (const auto& [op_id, op] : operations_) {
+    if (op.job_id == id && op.kind == "EXTERNAL" && op.status == "STARTED") return true;
+  }
+  return false;
 }
 
 OperationOutcome InMemoryJobStore::ApplyLedger(JobId id, Generation generation,
@@ -215,11 +238,7 @@ CommitStatus InMemoryJobStore::Reconcile(JobId id, JobState outcome, const std::
   JobRecord& job = it->second;
   if (job.state == JobState::kUnknown) {
     // Resolving the job alone would leave its intent STARTED (ADR 0006).
-    for (const auto& [op_id, op] : operations_) {
-      if (op.job_id == id && op.kind == "EXTERNAL" && op.status == "STARTED") {
-        return CommitStatus::kStale;
-      }
-    }
+    if (HasUnresolvedExternal(id)) return CommitStatus::kStale;
     TransitionTo(job, outcome);
     (outcome == JobState::kCompleted ? job.result : job.error) = detail;
     return CommitStatus::kAccepted;
@@ -274,9 +293,13 @@ std::size_t InMemoryJobStore::ReclaimExpired() {
   for (auto& [id, job] : jobs_) {
     if (job.state != JobState::kRunning || !(now > *job.lease_until)) continue;
     const bool requeue = job.attempts < job.max_attempts;
-    TransitionTo(job, requeue ? JobState::kPending : JobState::kFailed);
+    const bool park = !requeue && HasUnresolvedExternal(id);  // invariant I5
+    TransitionTo(job, requeue ? JobState::kPending
+                      : park  ? JobState::kUnknown
+                              : JobState::kFailed);
     if (requeue) pending_.insert(id);
     job.error = requeue ? "lease expired" : "lease expired; no attempts left";
+    if (park) *job.error += kUnconfirmedSuffix;
     ReleaseLease(job);
     ++reclaimed;
   }

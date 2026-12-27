@@ -56,6 +56,9 @@ class InMemoryJobStore final : public JobStore {
   // Requires mu_.
   CommitStatus CheckCurrent(JobId id, Generation generation) const;
 
+  // Whether `id` owns an EXTERNAL operation still STARTED. Requires mu_.
+  bool HasUnresolvedExternal(JobId id) const;
+
   const Clock& clock_;
   mutable std::mutex mu_;
   // Ordered by id, which is submission order.

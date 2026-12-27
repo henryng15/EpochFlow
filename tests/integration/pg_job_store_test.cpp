@@ -455,5 +455,91 @@ TEST_F(PgJobStoreTest, InvariantCheckerReportsJobOperationDivergence) {
                 "CONFIRMED, job " + id(flipped) + " is FAILED"}));
 }
 
+TEST_F(PgJobStoreTest, ParkedUnconfirmedFailureDecidesTheAttemptAsUnknown) {
+  MigrateDatabase(Dsn());
+  PgJobStore store{Dsn()};
+  const JobId failed = store.Submit({"failed", 1});
+  const JobId expired = store.Submit({"expired", 1});
+  const auto f = store.Acquire("w", seconds{30});
+  store.BeginExternal(failed, f->generation, "charge-1", "req");
+  ASSERT_EQ(store.Fail(failed, f->generation, "provider threw", false), CommitStatus::kAccepted);
+  const auto e = store.Acquire("w", milliseconds{50});
+  store.BeginExternal(expired, e->generation, "charge-2", "req");
+  std::this_thread::sleep_for(milliseconds{150});
+  ASSERT_EQ(store.ReclaimExpired(), 1u);
+
+  pqxx::connection conn{Dsn()};
+  pqxx::read_transaction tx{conn};
+  std::vector<std::string> outcomes;
+  for (const auto& [state, outcome] : tx.query<std::string, std::string>(
+           "SELECT j.state, a.outcome FROM jobs j JOIN job_attempts a "
+           "ON a.job_id = j.job_id AND a.generation = j.generation ORDER BY j.job_id")) {
+    outcomes.push_back(state + ":" + outcome);
+  }
+  EXPECT_EQ(outcomes, (std::vector<std::string>{"UNKNOWN:UNKNOWN", "UNKNOWN:UNKNOWN"}));
+  EXPECT_EQ(InvariantViolations(Dsn()), std::vector<std::string>{});
+}
+
+// The intent commits while reclaim is already waiting for the job row. A single
+// UPDATE would keep its older snapshot, miss the operation, and mark the job
+// FAILED.
+TEST_F(PgJobStoreTest, ReclaimSkipsAJobRowInUseAndThenSeesItsCommittedIntent) {
+  MigrateDatabase(Dsn());
+  PgJobStore store{Dsn()};
+  const JobId id = store.Submit({"charge", 1});
+  const auto a = store.Acquire("w", seconds{30});
+  {
+    pqxx::connection conn{Dsn()};
+    pqxx::work tx{conn};
+    tx.exec("UPDATE jobs SET lease_until = now() - interval '1 second' WHERE job_id = $1",
+            pqxx::params{id});
+    tx.commit();
+  }
+
+  pqxx::connection conn{Dsn()};
+  pqxx::work begin{conn};
+  // What BeginExternal does, held open: the job row locked FOR SHARE and the
+  // intent inserted but not yet committed.
+  begin.exec(
+      "SELECT 1 FROM jobs WHERE job_id = $1 AND generation = $2 AND state = 'RUNNING' FOR SHARE",
+      pqxx::params{id, a->generation});
+  begin.exec(
+      "INSERT INTO operations (operation_id, kind, request, status, job_id, generation) "
+      "VALUES ('charge-1', 'EXTERNAL', 'req', 'STARTED', $1, $2)",
+      pqxx::params{id, a->generation});
+
+  // Reclaim neither waits for the row nor decides without seeing the intent.
+  EXPECT_EQ(store.ReclaimExpired(), 0u);
+  EXPECT_EQ(store.Get(id)->state, JobState::kRunning);
+
+  begin.commit();
+  EXPECT_EQ(store.ReclaimExpired(), 1u);
+  EXPECT_EQ(store.Get(id)->state, JobState::kUnknown);
+  EXPECT_EQ(InvariantViolations(Dsn()), std::vector<std::string>{});
+}
+
+TEST_F(PgJobStoreTest, InvariantCheckerReportsFailedJobWithUnconfirmedExternalOperation) {
+  MigrateDatabase(Dsn());
+  PgJobStore store{Dsn()};
+  const JobId id = store.Submit({"a", 1});
+  const auto a = store.Acquire("w", seconds{30});
+  store.BeginExternal(id, a->generation, "charge-1", "req");
+  {
+    // Forge a terminal failure that ignored the intent.
+    pqxx::connection conn{Dsn()};
+    pqxx::work tx{conn};
+    tx.exec("UPDATE jobs SET state = 'FAILED', error = 'x', worker_id = NULL, "
+            "lease_until = NULL WHERE job_id = $1",
+            pqxx::params{id});
+    tx.exec("UPDATE job_attempts SET outcome = 'FAILED', finished_at = now() WHERE job_id = $1",
+            pqxx::params{id});
+    tx.commit();
+  }
+
+  EXPECT_EQ(InvariantViolations(Dsn()),
+            std::vector<std::string>{"I5 failed job has unconfirmed external operation|job " +
+                                     std::to_string(id) + "|operation charge-1 is STARTED"});
+}
+
 }  // namespace
 }  // namespace epochflow::testing

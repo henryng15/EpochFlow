@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace epochflow {
 namespace {
@@ -55,39 +56,83 @@ constexpr std::string_view kCompleteSql =
     "UPDATE jobs SET state = 'COMPLETED', result = $3, worker_id = NULL, lease_until = NULL, "
     "updated_at = now() WHERE " EPOCHFLOW_CURRENT_ASSIGNMENT;
 
-constexpr std::string_view kFailSql =
-    "UPDATE jobs SET state = CASE WHEN $4 AND attempts < max_attempts "
-    "                             THEN 'PENDING' ELSE 'FAILED' END, "
-    "error = $3, worker_id = NULL, lease_until = NULL, updated_at = now() "
-    "WHERE " EPOCHFLOW_CURRENT_ASSIGNMENT " RETURNING state";
+// Terminal failure and invariant I5 (Fail and ReclaimExpired). A job that owns a
+// STARTED external operation must end UNKNOWN, never FAILED. BeginExternal
+// inserts that row while holding FOR SHARE on the job row, so a single UPDATE
+// that tests for it is not enough: if it waits for that lock, READ COMMITTED
+// re-reads only the job row, the operations subquery keeps the statement's older
+// snapshot, and the just-committed intent is missed. Both paths therefore run two
+// statements in one transaction:
+//   1. lock the job rows FOR UPDATE (Fail waits out a BeginExternal in flight;
+//      reclaim skips such a row until a later pass);
+//   2. decide and update in a new statement, whose snapshot is taken with the
+//      locks held: every racing intent is either committed and visible, or its
+//      BeginExternal still waits for the lock and is then fenced off.
 
-#undef EPOCHFLOW_CURRENT_ASSIGNMENT
+// Fail, step 1: $1 job, $2 generation.
+constexpr std::string_view kLockAssignmentSql =
+    "SELECT 1 FROM jobs WHERE " EPOCHFLOW_CURRENT_ASSIGNMENT " FOR UPDATE";
 
-// Strictly past deadlines, matching the in-memory store (a lease is still
-// valid at its exact deadline).
 // Job-only reconciliation must not resolve a job whose external intent is
 // still unresolved; that goes through ReconcileExternal (ADR 0006).
-constexpr std::string_view kNoUnresolvedExternal =
-    "NOT EXISTS (SELECT 1 FROM operations WHERE operations.job_id = jobs.job_id "
-    "AND kind = 'EXTERNAL' AND status = 'STARTED')";
+#define EPOCHFLOW_NO_UNRESOLVED_EXTERNAL                                   \
+  "NOT EXISTS (SELECT 1 FROM operations WHERE operations.job_id = jobs.job_id " \
+  "AND kind = 'EXTERNAL' AND status = 'STARTED')"
 
-constexpr std::string_view kReclaimSql = R"sql(
-WITH reclaimed AS (
-UPDATE jobs
-SET state = CASE WHEN attempts < max_attempts THEN 'PENDING' ELSE 'FAILED' END,
-    error = CASE WHEN attempts < max_attempts THEN 'lease expired'
-                 ELSE 'lease expired; no attempts left' END,
-    worker_id = NULL,
-    lease_until = NULL,
-    updated_at = now()
-WHERE state = 'RUNNING' AND lease_until < now()
-RETURNING job_id, generation
-), closed AS (
-  UPDATE job_attempts a SET outcome = 'LEASE_EXPIRED', finished_at = now()
-  FROM reclaimed r WHERE a.job_id = r.job_id AND a.generation = r.generation
-)
-SELECT count(*) FROM reclaimed
-)sql";
+constexpr std::string_view kNoUnresolvedExternal = EPOCHFLOW_NO_UNRESOLVED_EXTERNAL;
+
+// Appended to the error of a job parked because of such an intent.
+constexpr std::string_view kUnconfirmedSuffix =
+    "; external operation unconfirmed, outcome unknown: reconcile against the provider";
+
+// Fail, step 2: RUNNING -> PENDING (retryable, attempts left), else UNKNOWN
+// (unresolved intent) or FAILED. $1 job, $2 generation, $3 reason,
+// $4 retryable, $5 suffix.
+constexpr std::string_view kFailSql =
+    "UPDATE jobs SET state = CASE "
+    "WHEN $4 AND attempts < max_attempts THEN 'PENDING' "
+    "WHEN " EPOCHFLOW_NO_UNRESOLVED_EXTERNAL " THEN 'FAILED' "
+    "ELSE 'UNKNOWN' END, "
+    "error = CASE "
+    "WHEN ($4 AND attempts < max_attempts) OR " EPOCHFLOW_NO_UNRESOLVED_EXTERNAL
+    " THEN $3::text ELSE $3::text || $5::text END, "
+    "worker_id = NULL, lease_until = NULL, updated_at = now() "
+    "WHERE " EPOCHFLOW_CURRENT_ASSIGNMENT " RETURNING state";
+
+// Reclaim, step 1. Strictly past deadlines, matching the in-memory store (a
+// lease is still valid at its exact deadline). SKIP LOCKED: a job whose row is
+// in use (an effect, a report, or an intent being recorded) is left for the
+// next reclaim pass instead of making this pass, and every other expired job,
+// wait behind it.
+constexpr std::string_view kLockExpiredSql =
+    "SELECT job_id FROM jobs WHERE state = 'RUNNING' AND lease_until < now() "
+    "FOR UPDATE SKIP LOCKED";
+
+// Reclaim, step 2, on the rows locked above ($1 ids, $2 suffix): RUNNING ->
+// PENDING (attempts left), else UNKNOWN (unresolved intent) or FAILED; the open
+// attempt closes as LEASE_EXPIRED, or UNKNOWN for a parked job.
+constexpr std::string_view kReclaimSql =
+    "WITH reclaimed AS ("
+    "UPDATE jobs SET state = CASE "
+    "WHEN attempts < max_attempts THEN 'PENDING' "
+    "WHEN " EPOCHFLOW_NO_UNRESOLVED_EXTERNAL " THEN 'FAILED' "
+    "ELSE 'UNKNOWN' END, "
+    "error = CASE "
+    "WHEN attempts < max_attempts THEN 'lease expired' "
+    "WHEN " EPOCHFLOW_NO_UNRESOLVED_EXTERNAL " THEN 'lease expired; no attempts left' "
+    "ELSE 'lease expired; no attempts left' || $2::text END, "
+    "worker_id = NULL, lease_until = NULL, updated_at = now() "
+    "WHERE job_id = ANY($1::bigint[]) AND state = 'RUNNING' "
+    "RETURNING job_id, generation, state"
+    "), closed AS ("
+    "UPDATE job_attempts a SET "
+    "outcome = CASE WHEN r.state = 'UNKNOWN' THEN 'UNKNOWN' ELSE 'LEASE_EXPIRED' END, "
+    "finished_at = now() "
+    "FROM reclaimed r WHERE a.job_id = r.job_id AND a.generation = r.generation"
+    ") SELECT count(*) FROM reclaimed";
+
+#undef EPOCHFLOW_NO_UNRESOLVED_EXTERNAL
+#undef EPOCHFLOW_CURRENT_ASSIGNMENT
 
 TimePoint FromMicros(std::int64_t us) { return TimePoint{std::chrono::microseconds{us}}; }
 
@@ -250,12 +295,20 @@ CommitStatus PgJobStore::Fail(JobId id, Generation generation, const std::string
                               bool retryable) {
   auto conn = pool_.Acquire();
   pqxx::work tx{*conn};
-  const pqxx::result updated = tx.exec(kFailSql, pqxx::params{id, generation, reason, retryable});
   CommitStatus status = CommitStatus::kAccepted;
-  if (!updated.empty()) {
-    FinishAttempt(tx, id, generation, updated[0][0].view() == "PENDING" ? "REQUEUED" : "FAILED");
+  // Two statements on purpose: see the comment above kLockAssignmentSql.
+  if (!tx.exec(kLockAssignmentSql, pqxx::params{id, generation}).empty()) {
+    const pqxx::result updated = tx.exec(
+        kFailSql, pqxx::params{id, generation, reason, retryable, kUnconfirmedSuffix});
+    const std::string_view state = updated[0][0].view();
+    FinishAttempt(tx, id, generation, state == "PENDING" ? "REQUEUED" : state);
   } else {
     status = ClassifyRejected(tx, id, generation, "FAILED", "error", reason);
+    if (status == CommitStatus::kStale) {
+      // A duplicate of the failure that parked the job UNKNOWN.
+      status = ClassifyRejected(tx, id, generation, "UNKNOWN", "error",
+                                reason + std::string(kUnconfirmedSuffix));
+    }
   }
   tx.commit();
   return status;
@@ -481,7 +534,12 @@ CommitStatus PgJobStore::ReconcileExternal(JobId id, const std::string& operatio
 std::size_t PgJobStore::ReclaimExpired() {
   auto conn = pool_.Acquire();
   pqxx::work tx{*conn};
-  const auto reclaimed = tx.query_value<std::int64_t>(kReclaimSql);
+  // Two statements on purpose: see the comment above kLockAssignmentSql.
+  std::vector<JobId> expired;
+  for (const auto& [id] : tx.query<JobId>(kLockExpiredSql)) expired.push_back(id);
+  if (expired.empty()) return 0;
+  const auto reclaimed = tx.query_value<std::int64_t>(
+      kReclaimSql, pqxx::params{expired, kUnconfirmedSuffix});
   tx.commit();
   return static_cast<std::size_t>(reclaimed);
 }

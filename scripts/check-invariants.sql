@@ -85,6 +85,13 @@ violations AS (
                     WHERE a.job_id = l.job_id AND a.generation = l.generation)
 
   UNION ALL
+  -- I5: a job is never FAILED while its own external operation is unconfirmed.
+  SELECT 'I5 failed job has unconfirmed external operation', 'job ' || j.job_id,
+         format('operation %s is STARTED', o.operation_id)
+  FROM jobs j JOIN operations o ON o.job_id = j.job_id
+  WHERE j.state = 'FAILED' AND o.kind = 'EXTERNAL' AND o.status = 'STARTED'
+
+  UNION ALL
   -- I8: a job reports a provider effect as completed only once its external
   -- operation is confirmed, whether a worker or an operator decided it; an
   -- unconfirmed intent means the outcome is unknown, and a FAILED operation
