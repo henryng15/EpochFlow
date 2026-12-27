@@ -269,6 +269,9 @@ int main(int argc, char** argv) {
     options.log = LogToStderr;
     options.after_acquire = at("crash-before-work", SIGKILL);
     options.before_report = at("pause-before-report", SIGSTOP);
+    // A checkpoint commit is retried like a result report.
+    task_options.checkpoints.commit_attempts = options.report_attempts;
+    task_options.checkpoints.commit_backoff = options.report_backoff;
     Worker worker(source, MakeTaskHandler(source, task_options), worker_id, options);
 
     std::jthread thread([&](std::stop_token stop) { worker.Run(stop); });
