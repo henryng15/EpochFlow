@@ -112,6 +112,32 @@ violations AS (
       OR (o.status = 'FAILED' AND j.state <> 'FAILED'))
 
   UNION ALL
+  -- I9: a checkpoint was written by an assignment the job has had, and the
+  -- progress mark covers it.
+  SELECT 'I9 checkpoint generation above job', 'job ' || j.job_id,
+         format('step %s has generation=%s, job generation=%s', c.step, c.generation, j.generation)
+  FROM checkpoints c JOIN jobs j USING (job_id)
+  WHERE c.generation > j.generation
+
+  UNION ALL
+  SELECT 'I9 checkpoint step above progress', 'job ' || j.job_id,
+         format('step %s, progress_step=%s', c.step, j.progress_step)
+  FROM checkpoints c JOIN jobs j USING (job_id)
+  WHERE c.step > coalesce(j.progress_step, 0)
+
+  UNION ALL
+  SELECT 'I9 more than two checkpoints', 'job ' || job_id, format('%s rows', count(*))
+  FROM checkpoints GROUP BY job_id HAVING count(*) > 2
+
+  UNION ALL
+  -- I13: nothing was checkpointed past an intent that is still unresolved (one
+  -- attempt's calls are sequential, so the timestamps order them).
+  SELECT 'I13 checkpoint while external operation unresolved', 'job ' || c.job_id,
+         format('step %s created after operation %s, still STARTED', c.step, o.operation_id)
+  FROM checkpoints c JOIN operations o ON o.job_id = c.job_id
+  WHERE o.kind = 'EXTERNAL' AND o.status = 'STARTED' AND c.created_at > o.created_at
+
+  UNION ALL
   -- Liveness: a lease expired long ago but the job was never reclaimed.
   SELECT 'recovery stalled', 'job ' || job_id,
          format('lease expired at %s', lease_until)

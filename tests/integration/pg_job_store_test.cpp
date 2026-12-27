@@ -684,5 +684,52 @@ TEST_F(PgJobStoreTest, MigrationFiveKeepsExistingRows) {
   EXPECT_EQ(InvariantViolations(Dsn()), std::vector<std::string>{});
 }
 
+TEST_F(PgJobStoreTest, InvariantCheckerReportsCheckpointViolations) {
+  MigrateDatabase(Dsn());
+  PgJobStore store{Dsn()};
+  const JobId future = store.Submit({"future-generation", 3});
+  const JobId ahead = store.Submit({"step-above-mark", 3});
+  const JobId crowded = store.Submit({"three-rows", 3});
+  const JobId uncertain = store.Submit({"after-intent", 3});
+  for (const JobId id : {future, ahead, crowded, uncertain}) {
+    const auto a = store.Acquire("w", seconds{30});
+    ASSERT_EQ(a->job_id, id);
+    ASSERT_EQ(store.CommitCheckpoint(id, a->generation, 10, kDigest, 100),
+              CommitStatus::kAccepted);
+  }
+  ASSERT_EQ(InvariantViolations(Dsn()), std::vector<std::string>{});
+  store.BeginExternal(uncertain, 1, "charge-1", "req");
+  {
+    // Forge what a broken store could produce.
+    pqxx::connection conn{Dsn()};
+    pqxx::work tx{conn};
+    tx.exec("INSERT INTO job_attempts (job_id, generation, worker_id, finished_at, outcome) "
+            "VALUES ($1, 2, 'ghost', now(), 'REQUEUED')",
+            pqxx::params{future});
+    tx.exec("UPDATE checkpoints SET generation = 2 WHERE job_id = $1", pqxx::params{future});
+    tx.exec("UPDATE jobs SET progress_step = 9 WHERE job_id = $1", pqxx::params{ahead});
+    tx.exec("INSERT INTO checkpoints (job_id, step, generation, digest, size_bytes) "
+            "SELECT job_id, s, generation, digest, size_bytes FROM checkpoints, "
+            "generate_series(8, 9) AS s WHERE job_id = $1",
+            pqxx::params{crowded});
+    tx.exec("INSERT INTO checkpoints (job_id, step, generation, digest, size_bytes) "
+            "SELECT job_id, 5, generation, digest, size_bytes FROM checkpoints WHERE job_id = $1",
+            pqxx::params{uncertain});
+    tx.commit();
+  }
+
+  const auto violations = InvariantViolations(Dsn());
+  const auto has = [&](const std::string& row) {
+    return std::find(violations.begin(), violations.end(), row) != violations.end();
+  };
+  const auto job = [](JobId j) { return "|job " + std::to_string(j) + "|"; };
+  EXPECT_TRUE(has("I9 checkpoint generation above job" + job(future) +
+                  "step 10 has generation=2, job generation=1"));
+  EXPECT_TRUE(has("I9 checkpoint step above progress" + job(ahead) + "step 10, progress_step=9"));
+  EXPECT_TRUE(has("I9 more than two checkpoints" + job(crowded) + "3 rows"));
+  EXPECT_TRUE(has("I13 checkpoint while external operation unresolved" + job(uncertain) +
+                  "step 5 created after operation charge-1, still STARTED"));
+}
+
 }  // namespace
 }  // namespace epochflow::testing
