@@ -1,0 +1,59 @@
+# Architecture before Phase A (implemented, Stage 0 baseline).
+# Colour legend shared by every evolution-*.d2 diagram:
+#   blue = existing, orange = modified, green = new, dashed border = proposed
+#   (not implemented), red = failure path or limitation.
+# Render: scripts/render-diagrams.sh
+vars: {d2-config: {layout-engine: elk}}
+direction: right
+
+classes: {
+  existing: {style: {fill: "#e7f5ff"; stroke: "#1c7ed6"}}
+  limit: {style: {fill: "#ffe3e3"; stroke: "#e03131"; font-color: "#c92a2a"}}
+  store: {shape: cylinder; style: {fill: "#e7f5ff"; stroke: "#1c7ed6"}}
+}
+
+legend: "Legend" {
+  grid-columns: 1
+  e: "existing" {class: existing}
+  m: "modified" {style: {fill: "#ffe8cc"; stroke: "#e8590c"}}
+  n: "new" {style: {fill: "#d3f9d8"; stroke: "#2f9e44"}}
+  p: "proposed" {style: {fill: "#ffffff"; stroke-dash: 5}}
+  f: "failure / limitation" {class: limit}
+}
+
+cli: "epochflowctl\n(process)" {class: existing}
+
+coord: "Coordinator process" {
+  direction: down
+  svc: "CoordinatorService\none store call per RPC" {class: existing}
+  rec: "Reclaimer thread\nexpired lease -> PENDING / FAILED" {class: existing}
+  pgs: "PgJobStore\nconnection pool (P)" {class: existing}
+  svc -> pgs
+  rec -> pgs
+}
+
+db: "PostgreSQL\njobs · job_attempts\noperations · ledger_entries" {class: store}
+
+worker: "Worker process (one job at a time)" {
+  direction: down
+  loop: "Worker loop\npoll -> run -> report" {class: existing}
+  keeper: "LeaseKeeper thread\nrenew every lease/3" {class: existing}
+  task: "Task handler (same process)\necho · payment · external" {class: existing}
+  loop -> keeper: "start"
+  loop -> task: "call with stop token"
+  keeper -> task: "lease lost:\nrequest stop" {style.stroke-dash: 3}
+}
+
+provider: "Provider simulator\n(file log, no idempotency key)" {class: existing}
+
+cli -> coord.svc: "Submit / Get / Reconcile\ngRPC (HTTP/2, protobuf)"
+worker.loop -> coord.svc: "Acquire / Complete / Fail\ngRPC, generation on every call"
+worker.keeper -> coord.svc: "RenewLease\ngRPC"
+worker.task -> coord.svc: "ApplyLedger / BeginExternal\nConfirmExternal (fenced)"
+coord.pgs -> db: "SQL transactions\n(libpq)"
+worker.task -> provider: "charge"
+
+gap1: "Limitation A\nA retry restarts the job from scratch:\nno checkpoint, all progress lost" {class: limit}
+gap2: "Limitation B\nTask runs inside the worker: a crash kills the worker,\nand cancellation is only a request (stop token)" {class: limit}
+gap1 -> worker.task {style.stroke-dash: 3; style.stroke: "#e03131"}
+gap2 -> worker.task {style.stroke-dash: 3; style.stroke: "#e03131"}

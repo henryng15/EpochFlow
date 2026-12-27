@@ -21,6 +21,11 @@ Hand-drawn-style diagrams used by the README and `docs/architecture.md`. Each
 | `external-effect.d2` | Intent, confirmation, `UNKNOWN`, and reconciliation |
 | `external-summary.d2` | A compact external effect path for the README |
 | `roadmap.d2` | Version 1 milestones and Phase 2 |
+| `evolution-0-current.d2` | Architecture before Phase A, with the limitations Phases A and B address |
+
+The `evolution-*.d2` diagrams share one colour legend: blue is existing,
+orange modified, green new, a dashed border marks a proposed (not yet
+implemented) component, and red marks a failure path or limitation.
 
 ## Prerequisites
 
