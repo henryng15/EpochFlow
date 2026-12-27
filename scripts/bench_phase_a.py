@@ -478,7 +478,8 @@ class Run:
                              "('COMPLETED', 'FAILED', 'UNKNOWN')")[0][0])
 
     def wait_finished(self, timeout):
-        self.wait(lambda: self.unfinished() == 0, "every job to finish", timeout, interval=0.1)
+        # Each check starts psql: poll rarely enough not to load the host.
+        self.wait(lambda: self.unfinished() == 0, "every job to finish", timeout, interval=0.5)
 
     def checkpoints(self, job):
         """[(step, generation, digest, size)], newest first."""
@@ -649,7 +650,7 @@ def run_e_a2(ctx, cell, arm, rep):
                        "the first step", 300)
         kill_at = first + fraction * steps * step_s
         r.wait(lambda: time.time() >= kill_at or r.unfinished() == 0, "the kill time",
-               20 * p["job_s"] + 300)
+               20 * p["job_s"] + 300, interval=0.2)
         kills = []
         if r.unfinished():
             kills.append({"ts": r.kill("w1"), "job": job, "generation": 1})
@@ -1101,7 +1102,8 @@ def run_experiment(a, experiment):
     print(f"{experiment}: {len(todo)} runs to go", flush=True)
     for i, (cell, arm, rep) in enumerate(todo, 1):
         bench_matrix.wait_for_memory()
-        idle = bench_matrix.wait_for_quiet_host(a.quiet_host_cores)
+        # Measuring the host takes 2 s per run; a smoke run measures nothing.
+        idle = None if a.smoke else bench_matrix.wait_for_quiet_host(a.quiet_host_cores)
         started = time.monotonic()
         try:
             result = measured(ctx, cell, arm, rep)
@@ -1109,7 +1111,7 @@ def run_experiment(a, experiment):
             result = {"error": bench_matrix.redact(str(e).strip())[:800] or type(e).__name__}
         row = {"experiment": experiment, "cell": cell, "arm": arm, "rep": rep,
                "order_index": order[(cell, arm, rep)], "git": env["git"],
-               "host_busy_cores_before": round(idle, 2), **result,
+               "host_busy_cores_before": None if idle is None else round(idle, 2), **result,
                "wall_s": round(time.monotonic() - started, 1)}
         row["excluded"] = exclusion(row)
         with open(raw, "a") as f:
