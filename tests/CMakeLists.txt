@@ -89,6 +89,10 @@ set_tests_properties(bench.matrix_smoke PROPERTIES LABELS "bench;db" TIMEOUT 300
 add_test(NAME bench.capacity_logic
   COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/bench/test_bench_capacity.py")
 set_tests_properties(bench.capacity_logic PROPERTIES LABELS "bench")
+# Stage 0 figures: scales and SVG output from fixture rows and the committed data.
+add_test(NAME bench.plot_stage0
+  COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/bench/test_plot_stage0.py")
+set_tests_properties(bench.plot_stage0 PROPERTIES LABELS "bench")
 add_test(NAME bench.capacity_smoke
   COMMAND sh -c "[ -n \"$EPOCHFLOW_DSN\" ] || exit 77; out='${CMAKE_CURRENT_BINARY_DIR}/bench-capacity-smoke'; rm -rf \"$out\" && python3 '${PROJECT_SOURCE_DIR}/scripts/bench_capacity.py' run --config \"dev=${PROJECT_BINARY_DIR}/bin,$EPOCHFLOW_DSN\" --config 'mem=${PROJECT_BINARY_DIR}/bin,memory' --tasks echo,payment --workers 2 --pool 2 --reps 1 --warmup-s 1 --measure-s 2 --backlog 3000 --allow-debug --quiet-host-cores 1000 --out \"$out\" && python3 '${PROJECT_SOURCE_DIR}/scripts/bench_capacity.py' aggregate --out \"$out\" && for row in 'dev | echo | 1 | 1 | 0 | 0' 'dev | payment | 1 | 1 | 0 | 0' 'mem | echo | 1 | 1 | 0' 'mem | payment | 1 | 1 | 0'; do grep -q \"| $row |\" \"$out/summary.md\" || exit 1; done")
 set_tests_properties(bench.capacity_smoke PROPERTIES LABELS "bench;db" TIMEOUT 300 SKIP_RETURN_CODE 77)
