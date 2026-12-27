@@ -347,4 +347,19 @@ ReadResult FsBlobStore::Read(const Digest& digest, std::uint64_t size) const {
   return {std::move(r), std::move(data)};
 }
 
+BlobResult FsBlobStore::Stat(const Digest& digest, std::uint64_t size) const {
+  const std::string name = ToHex(digest);
+  const fs::path path = root_ / "sha256" / name.substr(0, 2) / name;
+  struct stat info {};
+  if (::lstat(path.c_str(), &info) != 0) {
+    if (errno == ENOENT) return {BlobStatus::kNotFound, "no " + path.string()};
+    return Failure("stat", path, errno);
+  }
+  if (!S_ISREG(info.st_mode) ||
+      static_cast<std::uint64_t>(info.st_size) != size) {
+    return {BlobStatus::kInvalid, "wrong type or size: " + path.string()};
+  }
+  return {};
+}
+
 }  // namespace epochflow::blob

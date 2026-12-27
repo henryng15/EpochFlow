@@ -516,5 +516,27 @@ TEST_F(FsBlobStore, WritesAboveReserve) {
   EXPECT_TRUE(put.ok()) << put.error;
 }
 
+TEST_F(FsBlobStore, StatChecksTypeAndSizeWithoutReading) {
+  const auto store = Ready(options_);
+  const blob::PutResult put = store->Put(std::as_bytes(std::span(std::string_view("abc"))));
+  ASSERT_TRUE(put.ok()) << put.error;
+  const std::string name = blob::ToHex(put.digest);
+  const fs::path path = root_ / "sha256" / name.substr(0, 2) / name;
+
+  EXPECT_TRUE(store->Stat(put.digest, 3).ok());
+  EXPECT_EQ(store->Stat(put.digest, 4).status, BlobStatus::kInvalid);
+  Digest absent = put.digest;
+  absent[0] ^= 1;
+  EXPECT_EQ(store->Stat(absent, 3).status, BlobStatus::kNotFound);
+
+  const fs::path moved = root_ / "moved";
+  fs::rename(path, moved);
+  fs::create_symlink(moved, path);
+  EXPECT_EQ(store->Stat(put.digest, 3).status, BlobStatus::kInvalid);
+  fs::remove(path);
+  fs::create_directory(path);
+  EXPECT_EQ(store->Stat(put.digest, 3).status, BlobStatus::kInvalid);
+}
+
 }  // namespace
 }  // namespace epochflow::testing

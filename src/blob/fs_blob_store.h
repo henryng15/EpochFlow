@@ -133,6 +133,11 @@ class FsBlobStore {
   // the reference: a file of another size is rejected before any allocation.
   ReadResult Read(const Digest& digest, std::uint64_t size) const;
 
+  // kOk if the blob's name is a regular file of `size` bytes, without reading
+  // or verifying its content (Read does that). kNotFound if there is no file,
+  // kInvalid for another type (symlinks are not followed) or size.
+  BlobResult Stat(const Digest& digest, std::uint64_t size) const;
+
  private:
   FsBlobStore(std::filesystem::path root, BlobStoreOptions options)
       : root_(std::move(root)), options_(std::move(options)) {}
