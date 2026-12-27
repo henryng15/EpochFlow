@@ -212,10 +212,13 @@ fix forward.
 ### Artifact store
 
 `blob::FsBlobStore` keeps checkpoint bytes in a directory, named by their
-SHA-256 ([ADR 0007](decisions/0007-content-addressed-artifact-store.md)). The
-library exists; no job, coordinator, or worker uses it yet. Store identity
-computation, the coordinator lock, `--blob-dir`, commits of references to these
-blobs (the store side is in `checkpoints`), and garbage collection are planned.
+SHA-256 ([ADR 0007](decisions/0007-content-addressed-artifact-store.md)). A
+coordinator started with `--blob-dir` takes the artifact lock of its schema,
+initializes and opens the directory for that store identity
+([operations](operations.md#artifact-lock-and-store-identity)), and records a
+checkpoint reference only if `Stat` finds the blob
+([protocol](protocol.md#checkpoints)). Planned: workers that write and read
+blobs, and garbage collection.
 
 ```text
 <root>/epochflow-blobstore         marker: the store identity, byte for byte
@@ -223,9 +226,12 @@ blobs (the store side is in `checkpoints`), and garbage collection are planned.
 <root>/sha256/<2 hex>/<64 hex>     blobs, in 256 shard directories
 ```
 
-- **Initialize** (coordinator, sole caller): needs an existing directory;
+- **Initialize** (coordinator): needs an existing directory;
   creates `tmp/` and the shards, syncs every shard, `sha256/`, and the root,
-  then writes the marker. An interrupted run is repeated in full. With a marker
+  then writes the marker: a synced temporary file is hard-linked to the marker
+  name, which fails if one exists, and the root is synced again. Of concurrent
+  initializers only one creates it; the others compare with it. An interrupted
+  run is repeated in full. With a marker
   present it changes nothing and fails if the identity differs. Without a marker
   it refuses (`kUnmarkedContent`), changing nothing, if any shard holds a file:
   that is a store that lost its marker, and adopting it would let garbage
@@ -235,6 +241,9 @@ blobs (the store side is in `checkpoints`), and garbage collection are planned.
   if `tmp/` is not writable, if a shard is missing or on another device than
   `tmp/`, or if the caller gives an identity and the marker holds another.
   Workers give none.
+- **Stat** (coordinator, before a commit): succeeds only if the blob's name is a
+  regular file of the given size (symlinks are not followed). It reads no
+  content, so it does not verify the digest; `Read` does.
 - **Put** takes bytes only and returns their SHA-256 and size:
   1. refuse with no-space if free space (`statvfs` on `tmp/`) minus the size would be
      below the reserve;

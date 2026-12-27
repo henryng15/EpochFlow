@@ -178,6 +178,9 @@ See [invariants.md](invariants.md).
 | `src/store/in_memory_job_store.*` | Mutex-guarded reference store |
 | `src/store/pg_job_store.*`, `src/store/pg_connection_pool.*` | PostgreSQL store and connection pool |
 | `src/store/migrations.*`, `sql/migrations/` | Schema and embedded migrations |
+| `src/blob/*` | Content-addressed artifact store and SHA-256 |
+| `src/store/pg_artifact_lock.*` | One coordinator per schema: advisory lock session and store identity |
+| `src/coordinator/artifact_store.*`, `src/coordinator/artifact_access.h` | Coordinator startup with `--blob-dir`; what `CommitCheckpoint` needs of it |
 | `src/worker/lease_keeper.*` | Background lease renewal with lost-lease signal |
 | `src/worker/work_source.h`, `src/worker/worker.*` | Worker loop over a `WorkSource`; report retries |
 | `src/coordinator/reclaimer.*` | Periodic expired-lease recovery |

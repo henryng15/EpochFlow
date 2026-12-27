@@ -503,8 +503,9 @@ preset for the gate and GC thread.
   migration. Acceptable at this project's scale. Upgrade trigger: a deployment
   whose `jobs` table is large enough for that pause to matter; then use `NOT
   VALID` and `VALIDATE` with one transaction per migration.
-- Workers do not check the store identity, and the identity omits the database
-  name (see the residual risks above).
+- Workers do not check the store identity (see the residual risks above).
+  (Amended 2026-12-27: this bullet also said that the identity omits the database
+  name; it includes it, per Story 2.4 AC5 and the identity section above.)
 - Verification hashes the whole blob on each resume.
 - A fault that only breaks saving after startup degrades to no checkpoints,
   visible in logs and `progress_step`, not as a job failure (PRD OQ-4).

@@ -131,6 +131,7 @@ which production leaves empty.
 
 | Injected | Expected outcome |
 | --- | --- |
+| Two forked initializers of one empty directory, both past the marker check | One creates the marker; the other reports an identity mismatch |
 | SIGKILL of a forked writer after temp creation, mid-write, before rename, after rename | The blob is absent, or complete after rename |
 | `ENOSPC` on write | Put reports no-space; no temp or final file |
 | `EIO` on the temp file's `fsync` | Put fails after one sync; no temp or final file |
@@ -140,6 +141,16 @@ which production leaves empty.
 
 A flipped byte and truncation are made directly on the file. Power loss is not
 simulated.
+
+### Artifact lock
+
+`tests/integration/coordinator_artifacts_test.cpp` covers refusal, lost and
+retaken sessions, identity mismatch, and a hung lock check (blocked through
+`PgArtifactLockHooks`). Deferred: a real network failure that ends a round trip
+by the TCP limits, which needs packet filtering with privileges the tests do not
+have. Planned verification: the appended settings are checked as strings; drop
+the database's traffic with a firewall rule once, by hand, when the Compose demo
+gets the artifact directory.
 
 ### Mutation checks
 

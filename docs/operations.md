@@ -204,10 +204,37 @@ To see the holder:
 SELECT pid FROM pg_locks WHERE locktype = 'advisory' AND granted AND classid = 1162234945;
 ```
 
+The marker is created with a hard link, so the artifact directory's filesystem
+must support hard links.
+
 The marker of the directory holds
 `system_identifier=... database=... schema=...`. The first start writes it; later
 starts refuse a directory with another identity (`belongs to`). Without `--dsn`
 the identity is random per process, so every start needs a new directory.
+
+**Connection requirements.** The DSN must reach PostgreSQL directly or through
+a session-mode pooler. PgBouncer transaction or statement pooling does not keep
+a session, so the advisory lock would not stay with the coordinator. Neither
+`idle_session_timeout` nor a NAT or firewall idle timeout may end the lock
+session: the session is idle between commits, and the lock is only checked when
+a commit arrives (until garbage collection adds a periodic check), so meanwhile
+another coordinator could take it.
+
+**Lock connection limits.** The coordinator appends these to the DSN for the
+lock connection only; they override the same settings in the DSN.
+
+| Setting | Value |
+| --- | --- |
+| `connect_timeout` | 5 s |
+| `keepalives`, `keepalives_idle`, `keepalives_interval`, `keepalives_count` | on, 5 s, 2 s, 3 |
+| `tcp_user_timeout` | 10000 ms |
+
+A commit also waits at most 3 s for another commit's lock check, then answers
+`UNAVAILABLE`, so one hung check does not stall the rest. The keepalive and
+`tcp_user_timeout` limits do not apply to Unix-domain sockets, and none of them
+ends a check against a server that still acknowledges TCP but never answers:
+that one call hangs, commits stay `UNAVAILABLE`, and restarting the coordinator
+clears it.
 
 **Lost lock session** (server restart, terminated backend, network loss). The
 coordinator checks the session with a round trip before every
@@ -225,6 +252,9 @@ collection must not run while the lock is not held.
   keeps the same identity, so a copy pointed at the original's directory is not
   detected. Once garbage collection exists, one could delete the other's blobs
   (recomputation, not wrong results).
+- The lock key is a 32-bit hash of the schema name. Two schemas of one database
+  whose names collide (about 1 in 2^32 per pair) share a lock, so the second
+  coordinator is refused although the directories differ. Rename one schema.
 - The lock can be lost between the check and the end of a commit. Another
   coordinator could then take it; only the planned collection grace period
   protects the blob in that window.
