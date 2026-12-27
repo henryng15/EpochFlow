@@ -21,9 +21,11 @@ using epochflow::JobId;
 constexpr const char* kUsage = R"(usage: epochflowctl [--coordinator=HOST:PORT] COMMAND ...
 
 commands:
-  submit --payload=TEXT [--max-attempts=N] [--count=N]
+  submit --payload=TEXT [--max-attempts=N] [--stall-limit=N] [--count=N]
       Submit N jobs (default 1); prints one job id per line. max-attempts 0
-      (default) uses the coordinator's default.
+      (default) uses the coordinator's default. stall-limit is how many attempts
+      in a row may end without new checkpoint progress; 0 (default) means
+      max-attempts.
   get JOB_ID
       Print the job as key=value lines.
   wait JOB_ID... [--timeout-ms=N] [--allow-unknown]
@@ -53,7 +55,8 @@ int Submit(CoordinatorClient& client, const epochflow::Flags& flags) {
   const std::int64_t count = flags.GetInt("count", 1);
   if (count < 1) throw std::invalid_argument("--count must be >= 1");
   const epochflow::JobSpec spec{flags.GetString("payload", ""),
-                                static_cast<int>(flags.GetInt("max-attempts", 0))};
+                                static_cast<int>(flags.GetInt("max-attempts", 0)),
+                                static_cast<int>(flags.GetInt("stall-limit", 0))};
   for (std::int64_t i = 0; i < count; ++i) std::cout << client.Submit(spec) << '\n';
   return 0;
 }
@@ -70,6 +73,10 @@ int Get(CoordinatorClient& client, const std::vector<std::string>& args) {
             << "generation=" << job->generation << '\n'
             << "attempts=" << job->attempts << '\n'
             << "max_attempts=" << job->max_attempts << '\n'
+            << "stall_limit=" << job->stall_limit << '\n'
+            << "stalled_attempts=" << job->stalled_attempts << '\n'
+            << "progress_step="
+            << (job->progress_step ? std::to_string(*job->progress_step) : "") << '\n'
             << "worker_id=" << job->worker_id.value_or("") << '\n'
             << "lease_until_unix_ms="
             << (job->lease_until ? std::to_string(epochflow::rpc::ToUnixMs(*job->lease_until)) : "")
@@ -152,7 +159,7 @@ int main(int argc, char** argv) {
   try {
     const epochflow::Flags flags(
         argc, argv,
-        {"coordinator", "payload", "max-attempts", "count", "timeout-ms", "allow-unknown", "outcome",
+        {"coordinator", "payload", "max-attempts", "stall-limit", "count", "timeout-ms", "allow-unknown", "outcome",
          "detail", "operation", "help"});
     const auto& args = flags.positional();
     if (flags.Has("help")) {

@@ -87,6 +87,9 @@ void ToProto(const JobRecord& job, v1::Job* out) {
   out->set_payload(job.payload);
   if (job.result) out->set_result(*job.result);
   if (job.error) out->set_error(*job.error);
+  out->set_progress_step(job.progress_step.value_or(0));
+  out->set_stall_limit(job.stall_limit);
+  out->set_stalled_attempts(job.stalled_attempts);
 }
 
 JobRecord FromProto(const v1::Job& job) {
@@ -101,6 +104,9 @@ JobRecord FromProto(const v1::Job& job) {
   r.payload = job.payload();
   if (job.has_result()) r.result = job.result();
   if (job.has_error()) r.error = job.error();
+  if (job.progress_step() != 0) r.progress_step = job.progress_step();
+  r.stall_limit = job.stall_limit();
+  r.stalled_attempts = job.stalled_attempts();
   return r;
 }
 

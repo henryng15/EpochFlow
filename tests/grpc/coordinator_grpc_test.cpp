@@ -80,6 +80,32 @@ TEST_F(CoordinatorGrpcTest, SubmitRejectsNegativeMaxAttempts) {
   EXPECT_EQ(CodeOf([&] { client_->Submit({"a", -1}); }), grpc::StatusCode::INVALID_ARGUMENT);
 }
 
+TEST_F(CoordinatorGrpcTest, SubmitStallLimit) {
+  EXPECT_EQ(client_->Get(client_->Submit({"a", 10, 3}))->stall_limit, 3);
+  // 0 selects max_attempts, including the default one.
+  EXPECT_EQ(client_->Get(client_->Submit({"a", 7, 0}))->stall_limit, 7);
+  EXPECT_EQ(client_->Get(client_->Submit({"a", 0, 0}))->stall_limit, 3);
+  EXPECT_EQ(CodeOf([&] { client_->Submit({"a", 3, -1}); }), grpc::StatusCode::INVALID_ARGUMENT);
+}
+
+TEST_F(CoordinatorGrpcTest, JobShowsProgressAndStalls) {
+  const JobId id = client_->Submit({"a", 10, 3});
+  EXPECT_FALSE(client_->Get(id)->progress_step.has_value());
+  EXPECT_EQ(client_->Get(id)->stalled_attempts, 0);
+
+  const auto first = client_->Acquire("w1");
+  ASSERT_EQ(store_.CommitCheckpoint(id, first->generation, 40, CheckpointDigest{}, 1),
+            CommitStatus::kAccepted);
+  ASSERT_EQ(client_->Fail(id, first->generation, "boom", true), CommitStatus::kAccepted);
+  const auto second = client_->Acquire("w1");
+  ASSERT_EQ(client_->Fail(id, second->generation, "boom", true), CommitStatus::kAccepted);
+
+  const auto job = client_->Get(id);
+  EXPECT_EQ(job->stall_limit, 3);
+  EXPECT_EQ(job->stalled_attempts, 1);
+  EXPECT_EQ(job->progress_step, 40);
+}
+
 TEST_F(CoordinatorGrpcTest, GetUnknownJobReturnsNothing) {
   EXPECT_FALSE(client_->Get(424242).has_value());
 }

@@ -39,7 +39,7 @@ grpc::Status CoordinatorService::SubmitJob(grpc::ServerContext*, const v1::Submi
   return Guard(log_, "SubmitJob", [&] {
     if (req->max_attempts() < 0) throw std::invalid_argument("max_attempts must be >= 0");
     const int max_attempts = req->max_attempts() == 0 ? kDefaultMaxAttempts : req->max_attempts();
-    resp->set_job_id(store_.Submit(JobSpec{req->payload(), max_attempts}));
+    resp->set_job_id(store_.Submit(JobSpec{req->payload(), max_attempts, req->stall_limit()}));
     return grpc::Status::OK;
   });
 }

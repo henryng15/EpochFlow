@@ -122,6 +122,13 @@ message Job {
   optional bytes result = 9;
   // Most recent failure or recovery reason, if any.
   optional string error = 10;
+  // Largest step ever checkpointed; 0 if none.
+  int64 progress_step = 11;
+  // Effective limit on consecutive attempts that end without raising
+  // progress_step.
+  int32 stall_limit = 12;
+  // Consecutive such attempts so far.
+  int32 stalled_attempts = 13;
 }
 
 message Assignment {
@@ -154,6 +161,9 @@ message SubmitJobRequest {
   bytes payload = 1;
   // Total executions allowed. 0 selects the default (3); negative is invalid.
   int32 max_attempts = 2;
+  // Consecutive attempts that may end without new checkpoint progress. 0 means
+  // max_attempts; negative is invalid.
+  int32 stall_limit = 3;
 }
 
 message SubmitJobResponse {

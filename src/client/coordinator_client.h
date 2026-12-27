@@ -33,7 +33,8 @@ class CoordinatorClient final : public WorkSource {
   explicit CoordinatorClient(const std::string& target, ClientOptions options = {});
 
   // Not idempotent: a retry after a lost response may create a second job.
-  // max_attempts 0 lets the coordinator pick its default.
+  // max_attempts 0 lets the coordinator pick its default; stall_limit 0 means
+  // max_attempts.
   JobId Submit(const JobSpec& spec);
   // nullopt for an unknown job.
   std::optional<JobRecord> Get(JobId id);

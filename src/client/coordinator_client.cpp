@@ -22,6 +22,7 @@ JobId CoordinatorClient::Submit(const JobSpec& spec) {
   v1::SubmitJobRequest req;
   req.set_payload(spec.payload);
   req.set_max_attempts(spec.max_attempts);
+  req.set_stall_limit(spec.stall_limit);
   v1::SubmitJobResponse resp;
   grpc::ClientContext ctx;
   Prepare(ctx);
