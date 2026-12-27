@@ -14,13 +14,14 @@ add_executable(epochflow_unit_tests
   unit/lease_keeper_test.cpp
   unit/local_runner_test.cpp
   unit/reclaimer_test.cpp
+  unit/sha256_test.cpp
   unit/tasks_test.cpp
   unit/worker_test.cpp
   contract/job_store_contract.cpp
 )
 target_include_directories(epochflow_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(epochflow_unit_tests PRIVATE
-  epochflow gRPC::grpc++ protobuf::libprotobuf PkgConfig::PQXX GTest::gtest_main)
+  epochflow epochflow_blob gRPC::grpc++ protobuf::libprotobuf PkgConfig::PQXX GTest::gtest_main)
 gtest_discover_tests(epochflow_unit_tests PROPERTIES LABELS unit)
 
 # Integration tests: need PostgreSQL via EPOCHFLOW_DSN, skipped otherwise.

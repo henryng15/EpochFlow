@@ -40,6 +40,7 @@ Constraints:
     `pkg-config` because the package has no CMake config. CI adds the same
     repository so local and CI builds use the same major version.
   - GoogleTest 1.14 from Ubuntu (`libgtest-dev`, `libgmock-dev`).
+  - OpenSSL libcrypto 3.0 from Ubuntu (`libssl-dev`), added by the amendment above.
 - **Test database:** `postgres:16` in Docker (`docker-compose.test.yml`), bound
   to `127.0.0.1:15432`. CI uses an identical service container.
 - **Package lookup ignores `PATH`-derived prefixes**

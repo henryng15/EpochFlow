@@ -16,6 +16,14 @@ add_library(epochflow STATIC
 target_include_directories(epochflow PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(epochflow PUBLIC Threads::Threads)
 
+# Artifact store: SHA-256 naming and verification (libcrypto, ADR 0007). Kept
+# apart so only code that touches checkpoint bytes links OpenSSL.
+add_library(epochflow_blob STATIC
+  blob/sha256.cpp
+)
+target_include_directories(epochflow_blob PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(epochflow_blob PUBLIC OpenSSL::Crypto)
+
 # gRPC layer: coordinator server, client, and protocol conversion. Kept apart
 # from the core library so core code and its unit tests do not depend on gRPC.
 add_library(epochflow_rpc STATIC

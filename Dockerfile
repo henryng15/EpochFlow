@@ -14,7 +14,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       g++ cmake ninja-build pkg-config \
       libgrpc++-dev protobuf-compiler-grpc libprotobuf-dev protobuf-compiler \
-      libpqxx-dev libgtest-dev libgmock-dev \
+      libpqxx-dev libssl-dev libgtest-dev libgmock-dev \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY CMakeLists.txt CMakePresets.json ./
@@ -30,7 +30,7 @@ RUN cmake --preset dev -DCMAKE_BUILD_TYPE=Release \
 FROM base AS runtime
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      libgrpc++1.51t64 libprotobuf32t64 libpqxx-8.0 postgresql-client \
+      libgrpc++1.51t64 libprotobuf32t64 libpqxx-8.0 libssl3t64 postgresql-client \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --system --no-create-home epochflow
 COPY --from=build /src/build/bin/ /usr/local/bin/

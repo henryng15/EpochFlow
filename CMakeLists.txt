@@ -22,6 +22,7 @@ find_package(Threads REQUIRED)
 find_package(Protobuf REQUIRED)
 find_package(gRPC CONFIG REQUIRED)
 find_package(GTest REQUIRED)
+find_package(OpenSSL REQUIRED COMPONENTS Crypto)
 find_package(PkgConfig REQUIRED)
 # libpqxx ships no CMake package on Ubuntu, only a pkg-config file.
 pkg_check_modules(PQXX REQUIRED IMPORTED_TARGET libpqxx)
