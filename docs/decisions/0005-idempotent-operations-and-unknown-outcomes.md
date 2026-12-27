@@ -103,7 +103,11 @@ so it did not report this.
 - More jobs can need operator reconciliation (`ReconcileExternal`), including
   ones whose provider call never happened.
 - Reclaim skips a job whose row is locked (an effect, report, or intent in
-  flight) and reclaims it on a later pass, at most one reclaim interval late.
+  flight) and reclaims it on a later pass. A worker whose lease expired but
+  that keeps sending fenced effects can make several passes skip its job, since
+  the fencing lock does not check `lease_until`; its effects are still fenced by
+  generation, and the checker's stalled-recovery check reports a job that is
+  never reclaimed.
   `Fail` waits for such a lock, which another short transaction on the same
   job holds (for example the worker's own `BeginExternal` whose RPC timed
   out client-side).

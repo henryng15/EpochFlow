@@ -96,10 +96,11 @@ first and deciding in a new statement sees every committed intent, so a job is
 never `FAILED` with one (invariant I5).
 
 **Fenced effects.** `ApplyLedger` and `BeginExternal` first lock the job row
-with `FOR SHARE` under the fencing predicate. Reclaim, reassignment, and
+with `FOR SHARE` under the fencing predicate. `Fail`, reassignment, and
 completion need a row-exclusive lock, so they wait until the effect's
-transaction ends: the check and the effect are atomic, and an effect can never
-be recorded for an assignment that was superseded mid-transaction. Concurrent
+transaction ends; reclaim skips the locked row (`SKIP LOCKED`) and re-checks it
+on a later pass. Either way the check and the effect are atomic, and an effect
+can never be recorded for an assignment that was superseded mid-transaction. Concurrent
 inserts of the same `operation_id` serialize on the primary key; the loser's
 `ON CONFLICT DO NOTHING` waits for the winner and then reads its row.
 
@@ -109,7 +110,10 @@ this generation with the same outcome is `kAccepted` (idempotent duplicate),
 with a different outcome `kConflict`; anything else is `kStale`. A finished job
 never changes, so this read cannot race with a change that alters the answer.
 `Fail` applies the same rule to a job that this generation parked `UNKNOWN`,
-comparing the reason plus the unconfirmed-operation suffix.
+comparing the reason plus the unconfirmed-operation suffix. `UNKNOWN` is not
+final: if `ReconcileExternal` resolves the job between the two classification
+reads, a true duplicate gets `kStale` instead of `kAccepted`. Workers treat both
+the same (log and drop), so this only affects the reported status.
 
 ### Time
 
