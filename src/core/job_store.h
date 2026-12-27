@@ -176,7 +176,9 @@ class JobStore {
   // CommitCheckpoint that returned before this call started, and may or may not
   // include one running concurrently. A caller that deletes unlisted blobs must
   // therefore keep commits out from before this call until the deletion is done
-  // (the GC gate, invariant I11); the store does not do that for it.
+  // (the GC gate, invariant I11); the store does not do that for it. Because
+  // commits wait meanwhile, a store that can block gives up after a bounded
+  // time and throws.
   virtual std::set<CheckpointDigest> ReferencedDigests() const = 0;
 
   // Recovers every RUNNING job whose lease deadline is strictly in the past:

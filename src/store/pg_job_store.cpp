@@ -686,6 +686,8 @@ std::size_t PgJobStore::PruneTerminalCheckpoints() {
 std::set<CheckpointDigest> PgJobStore::ReferencedDigests() const {
   auto conn = pool_.Acquire();
   pqxx::read_transaction tx{*conn};
+  // The collector holds the gate meanwhile, and commits wait for it.
+  tx.exec("SET LOCAL statement_timeout = '5s'");
   std::set<CheckpointDigest> digests;
   for (const pqxx::row_ref r : tx.exec(kReferencedDigestsSql)) {
     digests.insert(ToDigest(r[0]));
