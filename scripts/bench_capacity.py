@@ -221,7 +221,8 @@ def process_cpu(proc):
 def snapshot(cluster, dsn, container):
     """Cumulative counters. Always read in this order, so each counter's
     start-to-end interval stays close to the window length."""
-    s = {"coordinator": process_cpu(cluster.coordinator),
+    s = {"host": bench_matrix.host_busy_seconds(),
+         "coordinator": process_cpu(cluster.coordinator),
          "workers": sum(process_cpu(p) for p in cluster.processes.values()),
          "pg": psql_json(dsn, PG_COUNTERS) if dsn else None, "postgres": None}
     if container:
@@ -289,6 +290,39 @@ def database_checks(cluster):
     }
 
 
+def other_cores(cpu):
+    """Host CPU in the window not used by the coordinator, the workers, or
+    PostgreSQL: other processes, plus the harness itself."""
+    if cpu.get("host") is None:
+        return None
+    return cpu["host"] - sum(cpu.get(k) or 0 for k in ("coordinator", "workers", "postgres"))
+
+
+def thread_churn(start_tids, seen_tids, seconds):
+    """Summary of coordinator threads polled over `seconds`: how many existed at
+    the start, and a lower bound on how many were created per second (a thread
+    that starts and exits between two polls is never seen)."""
+    return {"alive_at_start": len(start_tids), "distinct_seen": len(seen_tids),
+            "created_per_s_min": round(len(seen_tids - start_tids) / seconds, 1)}
+
+
+def sample_threads(pid, seconds, interval_s=0.002):
+    """Polls /proc/<pid>/task for `seconds`; see thread_churn. Diagnostic only:
+    the polling costs CPU on the measured host."""
+    def tids():
+        try:
+            return set(os.listdir(f"/proc/{pid}/task"))
+        except OSError:
+            return set()
+    start = tids()
+    seen = set(start)
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        seen |= tids()
+        time.sleep(interval_s)
+    return thread_churn(start, seen, seconds)
+
+
 def measure(cluster, a, base_dsn, container, task, workers):
     cluster.start_coordinator()
     last_job = fill_backlog(cluster, base_dsn, PAYLOADS[task], a.backlog)
@@ -302,10 +336,12 @@ def measure(cluster, a, base_dsn, container, task, workers):
         for i in range(1, workers + 1):
             cluster.start_worker(f"w{i}")
         start, end = t0 + a.warmup_s, t0 + a.warmup_s + a.measure_s
-        with concurrent.futures.ThreadPoolExecutor(1) as pool:
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:
             time.sleep(max(0, start - time.time()))
             sampler = pool.submit(psql_json, base_dsn, SAMPLER.format(seconds=a.measure_s),
                                   timeout=a.measure_s + 60, stdin=True) if diagnose else None
+            churn = pool.submit(sample_threads, cluster.coordinator.pid,
+                                a.measure_s) if a.diagnose else None
             before = snapshot(cluster, base_dsn, container)
             time.sleep(max(0, end - time.time()))
             after = snapshot(cluster, base_dsn, container)
@@ -313,6 +349,7 @@ def measure(cluster, a, base_dsn, container, task, workers):
             # means the workers never ran out.
             exhausted = cluster.job(last_job)["state"] != "PENDING"
             waits = sampler.result() if sampler else None
+            threads = churn.result() if churn else None
         statements = psql_json(base_dsn, TOP_STATEMENTS) if diagnose else None
         killed = stop_workers(cluster)
     finally:
@@ -340,11 +377,14 @@ def measure(cluster, a, base_dsn, container, task, workers):
         "backlog": a.backlog, "warmup_s": a.warmup_s, "measure_s": a.measure_s,
         "throughput_jobs_per_s": stats["completed_in_window"] / a.measure_s,
         **stats,
-        "cpu_cores": {k: cores(k) for k in ("coordinator", "workers", "postgres")},
+        "cpu_cores": {k: cores(k) for k in ("coordinator", "workers", "postgres", "host")},
         "pg": pg, "backlog_exhausted": exhausted, **checks, "workers_killed": killed,
     }
+    row["cpu_cores"]["other"] = other_cores(row["cpu_cores"])
     if diagnose:
         row.update(wait_events=waits, top_statements=statements)
+    if a.diagnose:
+        row["coordinator_threads"] = threads
     return row
 
 
@@ -468,11 +508,13 @@ def cmd_run(a):
     for i, key in enumerate(todo, 1):
         name, task, workers, pool, rep = key
         bench_matrix.wait_for_memory()
+        idle_load = bench_matrix.wait_for_quiet_host(a.quiet_host_cores)
         started = time.monotonic()
         result = run_one(a, by_name[name], task, workers, pool)
         row = {"config": name, "build_type": bench_matrix.build_type(by_name[name][1]),
                "store": "postgres" if by_name[name][2] else "memory", "task": task,
                "workers": workers, "pool": pool, "rep": rep, "order_index": order[key],
+               "host_busy_cores_before": round(idle_load, 2),
                **result, "wall_s": round(time.monotonic() - started, 1)}
         with open(raw, "a") as f:
             f.write(json.dumps(row) + "\n")
@@ -498,9 +540,17 @@ def overloaded(row):
                                     "lease_lost"))
 
 
+def contaminated(row):
+    """Other processes kept more than the quiet-host budget busy during the
+    window (the diagnostic samplers count too, so diagnostic runs may trip it)."""
+    other = other_cores(row.get("cpu_cores") or {})
+    return other is not None and other > bench_matrix.QUIET_HOST_MAX_CORES
+
+
 def exclusion(row):
     checks = (("backlog exhausted", row["backlog_exhausted"]),
-              ("correctness failure", incorrect(row)), ("overloaded", overloaded(row)))
+              ("correctness failure", incorrect(row)), ("overloaded", overloaded(row)),
+              ("host busy", contaminated(row)))
     return ", ".join(reason for reason, failed in checks if failed)
 
 
@@ -610,6 +660,20 @@ def diagnose_section(rows):
                        [[q.replace("|", "\\|"), calls, fmt(ms), fmt(ms / calls, 3)]
                         for q, (calls, ms) in
                         sorted(statements.items(), key=lambda x: -x[1][1])[:5]])
+    churn = [r for r in successful(rows) if r.get("coordinator_threads")]
+    if churn:
+        lines += ["", "### Coordinator thread churn", "",
+                  "Threads of the coordinator process polled every 2 ms during the window. "
+                  "Created per second is a lower bound: a thread that lives between two "
+                  "polls is missed.", ""]
+        lines += table(["Config", "Task", "Workers", "Pool", "Throughput (jobs/s)",
+                        "Threads at start", "Created per s (min)"],
+                       [[r["config"], r["task"], r["workers"], pool_text(r["pool"]),
+                         fmt(r["throughput_jobs_per_s"], 0),
+                         r["coordinator_threads"]["alive_at_start"],
+                         fmt(r["coordinator_threads"]["created_per_s_min"], 0)]
+                        for r in sorted(churn, key=lambda r: order_of(
+                            (r["config"], r["task"], r["workers"], r["pool"])))])
     return ["", "## Diagnosis", "", "Summed over the diagnostic runs of each cell, "
             "including excluded ones."] + lines if lines else []
 
@@ -652,10 +716,11 @@ def render(out):
         done = [ok[k] for k in keys if k in ok]
         coverage.append([config, task, len(keys), len(done), sum(k in failed for k in keys),
                          sum(map(incorrect, done)), sum(map(overloaded, done)),
-                         sum(r["backlog_exhausted"] for r in done)])
+                         sum(r["backlog_exhausted"] for r in done),
+                         sum(map(contaminated, done))])
     lines += ["", "## Coverage", ""]
     lines += table(["Config", "Task", "Planned", "Complete", "Failed", "Correctness failures",
-                    "Overloaded", "Backlog exhausted"], coverage)
+                    "Overloaded", "Backlog exhausted", "Host busy"], coverage)
     dropped = [f"- {c} {t} workers={w} pool={pool_text(p)} rep={rep}: {exclusion(ok[k])}"
                for k in sorted(ok, key=order_of) if exclusion(ok[k])
                for c, t, w, p, rep in [k]]
@@ -751,6 +816,10 @@ def main():
                    help="container whose CPU time to record for that config")
     r.add_argument("--pg-options", action="append", default=[], metavar="NAME=-cname=value",
                    help="libpq options for that config's connections")
+    r.add_argument("--quiet-host-cores", type=float,
+                   default=bench_matrix.QUIET_HOST_MAX_CORES,
+                   help="start a run only while other processes keep at most this many "
+                        "cores busy (smoke tests set it high)")
     r.add_argument("--allow-debug", action="store_true",
                    help="measure a non-Release build (numbers are not meaningful)")
     ag = sub.add_parser("aggregate")

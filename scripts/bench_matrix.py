@@ -410,6 +410,48 @@ def available_kib():
     return int(value.split()[0]) if value else MIN_AVAILABLE_KIB
 
 
+# Benchmarks share the host with whatever else runs on it. Busy CPU from other
+# processes (another build, another test suite) distorts every number, so runs
+# start only on a quiet host and record how quiet it stayed.
+QUIET_HOST_MAX_CORES = 1.0
+
+
+def parse_proc_stat(text):
+    """(busy, total) CPU seconds from the aggregate "cpu" line of /proc/stat;
+    busy counts user, nice, system, irq, softirq, and steal time."""
+    for line in text.splitlines():
+        if line.startswith("cpu "):
+            v = [int(x) for x in line.split()[1:]]
+            hz = os.sysconf("SC_CLK_TCK")
+            busy = v[0] + v[1] + v[2] + v[5] + v[6] + (v[7] if len(v) > 7 else 0)
+            return busy / hz, sum(v[:8]) / hz
+    raise ValueError("no aggregate cpu line in /proc/stat")
+
+
+def host_busy_seconds():
+    with open("/proc/stat") as f:
+        return parse_proc_stat(f.read())[0]
+
+
+def host_busy_cores(seconds=2.0):
+    start = host_busy_seconds()
+    time.sleep(seconds)
+    return (host_busy_seconds() - start) / seconds
+
+
+def wait_for_quiet_host(max_cores=QUIET_HOST_MAX_CORES, give_up_s=4 * 3600):
+    """Blocks while other processes keep more than `max_cores` busy (measured
+    when no benchmark process runs). Gives up after `give_up_s`; rerun to resume."""
+    deadline = time.monotonic() + give_up_s
+    while time.monotonic() < deadline:
+        busy = host_busy_cores()
+        if busy <= max_cores:
+            return busy
+        print(f"waiting for a quiet host ({busy:.1f} cores busy elsewhere)", flush=True)
+        time.sleep(15)
+    raise SystemExit("host stayed busy; rerun to resume")
+
+
 def wait_for_memory():
     for _ in range(20):
         if available_kib() >= MIN_AVAILABLE_KIB:
@@ -546,6 +588,7 @@ def cmd_run(a):
     print(f"{len(todo)} runs to go", flush=True)
     for i, (seed, workers, jobs, mode) in enumerate(todo, 1):
         wait_for_memory()
+        idle_load = wait_for_quiet_host(a.quiet_host_cores)
         args = copy.copy(base)
         args.workers, args.jobs = workers, jobs
         started = time.monotonic()
@@ -554,6 +597,7 @@ def cmd_run(a):
         except Exception as e:  # recorded and retried on the next resume
             result = {"error": str(e).splitlines()[0][:500]}
         row = {"seed": seed, "workers": workers, "jobs": jobs, **result, "mode": mode,
+               "host_busy_cores_before": round(idle_load, 2),
                "wall_s": round(time.monotonic() - started, 1)}
         with open(raw, "a") as f:
             f.write(json.dumps(row) + "\n")
@@ -585,6 +629,10 @@ def main():
     r.add_argument("--workers", type=parse_list, default=parse_list("1,3,6"))
     r.add_argument("--jobs", type=parse_list, default=parse_list("200,1000"))
     r.add_argument("--timeout-s", type=int, default=900)
+    r.add_argument("--quiet-host-cores", type=float,
+                   default=QUIET_HOST_MAX_CORES,
+                   help="start a run only while other processes keep at most this many "
+                        "cores busy (smoke tests set it high)")
     r.add_argument("--allow-debug", action="store_true",
                    help="measure a non-Release build (numbers are not meaningful)")
     r.add_argument("--exclude", type=parse_cell, action="append", default=[],

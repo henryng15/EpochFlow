@@ -240,5 +240,39 @@ class AggregateTest(unittest.TestCase):
             self.assertIn(text, report)
 
 
+
+class ThreadChurnTest(unittest.TestCase):
+    def test_counts_threads_created_after_the_first_poll_as_a_rate(self):
+        churn = cap.thread_churn({"1", "2"}, {"1", "2", "3", "4", "5"}, 2)
+        self.assertEqual(churn, {"alive_at_start": 2, "distinct_seen": 5,
+                                 "created_per_s_min": 1.5})
+
+    def test_sampling_an_exited_process_reports_no_threads(self):
+        churn = cap.sample_threads(2 ** 31 - 1, 0.01)
+        self.assertEqual(churn["distinct_seen"], 0)
+
+
+class HostLoadTest(unittest.TestCase):
+    def test_proc_stat_busy_excludes_idle_and_iowait(self):
+        hz = os.sysconf("SC_CLK_TCK")
+        busy, total = bench_matrix.parse_proc_stat(
+            "cpu  100 10 50 1000 40 5 5 2 0 0\ncpu0 1 1 1 1 1 1 1 1 0 0\n")
+        self.assertAlmostEqual(busy, 172 / hz)
+        self.assertAlmostEqual(total, 1212 / hz)
+
+    def test_other_cores_is_host_minus_measured_components(self):
+        self.assertAlmostEqual(cap.other_cores(
+            {"host": 5.0, "coordinator": 1.0, "workers": 0.5, "postgres": 2.0}), 1.5)
+        self.assertAlmostEqual(cap.other_cores(
+            {"host": 2.0, "coordinator": 1.0, "workers": 0.5, "postgres": None}), 0.5)
+        self.assertIsNone(cap.other_cores({"host": None, "coordinator": 1.0}))
+
+    def test_a_run_on_a_busy_host_is_excluded(self):
+        row = {"task": "echo", "backlog_exhausted": False,
+               "cpu_cores": {"host": 6.0, "coordinator": 1.0, "workers": 1.0, "postgres": 2.0}}
+        self.assertEqual(cap.exclusion(row), "host busy")
+        row["cpu_cores"]["host"] = 4.5
+        self.assertEqual(cap.exclusion(row), "")
+
 if __name__ == "__main__":
     unittest.main()
