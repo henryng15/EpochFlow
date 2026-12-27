@@ -454,7 +454,7 @@ by verification on load.
 | Coordinator restart | Rows and blobs survive; GC resumes |
 | Terminal failure with `STARTED` operation | `UNKNOWN` (I5) |
 
-## ADR 0001 amendment text (to apply when Phase A starts; ADR 0001 is not edited now)
+## ADR 0001 amendment text (applied to ADR 0001 on 2026-12-27)
 
 > **Amendment (date):** OpenSSL **libcrypto** is a direct dependency, used for
 > SHA-256 through the EVP API to name and verify checkpoint artifacts

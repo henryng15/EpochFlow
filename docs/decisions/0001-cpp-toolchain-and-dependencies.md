@@ -4,6 +4,15 @@
 
 Accepted (2026-11-11).
 
+**Amendment (2026-12-27):** OpenSSL **libcrypto** is a direct dependency, used for
+SHA-256 through the EVP API to name and verify checkpoint artifacts
+([ADR 0007](0007-content-addressed-artifact-store.md)). Sourced from Ubuntu
+(`libssl-dev`, runtime `libssl3t64`), found with
+`find_package(OpenSSL REQUIRED COMPONENTS Crypto)`. Only `libcrypto` is
+linked; this adds no TLS to the gRPC transport. It was already present
+transitively through gRPC. Alternative rejected: an in-tree SHA-256, which
+is code the project would have to verify and maintain.
+
 ## Context
 
 EpochFlow is a C++20 coordinator and worker system using gRPC/Protobuf for
