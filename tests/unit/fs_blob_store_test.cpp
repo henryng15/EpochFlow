@@ -142,13 +142,14 @@ TEST_F(FsBlobStore, InitRefusesUnmarkedStoreWithBlobs) {
 }
 
 TEST_F(FsBlobStore, InitFsyncsEveryDirectory) {
-  std::multiset<std::string> synced;
-  bool marker_seen_during_shard_sync = false;
+  std::multiset<std::string> synced;  // while there was no marker
+  std::vector<std::string> synced_after;  // once the marker existed
   BlobStoreOptions options = options_;
   options.hooks.dir_fsync_error = [&](const fs::path& dir) {
-    synced.insert(dir.string());
-    if (dir.parent_path() == root_ / "sha256") {
-      marker_seen_during_shard_sync |= fs::exists(root_ / "epochflow-blobstore");
+    if (fs::exists(root_ / "epochflow-blobstore")) {
+      synced_after.push_back(dir.string());
+    } else {
+      synced.insert(dir.string());
     }
     return 0;
   };
@@ -162,7 +163,8 @@ TEST_F(FsBlobStore, InitFsyncsEveryDirectory) {
     ++shards;
   }
   EXPECT_EQ(shards, 256);
-  EXPECT_FALSE(marker_seen_during_shard_sync) << "the marker is written last";
+  EXPECT_EQ(synced_after, std::vector<std::string>{root_.string()})
+      << "the marker is written last, then only the root is synced again";
 }
 
 TEST_F(FsBlobStore, RoundTrip) {
@@ -307,6 +309,27 @@ TEST_F(FsBlobStore, IdentityMismatchFails) {
   EXPECT_TRUE(Store::Open(root_, std::nullopt, options_).ok());
 }
 
+TEST_F(FsBlobStore, OpenFailsWhenTmpIsNotWritable) {
+  if (::geteuid() == 0) GTEST_SKIP() << "root ignores directory permissions";
+  ASSERT_TRUE(Store::Initialize(root_, kIdentity).ok());
+  fs::permissions(root_ / "tmp", fs::perms::owner_write,
+                  fs::perm_options::remove);
+  const blob::OpenResult open = Store::Open(root_, kIdentity, options_);
+  fs::permissions(root_ / "tmp", fs::perms::owner_write,
+                  fs::perm_options::add);
+  EXPECT_EQ(open.status, BlobStatus::kIoError);
+  EXPECT_EQ(open.store, nullptr);
+}
+
+TEST_F(FsBlobStore, OpenFailsWhenAShardIsMissing) {
+  ASSERT_TRUE(Store::Initialize(root_, kIdentity).ok());
+  ASSERT_TRUE(fs::remove(root_ / "sha256" / "a7"));
+  const blob::OpenResult open = Store::Open(root_, kIdentity, options_);
+  EXPECT_EQ(open.status, BlobStatus::kIoError);
+  EXPECT_EQ(open.store, nullptr);
+  EXPECT_FALSE(fs::exists(root_ / "sha256" / "a7"));
+}
+
 TEST_F(FsBlobStore, PutReturnsDigestOfWrittenBytes) {
   Bytes data = TestBytes();
   const Digest before = blob::Sha256Of(data);
@@ -360,6 +383,45 @@ TEST_F(FsBlobStore, CrashMidWriteLeavesNoPartialBlob) {
       EXPECT_EQ(read.status, BlobStatus::kNotFound);
     }
   }
+}
+
+TEST_F(FsBlobStore, ConcurrentProcessesNeverExposeWrongBytes) {
+  constexpr int kWriters = 4;
+  constexpr int kPuts = 25;
+  const auto store = Ready();
+  const Bytes data = TestBytes(256 * 1024);
+  const Digest digest = blob::Sha256Of(data);
+
+  std::vector<pid_t> writers;
+  for (int i = 0; i < kWriters; ++i) {
+    const pid_t child = ::fork();
+    ASSERT_GE(child, 0);
+    if (child == 0) {
+      for (int put = 0; put < kPuts; ++put) {
+        if (!store->Put(data).ok()) ::_exit(1);
+      }
+      ::_exit(0);
+    }
+    writers.push_back(child);
+  }
+  while (!writers.empty()) {
+    const blob::ReadResult read = store->Read(digest, data.size());
+    // Not ASSERT: the writers must still be reaped.
+    if (read.ok()) {
+      EXPECT_TRUE(read.data == data);
+    } else {
+      EXPECT_EQ(read.status, BlobStatus::kNotFound) << read.error;
+    }
+    int status = 0;
+    if (::waitpid(writers.back(), &status, WNOHANG) != 0) {
+      EXPECT_TRUE(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+      writers.pop_back();
+    }
+  }
+  const blob::ReadResult read = store->Read(digest, data.size());
+  ASSERT_TRUE(read.ok()) << read.error;
+  EXPECT_TRUE(read.data == data);
+  EXPECT_TRUE(TempIsEmpty());
 }
 
 TEST_F(FsBlobStore, DiskFullFailsPutCleanly) {
