@@ -68,6 +68,14 @@ int main(int argc, char** argv) {
     options.gc.interval = Duration{flags.GetInt("blob-gc-interval-ms", 60000)};
     options.gc.grace = Duration{flags.GetInt("blob-gc-grace-ms", 120000)};
     options.gc.allow_short_grace = flags.Has("test-only-allow-short-gc-grace");
+    // Checked here, before the database or the directory is touched.
+    if (flags.Has("blob-dir")) {
+      CheckBlobGcOptions(options.gc);
+    } else if (flags.Has("blob-gc-interval-ms") || flags.Has("blob-gc-grace-ms") ||
+               options.gc.allow_short_grace) {
+      throw std::invalid_argument(
+          "the --blob-gc-* and --test-only-allow-short-gc-grace flags need --blob-dir");
+    }
 
     SystemClock clock;
     std::unique_ptr<JobStore> store;
