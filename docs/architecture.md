@@ -97,9 +97,9 @@ E, the simulated provider in the system map.
 
 ![Lease expiry, reassignment, and stale worker rejection](diagrams/recovery-flow.svg)
 
-The reclaimer marks an expired job `PENDING` if attempts remain, otherwise
-`FAILED` (`UNKNOWN` if it has an unconfirmed external operation). The next
-claim increments its generation. Expiry alone does not fence the old worker: a
+The reclaimer marks an expired job `PENDING` if attempts remain and the stall
+limit is not reached (I12), otherwise `FAILED` (`UNKNOWN` if it has an
+unconfirmed external operation). The next claim increments its generation. Expiry alone does not fence the old worker: a
 result can still be accepted after the deadline but before reclaim changes the
 state.
 
@@ -148,7 +148,7 @@ See [invariants.md](invariants.md).
 
 | Failure | Behavior |
 | --- | --- |
-| Handler throws | Retryable failure; re-queued while attempts remain |
+| Handler throws | Retryable failure; re-queued while attempts remain and the stall limit is not reached (I12) |
 | Renewal rejected or errors (including RPC failure) | Handler is cancelled via its stop token; result discarded |
 | Result report fails in transport | Retried with the same generation (idempotent); if all tries fail, lease expiry recovers the job |
 | Worker killed (SIGKILL) | Lease expires, job reclaimed and re-run with a new generation |

@@ -139,6 +139,9 @@ loopback connection; `tests/grpc/distributed_test.cpp` and
   Upgrade trigger: any deployment beyond one trusted host (add TLS and worker
   credentials).
 - `SubmitJob` has no idempotency key; a client retry can duplicate a job.
+- A new client against a coordinator that is not yet upgraded silently loses
+  `stall_limit` (proto3 ignores the unknown field), so the job gets no limit
+  beyond `max_attempts`.
 - Polling: idle workers call `AcquireJob` every `idle-backoff-ms`. Fine for a
   handful of workers; a long-poll or stream would be needed for many.
 - Timestamps on the wire are Unix milliseconds (`int64`), for display only.

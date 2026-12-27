@@ -243,8 +243,10 @@ transaction per migration.
 
 **Upgrading to version 6.** Restart coordinators with the new binary, which
 migrates at startup. Existing rows keep their behaviour (`stall_limit` `NULL`,
-counter 0) and need no backfill. A coordinator still running the old binary
-keeps working without stall accounting until restarted. `ADD CONSTRAINT
+counter 0) and need no backfill. Restart every coordinator before submitting
+jobs with `--stall-limit`: a coordinator still running the old binary keeps
+working but neither resets nor increments `stalled_attempts`, so the count can
+be stale. `ADD CONSTRAINT
 stall_valid` scans `jobs` under `ACCESS EXCLUSIVE`, like `progress_valid`.
 
 **Rollback.** Migrations are forward-only, and an old binary refuses the newer
