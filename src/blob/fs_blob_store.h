@@ -154,7 +154,8 @@ class FsBlobStore {
   BlobResult Stat(const Digest& digest, std::uint64_t size) const;
 
   // For garbage collection. Regular files only; ListBlobs returns the files
-  // named like a blob in their own shard, ListTemps everything in tmp/.
+  // named like a blob in their own shard, ListTemps the files in tmp/ named like a
+  // temp file of this store ("put-...").
   FileList ListBlobs() const;
   FileList ListTemps() const;
 

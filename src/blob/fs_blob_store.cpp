@@ -17,6 +17,7 @@ namespace {
 namespace fs = std::filesystem;
 
 constexpr char kMarker[] = "epochflow-blobstore";
+constexpr std::string_view kTempPrefix = "put-";
 constexpr int kShards = 256;
 constexpr std::size_t kChunk = 1 << 20;
 constexpr mode_t kDirMode = 0755;
@@ -60,7 +61,7 @@ class Fd {
 class TempFile {
  public:
   explicit TempFile(const fs::path& tmp_dir)
-      : path_((tmp_dir / "put-XXXXXX").string()),
+      : path_((tmp_dir / (std::string(kTempPrefix) + "XXXXXX")).string()),
         fd_(::mkostemp(path_.data(), O_CLOEXEC)),
         create_error_(fd_.get() < 0 ? errno : 0),
         pending_(create_error_ == 0) {}
@@ -455,7 +456,8 @@ FileList FsBlobStore::ListBlobs() const {
 
 FileList FsBlobStore::ListTemps() const {
   FileList list;
-  ListDirectory(root_ / "tmp", [](const std::string&) { return true; }, list);
+  ListDirectory(
+      root_ / "tmp", [](const std::string& name) { return name.starts_with(kTempPrefix); }, list);
   return list;
 }
 
