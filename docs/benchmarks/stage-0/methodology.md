@@ -69,7 +69,7 @@ No build, test suite, or other heavy work runs during a measured experiment.
 Each run uses a fresh schema and a fresh coordinator (lease 10 s, reclaim
 1 s, the defaults):
 
-1. Insert a backlog of 40,000 PENDING jobs of one task type with SQL (the
+1. Insert a backlog of 60,000 PENDING jobs (40,000 before amendment 1) of one task type with SQL (the
    in-memory store uses `epochflowctl submit` from 8 parallel clients), then
    `ANALYZE` and `CHECKPOINT`, so every run starts with the same table
    statistics and no dirty-page backlog. Setup is not measured.
@@ -228,4 +228,44 @@ unit-tested (`bench.capacity_logic`) and smoke-tested end to end
 
 ## Amendments
 
-None yet.
+### 1. 2026-12-26, before any E1 to E5 run
+
+Calibration and exploratory probes (none of them reported as results)
+changed five things:
+
+1. **Backlog 40,000 to 60,000.** With its acquire fixed (item 2), the
+   in-memory store ran at about 2,850 echo jobs/s. A 12 s window at that rate
+   leaves too little margin under 40,000.
+2. **In-memory acquire made O(log n)** (commit `a163b45`). It scanned every
+   job, finished ones included, under the store mutex, so its throughput fell
+   as each run progressed. As a no-durability reference it would have measured
+   that scan.
+3. **Quiet-host gate and contamination check.** Other sessions on this
+   machine were running race-detector test suites (load average about 11)
+   during the probes. Each run now waits until other processes use at most
+   1 core (measured over 2 s with no benchmark process running) and records
+   host CPU in the window. A run where other processes averaged more than
+   1 core is excluded as "host busy". Probe numbers taken under that load are
+   discarded.
+4. **Wait events cover all client backends, idle included.** An idle
+   connection waiting in `Client:ClientRead` is PostgreSQL waiting for the
+   coordinator, which is part of the answer. The wait-event share is therefore
+   over every sampled client backend, not only active ones.
+5. **New hypothesis H4 and two E4 additions.** A probe of the coordinator
+   showed fewer than 30 threads and no churn with 1 worker. With 32 workers it
+   showed thousands of threads created per second (a lower bound from polling
+   `/proc/<pid>/task`), with both stores, while the coordinator used only about
+   1.2 of 16 cores and throughput stopped rising with W.
+   - **H4:** the gRPC synchronous server's default thread management (it
+     keeps 1 to 2 polling threads and creates and retires a handler thread per
+     burst of requests) limits throughput at high W.
+   - E4 records coordinator thread churn in every diagnostic run.
+   - E4 adds a diagnostic configuration: a coordinator built from a scratch
+     worktree (not committed) that raises the gRPC sync-server poller limits
+     (`MIN_POLLERS`, `MAX_POLLERS`, `NUM_CQS`). If churn disappears and
+     throughput rises, H4 is supported causally. Any product change that
+     follows is a separate, later decision.
+   - E4 also records the PostgreSQL round-trip latency (`pgbench`, `SELECT 1`,
+     one client): about 0.17 ms from the WSL host through Docker Desktop's
+     forwarded port, against 0.06 ms inside the container. Each job makes
+     roughly 8 to 10 round trips, so this host-specific cost is part of H1.
