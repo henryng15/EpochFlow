@@ -156,6 +156,9 @@ Every scenario, and every PostgreSQL contract test (through
 `scripts/check-invariants.sql`; any reported row fails the test. On failure the
 harness prints every process log.
 
+Repeated runs of the Phase A faults by the benchmark harness passed 300 of 300
+([E-A4 results](benchmarks/phase-a/e-a4/summary.md)).
+
 ```bash
 EPOCHFLOW_DSN="$(scripts/test-db.sh dsn)" ctest --preset dev -L faults --output-on-failure
 # one scenario:
@@ -187,9 +190,9 @@ simulated.
 retaken sessions, identity mismatch, and a hung lock check (blocked through
 `PgArtifactLockHooks`). Deferred: a real network failure that ends a round trip
 by the TCP limits, which needs packet filtering with privileges the tests do not
-have. Planned verification: the appended settings are checked as strings; drop
-the database's traffic with a firewall rule once, by hand, when the Compose demo
-gets the artifact directory.
+have; the appended settings are checked as strings instead. Planned
+verification, not done yet: drop the database's traffic with a firewall rule
+once, by hand.
 
 ### Artifact garbage collection
 

@@ -111,7 +111,7 @@ different worker, and the reference `result`. If `worker` is empty, the job
 finished before the kill; submit it again with more `steps`.
 
 Recorded run (2026-12-27, the reference laptop, image built from this change):
-the reference took about 5 s; the worker was killed when `progress_step` was
+the worker was killed when `progress_step` was
 350 or slightly later; the second worker logged `resumed from step=400` and
 completed on attempt 2; both results were
 `train_digest=886d51c2b2989f378c4218581589a26b669a923473716e219099c8d12375ed9e;steps=2000`.
@@ -132,7 +132,8 @@ scripts/bench-db.sh destroy    # stop and delete the volume
 ```
 
 On the reference laptop (Docker Desktop, WSL2) the volume is ext4 on a virtual
-disk: `fdatasync` takes about 0.4 ms, against 0 on tmpfs.
+disk: `fdatasync` takes about 0.4 ms, against 0 on tmpfs
+([measurements](benchmarks/stage-0/e4-diagnostic/round-trip-and-fsync.txt)).
 
 ### Benchmark
 
@@ -245,6 +246,7 @@ scripts/bench_phase_a.py run --experiment e-a4 --bin build-release/bin --dsn "$(
   rows.
 
 Do not build or run other heavy work meanwhile. E-A1 to E-A3 take hours.
+Results are in the [Phase A summary](benchmarks/phase-a/summary.md).
 
 ### Configuration
 
