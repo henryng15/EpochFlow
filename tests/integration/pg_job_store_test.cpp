@@ -480,8 +480,52 @@ TEST_F(PgJobStoreTest, ParkedUnconfirmedFailureDecidesTheAttemptAsUnknown) {
   EXPECT_EQ(InvariantViolations(Dsn()), std::vector<std::string>{});
 }
 
-// The intent commits while reclaim is already waiting for the job row. A single
-// UPDATE would keep its older snapshot, miss the operation, and mark the job
+// Fail waits behind a BeginExternal in flight; the intent commits while Fail
+// waits for the job row. A single UPDATE with a NOT EXISTS subquery would keep
+// its older snapshot after the wait, miss the operation, and mark the job FAILED.
+TEST_F(PgJobStoreTest, FailWaitingBehindBeginExternalSeesItsCommittedIntent) {
+  MigrateDatabase(Dsn());
+  PgJobStore store{Dsn()};
+  const JobId id = store.Submit({"charge", 1});
+  const auto a = store.Acquire("w", seconds{30});
+
+  pqxx::connection conn{Dsn()};
+  pqxx::work begin{conn};
+  // What BeginExternal does, held open (see the reclaim test below).
+  begin.exec(
+      "SELECT 1 FROM jobs WHERE job_id = $1 AND generation = $2 AND state = 'RUNNING' FOR SHARE",
+      pqxx::params{id, a->generation});
+  begin.exec(
+      "INSERT INTO operations (operation_id, kind, request, status, job_id, generation) "
+      "VALUES ('charge-1', 'EXTERNAL', 'req', 'STARTED', $1, $2)",
+      pqxx::params{id, a->generation});
+
+  CommitStatus failed = CommitStatus::kNotFound;
+  std::thread fail([&] { failed = store.Fail(id, a->generation, "boom", /*retryable=*/false); });
+
+  // Commit only once Fail is blocked on the job row lock, so the interleaving
+  // under test is the one that happens, not a sequential one.
+  pqxx::connection probe{Dsn()};
+  bool waiting = false;
+  for (int i = 0; i < 500 && !waiting; ++i) {
+    pqxx::nontransaction q{probe};
+    waiting = q.query_value<std::int64_t>(
+                  "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
+                  "AND wait_event_type = 'Lock'") > 0;
+    if (!waiting) std::this_thread::sleep_for(std::chrono::milliseconds{10});
+  }
+  begin.commit();
+  fail.join();
+  ASSERT_TRUE(waiting) << "Fail never blocked on the job row";
+
+  EXPECT_EQ(failed, CommitStatus::kAccepted);
+  EXPECT_EQ(store.Get(id)->state, JobState::kUnknown);
+  EXPECT_EQ(InvariantViolations(Dsn()), std::vector<std::string>{});
+}
+
+// The intent is uncommitted when reclaim scans: reclaim skips the locked row
+// instead of waiting, then sees the committed intent on its next pass. A single
+// UPDATE would decide from a snapshot without the operation and mark the job
 // FAILED.
 TEST_F(PgJobStoreTest, ReclaimSkipsAJobRowInUseAndThenSeesItsCommittedIntent) {
   MigrateDatabase(Dsn());

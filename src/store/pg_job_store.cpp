@@ -197,8 +197,9 @@ void FinishAttempt(pqxx::work& tx, JobId id, Generation generation, std::string_
 }
 
 // Locks the job row in share mode if `id` is RUNNING with `generation`, which
-// blocks reclaim, reassignment, and completion of the job until the caller's
-// transaction ends. That makes "fencing check, then effect" atomic.
+// blocks Fail, reassignment, and completion of the job until the caller's
+// transaction ends, and makes reclaim skip the row until a later pass. That
+// makes "fencing check, then effect" atomic.
 CommitStatus LockCurrentAssignment(pqxx::work& tx, JobId id, Generation generation) {
   const pqxx::result locked = tx.exec(
       "SELECT 1 FROM jobs WHERE job_id = $1 AND generation = $2 AND state = 'RUNNING' "
