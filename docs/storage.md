@@ -77,7 +77,10 @@ job (`PRIMARY KEY (job_id, step)`, `FOREIGN KEY` to `job_attempts`).
 | `created_at` | `clock_timestamp()` of the insert; the checker orders it against `operations.created_at` of external intents, which `BeginExternal` also stamps with `clock_timestamp()` under its job-row lock |
 
 The store records references only; it does not read or check the blob. Rows
-survive reclaim, retries, and terminal states. Pruning rows of finished jobs is
+survive reclaim, retries, and terminal states. Because of the foreign key,
+`CommitCheckpoint` throws for a job still `RUNNING` at a generation assigned
+before migration 3 (it has no attempt row); such a database already fails the
+checker's I2 check. Pruning rows of finished jobs is
 planned with artifact garbage collection, and no RPC or task commits checkpoints
 yet.
 
