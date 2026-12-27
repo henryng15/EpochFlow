@@ -35,6 +35,7 @@ Everything here is planned; nothing is implemented.
 | Store identity and coordinator lock (`src/store/`) | new | Identity from `pg_control_system()`, `current_database()` and `current_schema()`; session advisory lock |
 | `JobStore` (both stores) | modified | Fenced checkpoint commit, refs on acquire, stall accounting, GC queries |
 | `CoordinatorService` | modified | `CommitCheckpoint`; blob existence check |
+| `Worker` and `JobFailed` (`src/worker/worker.*`) | modified | New `JobFailed::backoff`: wait before the report and before the next acquire |
 | `BlobGc` (`src/coordinator/`) | new | Thread: prune terminal rows, delete unreferenced old blobs |
 | `WorkSource`, client | modified | `CommitCheckpoint` |
 | `train` task (`src/worker/train.*`) | new | Deterministic workload, state codec, save and resume |
@@ -86,12 +87,18 @@ With `--blob-dir`, a worker checks before its first acquire that the marker
 exists and that it can create and remove a temporary file in `tmp/`, and exits
 non-zero otherwise. It does not check the store identity.
 
-Before reporting a load failure the worker waits
-`--artifact-failure-backoff-ms` while the lease is still renewed, and it waits
-the same time again before its next acquire. The second wait is what lets
-another worker take the job: `Acquire` returns the lowest `job_id`, and
+`JobFailed` gains one field, `backoff` (default zero). The handler sets it to
+`--artifact-failure-backoff-ms` for a load failure; `Worker` does the waiting:
+
+1. Before `keeper.Stop()`, so the lease is still renewed, it waits `backoff`,
+   then reports.
+2. After the report, it waits `backoff` again before its next acquire.
+
+Both waits end early on lease loss or a stop request. The second wait is what
+lets another worker take the job: `Acquire` returns the lowest `job_id`, and
 `Worker::Run` has no pause after a job today. If every other worker stays busy,
-the same worker can take the job again; the retry limits bound that.
+the same worker can take the job again; the retry limits bound that. Phase B
+reuses the field in both isolation modes and for spawn failures.
 
 The result string must not mention resumption, so that it is identical to an
 uninterrupted run; resume facts go to the log.
@@ -469,7 +476,7 @@ by verification on load.
 | `src/store/in_memory_job_store.*`, `pg_job_store.*` | Checkpoints, stall accounting |
 | `proto/epochflow/v1/epochflow.proto`, `src/rpc/convert.*` | Protocol |
 | `src/coordinator/coordinator*.*`, `blob_gc.*` | RPC, gate, GC thread |
-| `src/worker/worker.*` | Pause before the next acquire after a load failure |
+| `src/worker/worker.*` | `JobFailed::backoff`; wait before the report and before the next acquire |
 | `src/client/coordinator_client.*`, `src/worker/work_source.h` | `CommitCheckpoint` |
 | `src/worker/train.*`, `tasks.cpp` | Workload and dispatch |
 | `apps/` | Flags, fault points, `--stall-limit` |

@@ -346,8 +346,11 @@ Covers: FR-A6. Depends on: 1.2, 4.3.
 2. **Given** a load failure, **when** it is reported, **then** the report happens at least the backoff after the failure, the lease stays renewed, and the next acquire is at least the backoff after the report.
 3. **Given** a faulty and a healthy idle worker, **when** a job with refs is taken by the faulty one, **then** the healthy worker takes the next attempt and the job completes.
 4. **Given** lease lost or shutdown during the backoff, **when** it happens, **then** the wait ends early.
+5. **Given** a handler returning `JobFailed` with a non-zero `backoff`, **when** `Worker` runs it, **then** `Worker` (not the handler) performs both waits; with `backoff` zero it behaves as before.
 
-**Failing tests first:** `Worker.ExitsOnUnusableBlobDir`; `Worker.BacksOffBeforeReportAndNextAcquire`; `HealthyWorkerTakesOverAfterLoadFailure`
+**Change to `Worker`:** `JobFailed` gains `backoff`; `Worker::Execute` waits before stopping the lease keeper and again after the report. Phase B reuses the field.
+
+**Failing tests first:** `Worker.ExitsOnUnusableBlobDir`; `Worker.BacksOffBeforeReportAndNextAcquire`; `Worker.ZeroBackoffDoesNotWait`; `HealthyWorkerTakesOverAfterLoadFailure`
 
 **Docs:** operations.md (startup errors, --artifact-failure-backoff-ms).
 
