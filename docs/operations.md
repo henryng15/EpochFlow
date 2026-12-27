@@ -49,7 +49,9 @@ again with `generation=2`.
 
 `docker-compose.yml` runs PostgreSQL 16 (named volume `pgdata`), one
 coordinator (3 s lease, published on `127.0.0.1:15051`), and three workers
-(`--work-ms=150 --work-after-effect-ms=100`). The image (`Dockerfile`) is built
+(`--work-ms=150 --work-after-effect-ms=100`). The coordinator and workers share
+the named volume `artifacts`, mounted at `/var/lib/epochflow/artifacts` and
+passed as `--blob-dir`. The image (`Dockerfile`) is built
 once from the same apt packages as local development; it also contains `psql`
 and the invariant checker at `/usr/local/share/epochflow/check-invariants.sql`.
 
@@ -66,6 +68,53 @@ docker compose down -v                       # remove everything, including data
 worker container, freezes another with `docker pause` for longer than the
 lease, waits for every job, runs the invariant checker, and prints a summary
 (exit status 1 on any violation). The credentials are demo values.
+
+**Startup order.** A worker with `--blob-dir` exits unless the directory is
+initialized, so the coordinator has a healthcheck for the marker file
+`epochflow-blobstore` and the workers wait for it (`condition:
+service_healthy`). The ordering applies when Compose starts the services;
+`restart: unless-stopped` covers a worker that exits later.
+
+**Volumes.** The marker ties `artifacts` to the database in `pgdata`. Remove
+both together (`docker compose down -v`): a new `pgdata` with the old
+`artifacts` makes the coordinator exit with `blob store ... belongs to ...`.
+A deployment created before the `artifacts` volume keeps its `pgdata` and gets
+an empty volume.
+
+#### Resume demo
+
+Kill the container of a worker that is running a train job; another worker
+resumes it from the last checkpoint. The first job is the reference: the same
+computation without interruption and without checkpoints.
+
+```bash
+docker compose up -d --build --wait
+ctl() { docker compose run --rm --no-deps -T ctl "$@"; }
+train="task=train;steps=2000;state_mib=16;seed=7"
+
+ref=$(ctl submit --payload="$train")
+ctl wait "$ref" --timeout-ms=300000
+ctl get "$ref" | grep '^result='
+
+id=$(ctl submit --payload="$train;checkpoint_every=50")
+ctl get "$id" | grep -E '^(state|progress_step|worker_id)='   # repeat until progress_step is set
+worker=$(ctl get "$id" | sed -n 's/^worker_id=//p')
+docker kill "${worker%-*}"                  # worker ids are CONTAINER-PID
+ctl wait "$id" --timeout-ms=300000
+ctl get "$id" | grep -E '^(attempts|result)='
+docker compose logs worker | grep "job=$id "
+docker compose up -d                        # start the killed worker again
+```
+
+Expected: `attempts=2`, a log line `resumed from step=N` with N above 0 from a
+different worker, and the reference `result`. If `worker` is empty, the job
+finished before the kill; submit it again with more `steps`.
+
+Recorded run (2026-12-27, the reference laptop, image built from this change):
+the reference took about 5 s; the worker was killed when `progress_step` was
+350 or slightly later; the second worker logged `resumed from step=400` and
+completed on attempt 2; both results were
+`train_digest=886d51c2b2989f378c4218581589a26b669a923473716e219099c8d12375ed9e;steps=2000`.
 
 ### Benchmark database
 
@@ -196,7 +245,8 @@ The artifact store refuses a write that would leave less than its reserve free,
 1 GiB by default, and reports it as no space. The reserve is checked per writer,
 so it must also cover concurrent writes. Keep the artifact directory on a
 filesystem separate from PostgreSQL's: a full shared disk can make PostgreSQL
-PANIC on WAL `ENOSPC`. In the Compose demo both would share one Docker disk.
+PANIC on WAL `ENOSPC`. In the Compose demo the `artifacts` and `pgdata` volumes
+share one Docker disk.
 
 If the marker file `epochflow-blobstore` is lost while blobs remain,
 initialization refuses the directory. Restore the marker (it holds the store
@@ -380,7 +430,9 @@ lost`, `report attempt failed`, `gave up reporting`, `fault=... firing`.
 ctest --preset dev -L e2e --output-on-failure
 ```
 
-runs the same scenario automatically, including the SIGKILL recovery.
+runs the same scenario automatically, including the SIGKILL recovery. With
+`EPOCHFLOW_DSN` set it also runs the checkpoint resume after a SIGKILL
+(`e2e.checkpoint_resume`, local processes rather than Compose).
 
 ## Troubleshooting
 

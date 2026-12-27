@@ -103,9 +103,9 @@ path instead.
 A further task, `task=train`, runs a deterministic training-like computation
 (not shown above; [payload](docs/operations.md#job-payloads)). With `--blob-dir`
 on the coordinator and workers, pointing at one directory, it saves checkpoints
-and a later attempt resumes from the newest valid one; wiring that directory
-into the Compose demo is planned. Upgrade all workers together before using a
-build that changes its codec version.
+and a later attempt resumes from the newest valid one. The Compose demo shares
+that directory as a volume. Upgrade all workers together before using a build
+that changes its codec version.
 
 ### What if an external payment is uncertain?
 
@@ -196,6 +196,9 @@ Requires Ubuntu 24.04 (or WSL2), Docker, and the apt packages listed in
 ```bash
 scripts/demo-docker.sh --down     # build, run, kill and freeze workers, check invariants
 ```
+
+To kill a worker in the middle of a training job and watch another resume from
+its checkpoint, follow the [resume demo](docs/operations.md#resume-demo).
 
 **Local build and tests:**
 

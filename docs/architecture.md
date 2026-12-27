@@ -29,8 +29,9 @@ Of Phase A, the coordinator side of checkpointing exists: with `--blob-dir` it
 owns an artifact directory (one coordinator per schema, I11) and records
 `CommitCheckpoint` after checking the blob (I10, [protocol](protocol.md)).
 Workers with `--blob-dir` save checkpoints of `task=train`
-and resume from them ([data flow](#checkpoint-save-and-resume)). Nothing
-collects blobs yet, and the Compose deployment has no artifact volume (planned).
+and resume from them ([data flow](#checkpoint-save-and-resume)). The Compose
+deployment shares the directory as a named volume
+([operations](operations.md#docker-compose)). Nothing collects blobs yet.
 
 ### Diagram walkthrough
 

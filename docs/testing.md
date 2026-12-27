@@ -85,6 +85,13 @@ PostgreSQL schema, checks that every job kept its state and generation, and
 expects the interrupted job to finish on attempt 2. It exits 77 (skipped)
 without `EPOCHFLOW_DSN` or `psql`.
 
+`tests/e2e/checkpoint_resume_test.sh` (labels `e2e` and `db`) runs a train job
+uninterrupted for the reference digest, submits the same payload again, kills
+its worker with SIGKILL once `progress_step` is set, and expects a second worker
+to log a resume step of at least that value and to finish with the reference
+digest on attempt 2. It skips like the restart test. The Compose path is checked
+by hand ([resume demo](operations.md#resume-demo)).
+
 `tests/e2e/smoke_test.sh` starts the coordinator on a free port, runs a batch
 through two workers, stops them with SIGTERM (must exit 0), then kills a slow
 worker with SIGKILL mid-job and expects another worker to finish the job with
@@ -203,7 +210,7 @@ cannot pass silently.
 | `tests/contract/` | `JobStore` contract suite and `StoreHarness` |
 | `tests/support/` | `ManualClock`, `WaitUntil`, `PgTestSchema` |
 | `tests/grpc/` | gRPC tests, binary `epochflow_grpc_tests` |
-| `tests/e2e/` | Process-level tests (`e2e.smoke`, `e2e.restart`) |
+| `tests/e2e/` | Process-level tests (`e2e.smoke`, `e2e.restart`, `e2e.checkpoint_resume`) |
 | `tests/faults/` | Fault-injection scenarios (`faults`) |
 | `scripts/epochflow_cluster.py` | Process control shared by the fault scenarios and the benchmark |
 | `scripts/bench.py`, `scripts/demo-docker.sh` | Benchmark (`bench.smoke`) and Docker demo |
