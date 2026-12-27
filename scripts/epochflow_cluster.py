@@ -16,6 +16,9 @@ import time
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHECKER = os.path.join(REPO, "scripts", "check-invariants.sql")
 TIMEOUT_S = 30
+# The invariant checker scans whole tables; capacity runs leave tens of thousands
+# of attempt rows, which can take longer than an ordinary query.
+CHECKER_TIMEOUT_S = 600
 
 
 def build_dsn(base, schema, pg_options):
@@ -160,7 +163,7 @@ class Cluster:
 
     def violations(self):
         r = subprocess.run(["psql", self.dsn, "-X", "-q", "-tA", "-F", "|", "-f", CHECKER],
-                           capture_output=True, text=True, timeout=TIMEOUT_S)
+                           capture_output=True, text=True, timeout=CHECKER_TIMEOUT_S)
         if r.returncode != 0:
             raise AssertionError(f"invariant checker failed: {r.stderr}")
         return [line for line in r.stdout.splitlines() if line]
