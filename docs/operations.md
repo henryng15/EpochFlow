@@ -299,7 +299,7 @@ order number): every job with that `op` and content shares one effect.
 | Key | Valid values | Meaning |
 | --- | --- | --- |
 | `steps` | 1 or more, required | Number of steps |
-| `state_mib` | 1 to 1024, required | Size of the weights and momentum together; the worker holds it in memory |
+| `state_mib` | 1 to 1024, required | Size of the weights and momentum together; the worker holds it in memory, and peaks at about twice that while saving or loading a checkpoint |
 | `seed` | unsigned 64-bit, required | Seed of the random generator |
 | `checkpoint_every` | 0 or more, default 0 | Steps between checkpoints; 0 saves none |
 
@@ -389,8 +389,8 @@ runs the same scenario automatically, including the SIGKILL recovery.
   Check that workers and coordinator use the same directory.
 - **A `train` job fails with `cannot load checkpoints: ...`**: the job has
   checkpoints but the worker has no `--blob-dir`, the directory no longer opens
-  (marker, permissions, mount), or a read failed (for example `EIO` or
-  `EACCES`). The data may be fine, so no step is run and the failure is
+  (marker, permissions, mount), a read failed (for example `EIO` or
+  `EACCES`), or loading threw (for example out of memory). The data may be fine, so no step is run and the failure is
   retryable; each one counts as an attempt (and towards the stall limit). Fix
   that worker. It holds the job for `--artifact-failure-backoff-ms` before
   reporting and then waits as long again, so an idle healthy worker takes the
