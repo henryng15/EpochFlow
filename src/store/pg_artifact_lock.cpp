@@ -6,8 +6,31 @@
 
 namespace epochflow {
 
-PgArtifactLock::PgArtifactLock(std::string dsn, LogFn log)
-    : dsn_(std::move(dsn)), log_(std::move(log)) {
+namespace {
+
+// Seconds, except tcp_user_timeout (milliseconds). Documented in
+// docs/operations.md. Later settings win in libpq, so these override the DSN's.
+constexpr const char* kLockConnectionLimits[] = {
+    "connect_timeout=5",       "keepalives=1",       "keepalives_idle=5",
+    "keepalives_interval=2",   "keepalives_count=3", "tcp_user_timeout=10000",
+};
+
+}  // namespace
+
+std::string LockConnectionString(const std::string& dsn) {
+  const bool uri = dsn.starts_with("postgresql://") || dsn.starts_with("postgres://");
+  std::string out = dsn;
+  char separator = !uri ? ' ' : dsn.find('?') == std::string::npos ? '?' : '&';
+  for (const char* limit : kLockConnectionLimits) {
+    out += separator;
+    out += limit;
+    if (uri) separator = '&';
+  }
+  return out;
+}
+
+PgArtifactLock::PgArtifactLock(std::string dsn, LogFn log, PgArtifactLockHooks hooks)
+    : dsn_(std::move(dsn)), log_(std::move(log)), hooks_(std::move(hooks)) {
   Session session = TryLock();
   if (!session.conn) {
     throw std::runtime_error(std::format(
@@ -20,7 +43,7 @@ PgArtifactLock::PgArtifactLock(std::string dsn, LogFn log)
 }
 
 PgArtifactLock::Session PgArtifactLock::TryLock() const {
-  auto conn = std::make_unique<pqxx::connection>(dsn_);
+  auto conn = std::make_unique<pqxx::connection>(LockConnectionString(dsn_));
   pqxx::nontransaction tx{*conn};
   const bool granted = tx.exec("SELECT pg_try_advisory_lock($1, hashtext(current_schema()))",
                                pqxx::params{kArtifactLockClass})
@@ -39,9 +62,12 @@ PgArtifactLock::Session PgArtifactLock::TryLock() const {
 }
 
 bool PgArtifactLock::EnsureHeld() {
-  const std::lock_guard guard(mu_);
+  // A round trip that hangs must not queue every later commit behind it.
+  const std::unique_lock guard(mu_, kLockWait);
+  if (!guard) return false;
   try {
     if (conn_) {
+      if (hooks_.before_ping) hooks_.before_ping();
       // The session, and so the lock, is alive if it still answers.
       pqxx::nontransaction tx{*conn_};
       tx.exec("SELECT 1");
