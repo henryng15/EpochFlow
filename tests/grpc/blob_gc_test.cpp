@@ -19,6 +19,7 @@
 #include <mutex>
 #include <optional>
 #include <random>
+#include <set>
 #include <shared_mutex>
 #include <span>
 #include <stdexcept>
@@ -46,6 +47,11 @@ class PausingStore : public ForwardingJobStore {
     }
     return ForwardingJobStore::CommitCheckpoint(id, g, step, digest, size);
   }
+  std::set<CheckpointDigest> ReferencedDigests() const override {
+    if (fail_references) throw std::runtime_error("reference query failed");
+    return ForwardingJobStore::ReferencedDigests();
+  }
+  std::atomic<bool> fail_references{false};
   std::atomic<bool> pause{true};
   std::latch paused{1};
   std::latch resume{1};
@@ -53,7 +59,8 @@ class PausingStore : public ForwardingJobStore {
 
 class Rig {
  public:
-  explicit Rig(BlobGcOptions gc = {.interval = 1h}, bool pausing = false) {
+  // With `hooks`, gc() is a second collector over the same parts that has them.
+  explicit Rig(BlobGcOptions gc = {.interval = 1h}, bool pausing = false, BlobGcHooks hooks = {}) {
     if (!blob::FsBlobStore::Initialize(dir_.path(), "test").ok()) {
       throw std::runtime_error("cannot initialize");
     }
@@ -73,6 +80,10 @@ class Rig {
     };
     JobStore& store = pausing_ ? static_cast<JobStore&>(*pausing_) : memory_;
     coordinator_ = std::make_unique<Coordinator>(store, options);
+    if (hooks.after_unlink) {
+      hooked_ = std::make_unique<BlobGc>(store, options.artifacts, coordinator_->gc_gate(), gc,
+                                         options.log, std::move(hooks));
+    }
     client_ = std::make_unique<CoordinatorClient>("127.0.0.1:" +
                                                   std::to_string(coordinator_->port()));
   }
@@ -100,7 +111,7 @@ class Rig {
     return *a;
   }
 
-  BlobGc& gc() { return *coordinator_->blob_gc(); }
+  BlobGc& gc() { return hooked_ ? *hooked_ : *coordinator_->blob_gc(); }
   Coordinator& coordinator() { return *coordinator_; }
   CoordinatorClient& client() { return *client_; }
   PausingStore& pausing() { return *pausing_; }
@@ -121,6 +132,7 @@ class Rig {
   std::string log_;
   std::unique_ptr<Coordinator> coordinator_;
   std::unique_ptr<CoordinatorClient> client_;
+  std::unique_ptr<BlobGc> hooked_;  // first gone: it uses the parts above
 };
 
 TEST(BlobGc, DeletesOnlyOldUnreferenced) {
@@ -270,6 +282,9 @@ TEST(BlobGc, RemovesStaleTempFiles) {
   Rig rig;
   const fs::path stale = rig.dir() / "tmp" / "put-stale";
   const fs::path fresh = rig.dir() / "tmp" / "put-fresh";
+  const fs::path foreign = rig.dir() / "tmp" / "operator-notes";  // not a Put's
+  std::ofstream(foreign) << "x";
+  ASSERT_TRUE(AgeFile(foreign));
   std::ofstream(stale) << "partial";
   std::ofstream(fresh) << "partial";
   ASSERT_TRUE(AgeFile(stale));
@@ -279,6 +294,7 @@ TEST(BlobGc, RemovesStaleTempFiles) {
   EXPECT_EQ(stats.deleted_temps, 1u);
   EXPECT_FALSE(fs::exists(stale));
   EXPECT_TRUE(fs::exists(fresh));
+  EXPECT_TRUE(fs::exists(foreign));
 }
 
 TEST(BlobGc, GraceBelowFloorIsRejected) {
@@ -289,6 +305,77 @@ TEST(BlobGc, GraceBelowFloorIsRejected) {
   EXPECT_THROW(Rig({.interval = 0ms}), std::invalid_argument);
   EXPECT_NO_THROW(Rig({.grace = 30000ms}));
   EXPECT_NO_THROW(Rig({.grace = 0ms, .allow_short_grace = true}));
+}
+
+TEST(BlobGc, DefersUnlinksBeyondTheTimeBudget) {
+  Rig rig({.interval = 1h, .unlink_budget = 1ms},
+          /*pausing=*/false,
+          {.after_unlink = [] { std::this_thread::sleep_for(5ms); }});
+  std::vector<blob::Digest> orphans;
+  for (const char* content : {"a", "b", "c"}) {
+    orphans.push_back(rig.Put(content).digest);
+    ASSERT_TRUE(rig.Age(orphans.back()));
+  }
+
+  BlobGc& gc = rig.gc();
+  const BlobGcStats first = gc.RunOnce();
+  EXPECT_EQ(first.deleted_blobs, 1u);
+  EXPECT_EQ(first.deferred, 2u);
+  EXPECT_NE(rig.LogText().find("deferred=2"), std::string::npos) << rig.LogText();
+  EXPECT_EQ(gc.RunOnce().deferred, 1u);
+  EXPECT_EQ(gc.RunOnce().deferred, 0u);
+  for (const blob::Digest& digest : orphans) EXPECT_FALSE(rig.Exists(digest));
+}
+
+TEST(BlobGc, LogsFilesDatedFarInTheFuture) {
+  Rig rig;
+  const auto put = rig.Put("from a fast clock");
+  ASSERT_TRUE(AgeFile(rig.PathOf(put.digest), -1h));
+
+  EXPECT_EQ(rig.gc().RunOnce().deleted_blobs, 0u);
+
+  EXPECT_NE(rig.LogText().find("in the future"), std::string::npos) << rig.LogText();
+  EXPECT_TRUE(rig.Exists(put.digest));
+}
+
+TEST(BlobGc, FailedReferenceQueryReleasesTheGate) {
+  Rig rig({.interval = 1h}, /*pausing=*/true);
+  rig.pausing().pause = false;
+  const Assignment job = rig.NewJob();
+  const auto orphan = rig.Put("orphan");
+  ASSERT_TRUE(rig.Age(orphan.digest));
+  rig.pausing().fail_references = true;
+
+  EXPECT_THROW(rig.gc().RunOnce(), std::runtime_error);
+
+  EXPECT_TRUE(rig.Exists(orphan.digest));
+  EXPECT_EQ(rig.Commit(job, 1, rig.Put("state")), CheckpointStatus::kAccepted);
+}
+
+// A commit that queues behind a waiting collector must not wait for the commit
+// the collector waits for.
+TEST(BlobGc, QueuedCommitProceedsOnceGcGivesUp) {
+  Rig rig({.interval = 1h, .gate_wait = 500ms}, /*pausing=*/true);
+  const Assignment hung = rig.NewJob();
+  const Assignment queued = rig.NewJob();
+  const auto orphan = rig.Put("orphan");
+  ASSERT_TRUE(rig.Age(orphan.digest));
+  const auto first = rig.Put("first");
+  const auto second = rig.Put("second");
+  auto paused = std::async(std::launch::async, [&] { return rig.Commit(hung, 1, first); });
+  rig.pausing().paused.wait();
+  auto cycle = std::async(std::launch::async, [&] { return rig.gc().RunOnce(); });
+  std::this_thread::sleep_for(100ms);
+
+  auto commit = std::async(std::launch::async, [&] { return rig.Commit(queued, 1, second); });
+
+  EXPECT_EQ(commit.wait_for(100ms), std::future_status::timeout);  // behind GC
+  EXPECT_EQ(commit.wait_for(3s), std::future_status::ready);
+  EXPECT_EQ(paused.wait_for(0s), std::future_status::timeout);  // still hung
+  EXPECT_NE(cycle.get().abandoned, "");
+  rig.pausing().resume.count_down();
+  EXPECT_EQ(commit.get(), CheckpointStatus::kAccepted);
+  EXPECT_EQ(paused.get(), CheckpointStatus::kAccepted);
 }
 
 TEST(BlobGc, RunsEveryInterval) {

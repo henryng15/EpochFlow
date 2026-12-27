@@ -17,6 +17,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <future>
 #include <span>
 #include <string>
 #include <string_view>
@@ -98,13 +99,67 @@ TEST(BlobGc, LostLockDeletesNothing) {
   EXPECT_EQ(stats.deleted_temps, 1u);
 }
 
-// The exit status and output of the real coordinator in in-memory mode, ended
-// after two seconds if it serves.
-std::pair<int, std::string> RunCoordinator(const std::string& flags) {
+TEST(BlobGc, SessionLostMidwayStopsTheUnlinks) {
+  const auto base = TestDsn();
+  if (!base) GTEST_SKIP() << "EPOCHFLOW_DSN is not set";
+  PgTestSchema schema(*base);
+  MigrateDatabase(schema.dsn());
   TempDir dir;
-  const std::string command =
-      std::format("timeout 2 \"{}\" --listen=127.0.0.1:0 --blob-dir=\"{}\" {} 2>&1",
-                  EPOCHFLOW_COORDINATOR_BIN, dir.path().string(), flags);
+  const CoordinatorArtifacts artifacts = OpenCoordinatorArtifacts(schema.dsn(), dir.path());
+  PgJobStore store(schema.dsn());
+  GcGate gate;
+  int unlinks = 0;
+  BlobGc gc(store, artifacts.access(), gate, {.interval = 1h, .session_check_every = 2}, {},
+            {.after_unlink = [&] {
+              if (++unlinks == 1) TerminateLockSession(schema);
+            }});
+  for (const std::string_view content : {"a", "b", "c", "d", "e"}) {
+    const auto put = artifacts.blobs->Put(std::as_bytes(std::span(content)));
+    ASSERT_TRUE(put.ok()) << put.error;
+    const std::string name = blob::ToHex(put.digest);
+    ASSERT_TRUE(AgeFile(dir.path() / "sha256" / name.substr(0, 2) / name));
+  }
+  const auto temp = dir.path() / "tmp" / "put-stale";
+  std::ofstream(temp) << "partial";
+  ASSERT_TRUE(AgeFile(temp));
+
+  const BlobGcStats stats = gc.RunOnce();
+
+  EXPECT_EQ(stats.deleted_blobs, 2u);  // up to the next check
+  EXPECT_EQ(stats.deleted_temps, 0u);
+  EXPECT_NE(stats.abandoned, "");
+  EXPECT_EQ(artifacts.blobs->ListBlobs().files.size(), 3u);
+}
+
+// The collector holds the gate, and with it every commit, during this query.
+TEST(BlobGc, ReferenceQueryGivesUpOnALockedTable) {
+  const auto base = TestDsn();
+  if (!base) GTEST_SKIP() << "EPOCHFLOW_DSN is not set";
+  PgTestSchema schema(*base);
+  MigrateDatabase(schema.dsn());
+  PgJobStore store(schema.dsn());
+  pqxx::connection blocker{schema.dsn()};
+  pqxx::work lock{blocker};
+  lock.exec("LOCK TABLE checkpoints IN ACCESS EXCLUSIVE MODE");
+
+  auto query = std::async(std::launch::async, [&] { return store.ReferencedDigests(); });
+  const bool gave_up = query.wait_for(15s) == std::future_status::ready;
+  lock.abort();
+
+  EXPECT_TRUE(gave_up);
+  if (gave_up) {
+    EXPECT_THROW(query.get(), pqxx::sql_error);
+  }
+  EXPECT_TRUE(store.ReferencedDigests().empty());  // the pool connection is fine
+}
+
+// The exit status and output of the real coordinator in in-memory mode, ended
+// after two seconds if it serves. `blob_dir` false leaves out --blob-dir.
+std::pair<int, std::string> RunCoordinator(const std::string& flags, bool blob_dir = true) {
+  TempDir dir;
+  const std::string command = std::format(
+      "timeout 2 \"{}\" --listen=127.0.0.1:0 {} {} 2>&1", EPOCHFLOW_COORDINATOR_BIN,
+      blob_dir ? "--blob-dir=\"" + dir.path().string() + "\"" : std::string(), flags);
   FILE* pipe = ::popen(command.c_str(), "r");
   if (pipe == nullptr) return {-1, "popen failed"};
   std::string output;
@@ -115,7 +170,9 @@ std::pair<int, std::string> RunCoordinator(const std::string& flags) {
 }
 
 TEST(BlobGc, CoordinatorFlagsEnforceTheGraceFloor) {
-  const auto [code, output] = RunCoordinator("--blob-gc-grace-ms=29999");
+  // An unreachable database: the flags must be refused before it is tried.
+  const auto [code, output] =
+      RunCoordinator("--blob-gc-grace-ms=29999 --dsn=\"host=/nonexistent dbname=x\"");
   EXPECT_EQ(code, 2) << output;
   EXPECT_NE(output.find("--test-only-allow-short-gc-grace"), std::string::npos) << output;
   EXPECT_EQ(output.find("listening on 127.0.0.1:"), std::string::npos) << output;
@@ -124,6 +181,15 @@ TEST(BlobGc, CoordinatorFlagsEnforceTheGraceFloor) {
       "--blob-gc-grace-ms=10 --blob-gc-interval-ms=100 --test-only-allow-short-gc-grace");
   EXPECT_NE(output2.find("listening on 127.0.0.1:"), std::string::npos) << output2;
   EXPECT_NE(output2.find("blob gc: pruned=0"), std::string::npos) << output2;
+}
+
+TEST(BlobGc, CoordinatorRejectsGcFlagsWithoutABlobDir) {
+  for (const char* flag : {"--blob-gc-interval-ms=1000", "--blob-gc-grace-ms=120000",
+                           "--test-only-allow-short-gc-grace"}) {
+    const auto [code, output] = RunCoordinator(flag, /*blob_dir=*/false);
+    EXPECT_EQ(code, 2) << flag << ": " << output;
+    EXPECT_NE(output.find("need --blob-dir"), std::string::npos) << output;
+  }
 }
 
 }  // namespace

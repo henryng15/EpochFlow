@@ -56,6 +56,8 @@ class Coordinator {
 
   // Null without an artifact directory.
   BlobGc* blob_gc() { return gc_.get(); }
+  // For a BlobGc that a test builds itself.
+  GcGate& gc_gate() { return service_.gc_gate(); }
 
  private:
   CoordinatorService service_;

@@ -16,14 +16,27 @@ namespace {
 
 constexpr const char* kLockNotHeld = "the artifact lock is not held";
 
-std::vector<blob::StoreFile> OlderThan(std::vector<blob::StoreFile> files, Duration grace) {
+// Keeps the files old enough to delete. One dated more than the grace ahead of
+// this host's clock would stay for long, so that is logged.
+std::vector<blob::StoreFile> OlderThan(std::vector<blob::StoreFile> files, Duration grace,
+                                       const LogFn& log) {
   timespec now{};
   clock_gettime(CLOCK_REALTIME, &now);  // the clock mtimes are set from
   const std::int64_t now_ms =
       static_cast<std::int64_t>(now.tv_sec) * 1000 + now.tv_nsec / 1'000'000;
+  std::size_t future = 0;
+  std::string example;
   std::erase_if(files, [&](const blob::StoreFile& file) {
-    return now_ms - file.mtime_ns / 1'000'000 < grace.count();
+    const std::int64_t age_ms = now_ms - file.mtime_ns / 1'000'000;
+    if (-age_ms > grace.count() && ++future == 1) example = file.name;
+    return age_ms < grace.count();
   });
+  if (future > 0 && log) {
+    log(std::format(
+        "blob gc: {} file(s) dated more than the grace in the future, for example {}; "
+        "check that the clocks are synchronized",
+        future, example));
+  }
   return files;
 }
 
@@ -55,6 +68,9 @@ BlobGc::BlobGc(JobStore& store, ArtifactAccess access, GcGate& gate, BlobGcOptio
       log_(std::move(log)),
       hooks_(std::move(hooks)) {
   CheckBlobGcOptions(options_);
+  if (options_.session_check_every == 0) {
+    throw std::invalid_argument("blob GC session check interval must be positive");
+  }
   if (access_.blobs == nullptr) throw std::invalid_argument("blob GC needs an artifact directory");
   thread_ = std::jthread([this](std::stop_token stop) { Run(stop); });
 }
@@ -90,9 +106,10 @@ BlobGcStats BlobGc::RunOnce() {
   BlobGcStats stats;
   Collect(stats);
   if (log_) {
-    log_(std::format("blob gc: pruned={} deleted_blobs={} deleted_temps={} skipped={}{}{}",
-                     stats.pruned, stats.deleted_blobs, stats.deleted_temps, stats.skipped,
-                     stats.abandoned.empty() ? "" : " stopped short: ", stats.abandoned));
+    log_(std::format(
+        "blob gc: pruned={} deleted_blobs={} deleted_temps={} skipped={} deferred={}{}{}",
+        stats.pruned, stats.deleted_blobs, stats.deleted_temps, stats.skipped, stats.deferred,
+        stats.abandoned.empty() ? "" : " stopped short: ", stats.abandoned));
   }
   return stats;
 }
@@ -111,7 +128,7 @@ void BlobGc::Collect(BlobGcStats& stats) {
   // and each is checked again before its unlink.
   const auto list = [&](blob::FileList found) {
     if (!found.ok() && log_) log_(std::format("blob gc: listing incomplete: {}", found.error));
-    return OlderThan(std::move(found.files), options_.grace);
+    return OlderThan(std::move(found.files), options_.grace, log_);
   };
   const std::vector<blob::StoreFile> blobs = list(access_.blobs->ListBlobs());
   const std::vector<blob::StoreFile> temps = list(access_.blobs->ListTemps());
@@ -145,9 +162,23 @@ void BlobGc::Collect(BlobGcStats& stats) {
         stats.abandoned = kLockNotHeld;
         return;
       }
+      const auto deadline = std::chrono::steady_clock::now() + options_.unlink_budget;
+      std::size_t tried = 0;
       for (const blob::StoreFile& file : blobs) {
         if (referenced.contains(file.name)) continue;
+        // Commits wait behind the gate, so the rest is left for the next cycle.
+        if (tried > 0 && std::chrono::steady_clock::now() >= deadline) {
+          ++stats.deferred;
+          continue;
+        }
+        // A session lost by now may mean another coordinator is committing.
+        if (tried > 0 && tried % options_.session_check_every == 0 && LockSession() != session) {
+          stats.abandoned = kLockNotHeld;
+          return;
+        }
+        ++tried;
         count(access_.blobs->RemoveBlob(file), stats.deleted_blobs);
+        if (hooks_.after_unlink) hooks_.after_unlink();
       }
     }
   }
