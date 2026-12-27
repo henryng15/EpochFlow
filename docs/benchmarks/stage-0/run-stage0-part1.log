@@ -1,0 +1,1080 @@
+=== E1 2026-12-26T21:45:21-05:00
+252 runs to go
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (4.8 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (4.1 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (7.0 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (9.6 cores busy elsewhere)
+waiting for a quiet host (4.1 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (4.2 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+[1/252] rel-persistent echo workers=16 pool=16 rep=3 14.3s throughput=709 exhausted=False violations=0
+waiting for a quiet host (2.7 cores busy elsewhere)
+[2/252] rel-persistent echo workers=16 pool=1 rep=1 12.4s throughput=190 exhausted=False violations=0
+[3/252] rel-persistent echo workers=2 pool=32 rep=1 11.5s throughput=202 exhausted=False violations=0
+waiting for a quiet host (1.0 cores busy elsewhere)
+[4/252] rel-persistent payment workers=32 pool=1 rep=1 11.4s throughput=244 exhausted=False violations=0
+waiting for a quiet host (1.0 cores busy elsewhere)
+[5/252] rel-persistent payment workers=1 pool=4 rep=2 11.3s throughput=232 exhausted=False violations=0
+[6/252] rel-persistent payment workers=32 pool=16 rep=2 19.9s throughput=1949 exhausted=False violations=0
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (4.2 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+[7/252] rel-persistent echo workers=64 pool=4 rep=2 14.7s throughput=1194 exhausted=False violations=0
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (5.0 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (4.8 cores busy elsewhere)
+waiting for a quiet host (4.2 cores busy elsewhere)
+waiting for a quiet host (7.5 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (6.0 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+[8/252] rel-persistent echo workers=64 pool=1 rep=2 11.5s throughput=269 exhausted=False violations=0
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (5.5 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (5.5 cores busy elsewhere)
+waiting for a quiet host (6.2 cores busy elsewhere)
+waiting for a quiet host (4.1 cores busy elsewhere)
+waiting for a quiet host (5.3 cores busy elsewhere)
+waiting for a quiet host (5.4 cores busy elsewhere)
+waiting for a quiet host (5.5 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (7.6 cores busy elsewhere)
+waiting for a quiet host (4.8 cores busy elsewhere)
+waiting for a quiet host (5.5 cores busy elsewhere)
+waiting for a quiet host (5.2 cores busy elsewhere)
+waiting for a quiet host (4.9 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (6.4 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (5.4 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (4.7 cores busy elsewhere)
+waiting for a quiet host (4.9 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (4.8 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (1.0 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+[9/252] rel-persistent echo workers=8 pool=2 rep=3 12.4s throughput=740 exhausted=False violations=0
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (5.3 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (1.0 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (4.1 cores busy elsewhere)
+waiting for a quiet host (4.9 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+[10/252] rel-persistent echo workers=16 pool=4 rep=3 13.8s throughput=1129 exhausted=False violations=0
+[11/252] rel-persistent echo workers=32 pool=16 rep=3 11.4s throughput=3260 exhausted=False violations=0
+[12/252] rel-persistent payment workers=8 pool=4 rep=2 12.8s throughput=842 exhausted=False violations=0
+[13/252] rel-persistent payment workers=1 pool=8 rep=1 11.3s throughput=228 exhausted=False violations=0
+[14/252] rel-persistent echo workers=8 pool=2 rep=2 12.5s throughput=776 exhausted=False violations=0
+[15/252] rel-persistent payment workers=1 pool=4 rep=3 11.3s throughput=186 exhausted=False violations=0
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (4.7 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (5.5 cores busy elsewhere)
+waiting for a quiet host (11.1 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (4.9 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (4.1 cores busy elsewhere)
+waiting for a quiet host (4.9 cores busy elsewhere)
+waiting for a quiet host (4.3 cores busy elsewhere)
+waiting for a quiet host (11.4 cores busy elsewhere)
+waiting for a quiet host (4.3 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (4.2 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (5.0 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.0 cores busy elsewhere)
+[16/252] rel-persistent echo workers=2 pool=1 rep=1 11.5s throughput=388 exhausted=False violations=0
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+[17/252] rel-persistent echo workers=32 pool=2 rep=3 12.6s throughput=817 exhausted=False violations=0
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+[18/252] rel-persistent echo workers=1 pool=8 rep=1 11.4s throughput=366 exhausted=False violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+[19/252] rel-persistent echo workers=32 pool=1 rep=2 11.6s throughput=414 exhausted=False violations=0
+[20/252] rel-persistent payment workers=4 pool=16 rep=3 12.5s throughput=796 exhausted=False violations=0
+[21/252] rel-persistent payment workers=4 pool=32 rep=3 12.3s throughput=718 exhausted=False violations=0
+[22/252] rel-persistent payment workers=64 pool=4 rep=1 11.4s throughput=834 exhausted=False violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+[23/252] rel-persistent echo workers=2 pool=1 rep=3 11.5s throughput=417 exhausted=False violations=0
+[24/252] rel-persistent payment workers=32 pool=4 rep=1 12.7s throughput=851 exhausted=False violations=0
+[25/252] rel-persistent echo workers=4 pool=8 rep=2 14.2s throughput=1221 exhausted=False violations=0
+[26/252] rel-persistent payment workers=64 pool=2 rep=1 11.9s throughput=502 exhausted=False violations=0
+[27/252] rel-persistent echo workers=4 pool=2 rep=2 12.6s throughput=846 exhausted=False violations=0
+[28/252] rel-persistent payment workers=4 pool=1 rep=1 11.4s throughput=203 exhausted=False violations=0
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+[29/252] rel-persistent echo workers=16 pool=2 rep=3 12.6s throughput=809 exhausted=False violations=0
+waiting for a quiet host (2.2 cores busy elsewhere)
+[30/252] rel-persistent echo workers=4 pool=4 rep=1 14.0s throughput=1181 exhausted=False violations=0
+waiting for a quiet host (1.5 cores busy elsewhere)
+[31/252] rel-persistent echo workers=64 pool=8 rep=1 21.1s throughput=2210 exhausted=False violations=0
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+[32/252] rel-persistent payment workers=32 pool=1 rep=2 11.4s throughput=250 exhausted=False violations=0
+waiting for a quiet host (1.4 cores busy elsewhere)
+[33/252] rel-persistent echo workers=2 pool=8 rep=1 12.3s throughput=656 exhausted=False violations=0
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (4.2 cores busy elsewhere)
+waiting for a quiet host (5.2 cores busy elsewhere)
+waiting for a quiet host (5.5 cores busy elsewhere)
+waiting for a quiet host (4.9 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (4.1 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+[34/252] rel-persistent echo workers=64 pool=1 rep=3 11.9s throughput=319 exhausted=False violations=0
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+[35/252] rel-persistent echo workers=16 pool=2 rep=2 11.2s throughput=842 exhausted=False violations=0
+waiting for a quiet host (1.4 cores busy elsewhere)
+[36/252] rel-persistent payment workers=64 pool=1 rep=3 11.6s throughput=264 exhausted=False violations=0
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+[37/252] rel-persistent payment workers=4 pool=32 rep=2 12.4s throughput=763 exhausted=False violations=0
+[38/252] rel-persistent payment workers=16 pool=32 rep=2 19.4s throughput=1978 exhausted=False violations=0
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+[39/252] rel-persistent echo workers=16 pool=32 rep=2 42.2s Command '['psql', "host=127.0.0.1 port=15433 user=epochflow password=*** dbname=epochflow_bench options='-csearch_path=cap_3260145_39'", '-X', '-q', '-tA', '-F', '|', '-f', '/home/hoan/VSCode/projects/epochflow/scripts/check-invariants.sql']' timed out after 30 seconds
+waiting for a quiet host (1.2 cores busy elsewhere)
+[40/252] rel-persistent payment workers=2 pool=32 rep=3 11.6s throughput=453 exhausted=False violations=0
+[41/252] rel-persistent payment workers=8 pool=32 rep=1 11.3s throughput=1393 exhausted=False violations=0
+[42/252] rel-persistent payment workers=8 pool=1 rep=3 11.3s throughput=253 exhausted=False violations=0
+[43/252] rel-persistent echo workers=1 pool=16 rep=3 11.5s throughput=361 exhausted=False violations=0
+[44/252] rel-persistent payment workers=4 pool=4 rep=3 12.5s throughput=794 exhausted=False violations=0
+waiting for a quiet host (4.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+[45/252] rel-persistent payment workers=32 pool=8 rep=3 15.5s throughput=1539 exhausted=False violations=0
+[46/252] rel-persistent echo workers=8 pool=16 rep=2 19.5s throughput=1930 exhausted=False violations=0
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (5.2 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (4.9 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (6.3 cores busy elsewhere)
+waiting for a quiet host (4.3 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (7.6 cores busy elsewhere)
+waiting for a quiet host (6.2 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (4.8 cores busy elsewhere)
+waiting for a quiet host (12.5 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (6.1 cores busy elsewhere)
+waiting for a quiet host (4.1 cores busy elsewhere)
+waiting for a quiet host (4.3 cores busy elsewhere)
+waiting for a quiet host (4.2 cores busy elsewhere)
+waiting for a quiet host (4.1 cores busy elsewhere)
+waiting for a quiet host (4.2 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (4.2 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+[47/252] rel-persistent payment workers=8 pool=2 rep=3 11.8s throughput=542 exhausted=False violations=0
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+[48/252] rel-persistent payment workers=2 pool=4 rep=1 11.5s throughput=385 exhausted=False violations=0
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (5.4 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+[49/252] rel-persistent payment workers=64 pool=16 rep=3 19.8s throughput=1963 exhausted=False violations=0
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+[50/252] rel-persistent payment workers=4 pool=8 rep=1 12.2s throughput=694 exhausted=False violations=0
+waiting for a quiet host (1.2 cores busy elsewhere)
+[51/252] rel-persistent echo workers=16 pool=4 rep=1 11.3s throughput=1364 exhausted=False violations=0
+[52/252] rel-persistent echo workers=2 pool=1 rep=2 11.5s throughput=342 exhausted=False violations=0
+[53/252] rel-persistent payment workers=1 pool=4 rep=1 11.4s throughput=230 exhausted=False violations=0
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+[54/252] rel-persistent payment workers=32 pool=16 rep=3 22.9s throughput=2297 exhausted=False violations=0
+[55/252] rel-persistent payment workers=16 pool=8 rep=3 16.0s throughput=1523 exhausted=False violations=0
+[56/252] rel-persistent payment workers=4 pool=4 rep=2 12.5s throughput=784 exhausted=False violations=0
+[57/252] rel-persistent payment workers=64 pool=4 rep=2 12.9s throughput=851 exhausted=False violations=0
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+[58/252] rel-persistent echo workers=64 pool=32 rep=1 44.7s Command '['psql', "host=127.0.0.1 port=15433 user=epochflow password=*** dbname=epochflow_bench options='-csearch_path=cap_3260145_58'", '-X', '-q', '-tA', '-F', '|', '-f', '/home/hoan/VSCode/projects/epochflow/scripts/check-invariants.sql']' timed out after 30 seconds
+[59/252] rel-persistent echo workers=1 pool=4 rep=1 11.4s throughput=361 exhausted=False violations=0
+waiting for a quiet host (1.0 cores busy elsewhere)
+[60/252] rel-persistent echo workers=2 pool=4 rep=2 12.1s throughput=705 exhausted=False violations=0
+[61/252] rel-persistent payment workers=64 pool=1 rep=1 11.6s throughput=244 exhausted=False violations=0
+waiting for a quiet host (7.0 cores busy elsewhere)
+waiting for a quiet host (9.5 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (10.1 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (5.2 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+[62/252] rel-persistent payment workers=32 pool=8 rep=1 11.3s throughput=1289 exhausted=False violations=0
+[63/252] rel-persistent payment workers=64 pool=8 rep=1 15.7s throughput=1445 exhausted=False violations=0
+waiting for a quiet host (1.4 cores busy elsewhere)
+[64/252] rel-persistent payment workers=2 pool=1 rep=2 11.4s throughput=252 exhausted=False violations=0
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+[65/252] rel-persistent echo workers=4 pool=32 rep=1 11.2s throughput=1195 exhausted=False violations=0
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.0 cores busy elsewhere)
+[66/252] rel-persistent echo workers=4 pool=2 rep=3 12.5s throughput=826 exhausted=False violations=0
+[67/252] rel-persistent echo workers=2 pool=16 rep=1 12.1s throughput=687 exhausted=False violations=0
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+[68/252] rel-persistent payment workers=2 pool=16 rep=2 11.6s throughput=458 exhausted=False violations=0
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+[69/252] rel-persistent echo workers=64 pool=4 rep=3 11.5s throughput=1081 exhausted=False violations=0
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+[70/252] rel-persistent payment workers=64 pool=16 rep=1 21.6s throughput=2268 exhausted=False violations=0
+[71/252] rel-persistent payment workers=32 pool=2 rep=1 11.8s throughput=526 exhausted=False violations=0
+[72/252] rel-persistent payment workers=4 pool=2 rep=3 11.7s throughput=530 exhausted=False violations=0
+[73/252] rel-persistent payment workers=8 pool=16 rep=3 15.3s throughput=1409 exhausted=False violations=0
+[74/252] rel-persistent payment workers=2 pool=32 rep=1 11.3s throughput=457 exhausted=False violations=0
+[75/252] rel-persistent echo workers=16 pool=8 rep=1 22.8s throughput=2364 exhausted=False violations=0
+[76/252] rel-persistent echo workers=1 pool=8 rep=2 11.4s throughput=373 exhausted=False violations=0
+[77/252] rel-persistent payment workers=1 pool=8 rep=2 11.3s throughput=238 exhausted=False violations=0
+[78/252] rel-persistent echo workers=16 pool=16 rep=1 43.1s Command '['psql', "host=127.0.0.1 port=15433 user=epochflow password=*** dbname=epochflow_bench options='-csearch_path=cap_3260145_78'", '-X', '-q', '-tA', '-F', '|', '-f', '/home/hoan/VSCode/projects/epochflow/scripts/check-invariants.sql']' timed out after 30 seconds
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+[79/252] rel-persistent payment workers=2 pool=1 rep=1 11.3s throughput=254 exhausted=False violations=0
+[80/252] rel-persistent echo workers=16 pool=4 rep=2 11.3s throughput=1407 exhausted=False violations=0
+waiting for a quiet host (1.3 cores busy elsewhere)
+[81/252] rel-persistent echo workers=4 pool=16 rep=1 14.2s throughput=1224 exhausted=False violations=0
+[82/252] rel-persistent payment workers=16 pool=32 rep=3 22.1s throughput=2297 exhausted=False violations=0
+[83/252] rel-persistent echo workers=1 pool=4 rep=2 11.4s throughput=357 exhausted=False violations=0
+[84/252] rel-persistent payment workers=64 pool=32 rep=3 27.3s throughput=2750 exhausted=False violations=0
+[85/252] rel-persistent payment workers=1 pool=32 rep=1 11.3s throughput=238 exhausted=False violations=0
+[86/252] rel-persistent payment workers=1 pool=32 rep=3 11.2s throughput=236 exhausted=False violations=0
+[87/252] rel-persistent echo workers=8 pool=16 rep=3 20.9s throughput=2181 exhausted=False violations=0
+[88/252] rel-persistent payment workers=2 pool=8 rep=2 11.6s throughput=465 exhausted=False violations=0
+[89/252] rel-persistent echo workers=32 pool=32 rep=1 56.5s Command '['psql', "host=127.0.0.1 port=15433 user=epochflow password=*** dbname=epochflow_bench options='-csearch_path=cap_3260145_89'", '-X', '-q', '-tA', '-F', '|', '-f', '/home/hoan/VSCode/projects/epochflow/scripts/check-invariants.sql']' timed out after 30 seconds
+waiting for a quiet host (4.2 cores busy elsewhere)
+waiting for a quiet host (1.0 cores busy elsewhere)
+[90/252] rel-persistent echo workers=1 pool=2 rep=3 11.4s throughput=385 exhausted=False violations=0
+[91/252] rel-persistent payment workers=1 pool=2 rep=2 11.3s throughput=200 exhausted=False violations=0
+[92/252] rel-persistent echo workers=4 pool=4 rep=2 13.5s throughput=1014 exhausted=False violations=0
+[93/252] rel-persistent echo workers=1 pool=1 rep=3 11.4s throughput=367 exhausted=False violations=0
+[94/252] rel-persistent echo workers=1 pool=32 rep=2 11.5s throughput=369 exhausted=False violations=0
+[95/252] rel-persistent payment workers=16 pool=4 rep=1 12.7s throughput=873 exhausted=False violations=0
+waiting for a quiet host (3.0 cores busy elsewhere)
+[96/252] rel-persistent echo workers=16 pool=1 rep=3 11.5s throughput=379 exhausted=False violations=0
+waiting for a quiet host (1.8 cores busy elsewhere)
+[97/252] rel-persistent payment workers=1 pool=8 rep=3 11.3s throughput=210 exhausted=False violations=0
+[98/252] rel-persistent payment workers=32 pool=2 rep=3 11.9s throughput=526 exhausted=False violations=0
+waiting for a quiet host (6.2 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+[99/252] rel-persistent payment workers=16 pool=1 rep=3 11.3s throughput=252 exhausted=False violations=0
+[100/252] rel-persistent payment workers=16 pool=4 rep=2 13.1s throughput=846 exhausted=False violations=0
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+[101/252] rel-persistent payment workers=64 pool=32 rep=2 27.2s throughput=2758 exhausted=False violations=0
+[102/252] rel-persistent payment workers=1 pool=16 rep=3 11.3s throughput=241 exhausted=False violations=0
+[103/252] rel-persistent echo workers=32 pool=8 rep=1 22.9s throughput=2391 exhausted=False violations=0
+[104/252] rel-persistent echo workers=4 pool=1 rep=3 11.4s throughput=392 exhausted=False violations=0
+waiting for a quiet host (1.3 cores busy elsewhere)
+[105/252] rel-persistent echo workers=32 pool=2 rep=2 12.5s throughput=801 exhausted=False violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+[106/252] rel-persistent echo workers=2 pool=2 rep=1 12.1s throughput=704 exhausted=False violations=0
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+[107/252] rel-persistent payment workers=16 pool=1 rep=2 11.3s throughput=254 exhausted=False violations=0
+[108/252] rel-persistent echo workers=16 pool=1 rep=2 11.6s throughput=408 exhausted=False violations=0
+[109/252] rel-persistent payment workers=4 pool=2 rep=1 11.7s throughput=550 exhausted=False violations=0
+waiting for a quiet host (6.4 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+[110/252] rel-persistent payment workers=2 pool=32 rep=2 11.5s throughput=443 exhausted=False violations=0
+[111/252] rel-persistent echo workers=8 pool=16 rep=1 11.3s throughput=2049 exhausted=False violations=0
+[112/252] rel-persistent payment workers=64 pool=2 rep=2 11.8s throughput=486 exhausted=False violations=0
+[113/252] rel-persistent payment workers=16 pool=8 rep=1 15.6s throughput=1436 exhausted=False violations=0
+waiting for a quiet host (1.9 cores busy elsewhere)
+[114/252] rel-persistent echo workers=64 pool=8 rep=2 20.7s throughput=2151 exhausted=False violations=0
+[115/252] rel-persistent payment workers=2 pool=2 rep=2 11.7s throughput=465 exhausted=False violations=0
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (5.9 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+[116/252] rel-persistent echo workers=4 pool=32 rep=2 14.3s throughput=1235 exhausted=False violations=0
+[117/252] rel-persistent echo workers=32 pool=32 rep=2 56.0s Command '['psql', "host=127.0.0.1 port=15433 user=epochflow password=*** dbname=epochflow_bench options='-csearch_path=cap_3260145_117'", '-X', '-q', '-tA', '-F', '|', '-f', '/home/hoan/VSCode/projects/epochflow/scripts/check-invariants.sql']' timed out after 30 seconds
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+[118/252] rel-persistent payment workers=8 pool=32 rep=3 11.3s throughput=1416 exhausted=False violations=0
+[119/252] rel-persistent echo workers=2 pool=16 rep=3 12.2s throughput=711 exhausted=False violations=0
+[120/252] rel-persistent echo workers=32 pool=2 rep=1 12.7s throughput=852 exhausted=False violations=0
+[121/252] rel-persistent echo workers=2 pool=32 rep=3 12.2s throughput=682 exhausted=False violations=0
+[122/252] rel-persistent echo workers=16 pool=32 rep=1 11.4s throughput=3258 exhausted=False violations=0
+[123/252] rel-persistent echo workers=2 pool=2 rep=3 12.2s throughput=707 exhausted=False violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+[124/252] rel-persistent payment workers=8 pool=1 rep=2 11.4s throughput=279 exhausted=False violations=0
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+[125/252] rel-persistent payment workers=2 pool=16 rep=1 11.5s throughput=442 exhausted=False violations=0
+[126/252] rel-persistent payment workers=16 pool=16 rep=1 21.4s throughput=2292 exhausted=False violations=0
+[127/252] rel-persistent payment workers=8 pool=4 rep=1 12.7s throughput=834 exhausted=False violations=0
+[128/252] rel-persistent payment workers=8 pool=1 rep=1 11.3s throughput=277 exhausted=False violations=0
+[129/252] rel-persistent echo workers=2 pool=4 rep=3 12.1s throughput=698 exhausted=False violations=0
+[130/252] rel-persistent payment workers=1 pool=32 rep=2 11.3s throughput=169 exhausted=False violations=0
+[131/252] rel-persistent echo workers=4 pool=16 rep=2 11.2s throughput=1252 exhausted=False violations=0
+[132/252] rel-persistent payment workers=1 pool=1 rep=1 11.2s throughput=228 exhausted=False violations=0
+[133/252] rel-persistent echo workers=64 pool=2 rep=1 12.7s throughput=817 exhausted=False violations=0
+[134/252] rel-persistent echo workers=32 pool=4 rep=1 15.1s throughput=1396 exhausted=False violations=0
+[135/252] rel-persistent echo workers=4 pool=8 rep=1 11.2s throughput=1240 exhausted=False violations=0
+waiting for a quiet host (1.6 cores busy elsewhere)
+[136/252] rel-persistent echo workers=64 pool=2 rep=3 12.6s throughput=818 exhausted=False violations=0
+[137/252] rel-persistent payment workers=8 pool=8 rep=3 15.3s throughput=1431 exhausted=False violations=0
+[138/252] rel-persistent payment workers=16 pool=8 rep=2 11.3s throughput=1572 exhausted=False violations=0
+waiting for a quiet host (1.7 cores busy elsewhere)
+[139/252] rel-persistent payment workers=64 pool=8 rep=2 15.8s throughput=1494 exhausted=False violations=0
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+[140/252] rel-persistent payment workers=32 pool=32 rep=1 11.5s throughput=2760 exhausted=False violations=0
+[141/252] rel-persistent payment workers=2 pool=4 rep=2 11.6s throughput=459 exhausted=False violations=0
+[142/252] rel-persistent payment workers=1 pool=1 rep=2 11.2s throughput=229 exhausted=False violations=0
+[143/252] rel-persistent payment workers=64 pool=1 rep=2 11.6s throughput=253 exhausted=False violations=0
+[144/252] rel-persistent echo workers=32 pool=1 rep=1 11.6s throughput=412 exhausted=False violations=0
+[145/252] rel-persistent echo workers=64 pool=32 rep=3 58.8s Command '['psql', "host=127.0.0.1 port=15433 user=epochflow password=*** dbname=epochflow_bench options='-csearch_path=cap_3260145_145'", '-X', '-q', '-tA', '-F', '|', '-f', '/home/hoan/VSCode/projects/epochflow/scripts/check-invariants.sql']' timed out after 30 seconds
+waiting for a quiet host (1.1 cores busy elsewhere)
+[146/252] rel-persistent payment workers=2 pool=2 rep=1 11.7s throughput=473 exhausted=False violations=0
+[147/252] rel-persistent payment workers=16 pool=2 rep=2 11.9s throughput=554 exhausted=False violations=0
+[148/252] rel-persistent echo workers=4 pool=2 rep=1 12.6s throughput=838 exhausted=False violations=0
+[149/252] rel-persistent payment workers=1 pool=2 rep=3 11.3s throughput=246 exhausted=False violations=0
+[150/252] rel-persistent echo workers=64 pool=16 rep=1 44.7s Command '['psql', "host=127.0.0.1 port=15433 user=epochflow password=*** dbname=epochflow_bench options='-csearch_path=cap_3260145_150'", '-X', '-q', '-tA', '-F', '|', '-f', '/home/hoan/VSCode/projects/epochflow/scripts/check-invariants.sql']' timed out after 30 seconds
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+[151/252] rel-persistent echo workers=32 pool=16 rep=1 42.4s Command '['psql', "host=127.0.0.1 port=15433 user=epochflow password=*** dbname=epochflow_bench options='-csearch_path=cap_3260145_151'", '-X', '-q', '-tA', '-F', '|', '-f', '/home/hoan/VSCode/projects/epochflow/scripts/check-invariants.sql']' timed out after 30 seconds
+[152/252] rel-persistent payment workers=8 pool=4 rep=3 12.8s throughput=879 exhausted=False violations=0
+[153/252] rel-persistent echo workers=4 pool=8 rep=3 14.1s throughput=1201 exhausted=False violations=0
+[154/252] rel-persistent echo workers=16 pool=16 rep=2 39.5s throughput=3304 exhausted=False violations=0
+[155/252] rel-persistent payment workers=8 pool=16 rep=1 15.2s throughput=1396 exhausted=False violations=0
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+[156/252] rel-persistent payment workers=2 pool=1 rep=3 11.3s throughput=251 exhausted=False violations=0
+[157/252] rel-persistent payment workers=1 pool=16 rep=2 11.3s throughput=225 exhausted=False violations=0
+[158/252] rel-persistent echo workers=8 pool=8 rep=3 20.8s throughput=2185 exhausted=False violations=0
+waiting for a quiet host (1.0 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+[159/252] rel-persistent echo workers=32 pool=8 rep=2 20.8s throughput=2105 exhausted=False violations=0
+waiting for a quiet host (1.2 cores busy elsewhere)
+[160/252] rel-persistent echo workers=1 pool=8 rep=3 11.5s throughput=365 exhausted=False violations=0
+waiting for a quiet host (1.9 cores busy elsewhere)
+[161/252] rel-persistent payment workers=4 pool=8 rep=3 12.4s throughput=799 exhausted=False violations=0
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+[162/252] rel-persistent echo workers=8 pool=32 rep=2 20.0s throughput=2057 exhausted=False violations=0
+waiting for a quiet host (4.9 cores busy elsewhere)
+[163/252] rel-persistent payment workers=4 pool=8 rep=2 12.5s throughput=803 exhausted=False violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+[164/252] rel-persistent echo workers=2 pool=2 rep=2 12.3s throughput=733 exhausted=False violations=0
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+[165/252] rel-persistent payment workers=32 pool=2 rep=2 11.8s throughput=525 exhausted=False violations=0
+[166/252] rel-persistent payment workers=4 pool=32 rep=1 12.5s throughput=788 exhausted=False violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+[167/252] rel-persistent echo workers=2 pool=16 rep=2 12.2s throughput=700 exhausted=False violations=0
+[168/252] rel-persistent echo workers=8 pool=4 rep=2 15.3s throughput=1406 exhausted=False violations=0
+[169/252] rel-persistent echo workers=1 pool=2 rep=2 11.4s throughput=362 exhausted=False violations=0
+[170/252] rel-persistent echo workers=64 pool=16 rep=2 11.5s throughput=3515 exhausted=False violations=0
+[171/252] rel-persistent echo workers=4 pool=16 rep=3 14.3s throughput=1216 exhausted=False violations=0
+[172/252] rel-persistent echo workers=64 pool=2 rep=2 12.8s throughput=816 exhausted=False violations=0
+[173/252] rel-persistent payment workers=8 pool=8 rep=1 15.6s throughput=1453 exhausted=False violations=0
+[174/252] rel-persistent echo workers=16 pool=2 rep=1 11.2s throughput=851 exhausted=False violations=0
+[175/252] rel-persistent echo workers=4 pool=1 rep=1 11.6s throughput=432 exhausted=False violations=0
+waiting for a quiet host (1.2 cores busy elsewhere)
+[176/252] rel-persistent payment workers=4 pool=1 rep=3 11.3s throughput=248 exhausted=False violations=0
+[177/252] rel-persistent echo workers=2 pool=4 rep=1 11.2s throughput=674 exhausted=False violations=0
+[178/252] rel-persistent payment workers=16 pool=16 rep=2 21.5s throughput=2232 exhausted=False violations=0
+[179/252] rel-persistent payment workers=8 pool=8 rep=2 15.8s throughput=1418 exhausted=False violations=0
+[180/252] rel-persistent echo workers=32 pool=16 rep=2 45.9s Command '['psql', "host=127.0.0.1 port=15433 user=epochflow password=*** dbname=epochflow_bench options='-csearch_path=cap_3260145_180'", '-X', '-q', '-tA', '-F', '|', '-f', '/home/hoan/VSCode/projects/epochflow/scripts/check-invariants.sql']' timed out after 30 seconds
+[181/252] rel-persistent echo workers=8 pool=8 rep=2 21.1s throughput=2206 exhausted=False violations=0
+[182/252] rel-persistent payment workers=4 pool=4 rep=1 12.0s throughput=620 exhausted=False violations=0
+[183/252] rel-persistent echo workers=64 pool=16 rep=3 44.8s Command '['psql', "host=127.0.0.1 port=15433 user=epochflow password=*** dbname=epochflow_bench options='-csearch_path=cap_3260145_183'", '-X', '-q', '-tA', '-F', '|', '-f', '/home/hoan/VSCode/projects/epochflow/scripts/check-invariants.sql']' timed out after 30 seconds
+[184/252] rel-persistent payment workers=4 pool=1 rep=2 11.3s throughput=278 exhausted=False violations=0
+[185/252] rel-persistent payment workers=16 pool=4 rep=3 12.9s throughput=893 exhausted=False violations=0
+[186/252] rel-persistent payment workers=2 pool=2 rep=3 11.6s throughput=458 exhausted=False violations=0
+[187/252] rel-persistent payment workers=1 pool=16 rep=1 11.4s throughput=237 exhausted=False violations=0
+[188/252] rel-persistent echo workers=16 pool=8 rep=2 11.5s throughput=2401 exhausted=False violations=0
+[189/252] rel-persistent echo workers=8 pool=32 rep=3 21.1s throughput=2203 exhausted=False violations=0
+[190/252] rel-persistent echo workers=4 pool=32 rep=3 14.4s throughput=1270 exhausted=False violations=0
+[191/252] rel-persistent echo workers=32 pool=32 rep=3 61.2s Command '['psql', "host=127.0.0.1 port=15433 user=epochflow password=*** dbname=epochflow_bench options='-csearch_path=cap_3260145_191'", '-X', '-q', '-tA', '-F', '|', '-f', '/home/hoan/VSCode/projects/epochflow/scripts/check-invariants.sql']' timed out after 30 seconds
+waiting for a quiet host (8.6 cores busy elsewhere)
+[192/252] rel-persistent echo workers=4 pool=1 rep=2 11.5s throughput=390 exhausted=False violations=0
+[193/252] rel-persistent payment workers=8 pool=2 rep=2 11.8s throughput=542 exhausted=False violations=0
+[194/252] rel-persistent echo workers=32 pool=8 rep=3 23.7s throughput=2445 exhausted=False violations=0
+[195/252] rel-persistent payment workers=16 pool=16 rep=3 22.0s throughput=2302 exhausted=False violations=0
+[196/252] rel-persistent payment workers=32 pool=4 rep=3 12.7s throughput=830 exhausted=False violations=0
+[197/252] rel-persistent echo workers=4 pool=4 rep=3 14.5s throughput=1255 exhausted=False violations=0
+waiting for a quiet host (3.5 cores busy elsewhere)
+[198/252] rel-persistent payment workers=2 pool=8 rep=3 11.6s throughput=450 exhausted=False violations=0
+[199/252] rel-persistent payment workers=8 pool=32 rep=2 15.1s throughput=1401 exhausted=False violations=0
+[200/252] rel-persistent payment workers=64 pool=16 rep=2 22.8s throughput=2363 exhausted=False violations=0
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+[201/252] rel-persistent echo workers=8 pool=1 rep=3 11.5s throughput=409 exhausted=False violations=0
+[202/252] rel-persistent payment workers=64 pool=2 rep=3 11.9s throughput=536 exhausted=False violations=0
+[203/252] rel-persistent echo workers=2 pool=8 rep=2 12.3s throughput=728 exhausted=False violations=0
+[204/252] rel-persistent payment workers=8 pool=16 rep=2 15.3s throughput=1403 exhausted=False violations=0
+[205/252] rel-persistent payment workers=32 pool=32 rep=3 27.7s throughput=2825 exhausted=False violations=0
+[206/252] rel-persistent payment workers=32 pool=1 rep=3 11.4s throughput=272 exhausted=False violations=0
+[207/252] rel-persistent echo workers=8 pool=1 rep=1 11.3s throughput=380 exhausted=False violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+[208/252] rel-persistent payment workers=2 pool=8 rep=1 11.6s throughput=463 exhausted=False violations=0
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+[209/252] rel-persistent payment workers=16 pool=32 rep=1 21.2s throughput=2255 exhausted=False violations=0
+[210/252] rel-persistent echo workers=64 pool=8 rep=3 22.9s throughput=2386 exhausted=False violations=0
+[211/252] rel-persistent echo workers=1 pool=1 rep=2 11.2s throughput=361 exhausted=False violations=0
+[212/252] rel-persistent echo workers=8 pool=32 rep=1 20.2s throughput=2090 exhausted=False violations=0
+[213/252] rel-persistent payment workers=64 pool=8 rep=3 15.9s throughput=1520 exhausted=False violations=0
+[214/252] rel-persistent echo workers=1 pool=2 rep=1 11.5s throughput=366 exhausted=False violations=0
+[215/252] rel-persistent payment workers=1 pool=1 rep=3 11.2s throughput=242 exhausted=False violations=0
+[216/252] rel-persistent payment workers=64 pool=4 rep=3 13.0s throughput=916 exhausted=False violations=0
+[217/252] rel-persistent payment workers=4 pool=2 rep=2 11.8s throughput=529 exhausted=False violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+[218/252] rel-persistent echo workers=1 pool=16 rep=2 11.5s throughput=368 exhausted=False violations=0
+[219/252] rel-persistent payment workers=16 pool=2 rep=1 11.7s throughput=532 exhausted=False violations=0
+[220/252] rel-persistent echo workers=2 pool=8 rep=3 12.2s throughput=713 exhausted=False violations=0
+[221/252] rel-persistent echo workers=64 pool=32 rep=2 60.2s Command '['psql', "host=127.0.0.1 port=15433 user=epochflow password=*** dbname=epochflow_bench options='-csearch_path=cap_3260145_221'", '-X', '-q', '-tA', '-F', '|', '-f', '/home/hoan/VSCode/projects/epochflow/scripts/check-invariants.sql']' timed out after 30 seconds
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+[222/252] rel-persistent echo workers=32 pool=1 rep=3 11.6s throughput=410 exhausted=False violations=0
+[223/252] rel-persistent echo workers=2 pool=32 rep=2 11.2s throughput=705 exhausted=False violations=0
+[224/252] rel-persistent echo workers=8 pool=2 rep=1 12.7s throughput=863 exhausted=False violations=0
+[225/252] rel-persistent echo workers=16 pool=32 rep=3 42.7s Command '['psql', "host=127.0.0.1 port=15433 user=epochflow password=*** dbname=epochflow_bench options='-csearch_path=cap_3260145_225'", '-X', '-q', '-tA', '-F', '|', '-f', '/home/hoan/VSCode/projects/epochflow/scripts/check-invariants.sql']' timed out after 30 seconds
+[226/252] rel-persistent echo workers=1 pool=1 rep=1 11.5s throughput=368 exhausted=False violations=0
+[227/252] rel-persistent echo workers=32 pool=4 rep=3 15.1s throughput=1392 exhausted=False violations=0
+[228/252] rel-persistent payment workers=64 pool=32 rep=1 27.5s throughput=2788 exhausted=False violations=0
+[229/252] rel-persistent payment workers=16 pool=2 rep=3 11.8s throughput=540 exhausted=False violations=0
+[230/252] rel-persistent echo workers=8 pool=1 rep=2 11.5s throughput=440 exhausted=False violations=0
+[231/252] rel-persistent payment workers=4 pool=16 rep=2 12.5s throughput=828 exhausted=False violations=0
+[232/252] rel-persistent payment workers=32 pool=32 rep=2 27.4s throughput=2785 exhausted=False violations=0
+[233/252] rel-persistent echo workers=64 pool=4 rep=1 15.2s throughput=1394 exhausted=False violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+[234/252] rel-persistent payment workers=1 pool=2 rep=1 11.3s throughput=241 exhausted=False violations=0
+[235/252] rel-persistent echo workers=8 pool=4 rep=3 15.3s throughput=1414 exhausted=False violations=0
+[236/252] rel-persistent echo workers=1 pool=16 rep=1 11.4s throughput=335 exhausted=False violations=0
+[237/252] rel-persistent payment workers=2 pool=4 rep=3 11.6s throughput=420 exhausted=False violations=0
+[238/252] rel-persistent payment workers=32 pool=8 rep=2 16.1s throughput=1523 exhausted=False violations=0
+[239/252] rel-persistent payment workers=4 pool=16 rep=1 12.6s throughput=812 exhausted=False violations=0
+[240/252] rel-persistent echo workers=16 pool=8 rep=3 23.5s throughput=2445 exhausted=False violations=0
+[241/252] rel-persistent echo workers=8 pool=4 rep=1 15.2s throughput=1392 exhausted=False violations=0
+waiting for a quiet host (1.8 cores busy elsewhere)
+[242/252] rel-persistent payment workers=8 pool=2 rep=1 11.8s throughput=532 exhausted=False violations=0
+[243/252] rel-persistent echo workers=32 pool=4 rep=2 14.1s throughput=1145 exhausted=False violations=0
+[244/252] rel-persistent echo workers=8 pool=8 rep=1 20.8s throughput=2156 exhausted=False violations=0
+[245/252] rel-persistent echo workers=1 pool=32 rep=1 11.4s throughput=356 exhausted=False violations=0
+[246/252] rel-persistent payment workers=2 pool=16 rep=3 11.6s throughput=435 exhausted=False violations=0
+[247/252] rel-persistent echo workers=1 pool=4 rep=3 11.4s throughput=357 exhausted=False violations=0
+[248/252] rel-persistent payment workers=32 pool=4 rep=2 11.3s throughput=892 exhausted=False violations=0
+[249/252] rel-persistent payment workers=32 pool=16 rep=1 22.4s throughput=2322 exhausted=False violations=0
+[250/252] rel-persistent echo workers=64 pool=1 rep=1 11.8s throughput=392 exhausted=False violations=0
+[251/252] rel-persistent payment workers=16 pool=1 rep=1 11.3s throughput=255 exhausted=False violations=0
+[252/252] rel-persistent echo workers=1 pool=32 rep=3 11.2s throughput=374 exhausted=False violations=0
+wrote docs/benchmarks/stage-0/e1-capacity/summary.md
+=== E3 2026-12-27T01:31:12-05:00
+120 runs to go
+[1/120] dbg-memory payment workers=16 pool=None rep=5 11.5s throughput=3868 exhausted=True violations=None
+[2/120] rel-memory payment workers=1 pool=None rep=1 11.2s throughput=1704 exhausted=False violations=None
+[3/120] rel-tmpfs echo workers=1 pool=16 rep=1 11.4s throughput=537 exhausted=False violations=0
+[4/120] rel-memory echo workers=16 pool=None rep=1 11.3s throughput=2895 exhausted=False violations=None
+[5/120] dbg-tmpfs echo workers=1 pool=16 rep=5 11.7s throughput=461 exhausted=False violations=0
+[6/120] dbg-persistent payment workers=1 pool=16 rep=1 11.2s throughput=225 exhausted=False violations=0
+[7/120] rel-persistent echo workers=1 pool=16 rep=3 11.4s throughput=349 exhausted=False violations=0
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+[8/120] dbg-tmpfs payment workers=16 pool=16 rep=5 28.1s throughput=2891 exhausted=False violations=0
+[9/120] rel-tmpfs echo workers=16 pool=16 rep=5 65.8s Command '['psql', "host=127.0.0.1 port=15432 user=epochflow password=*** dbname=epochflow_test options='-csearch_path=cap_788921_9'", '-X', '-q', '-tA', '-F', '|', '-f', '/home/hoan/VSCode/projects/epochflow/scripts/check-invariants.sql']' timed out after 30 seconds
+[10/120] rel-persistent echo workers=16 pool=16 rep=1 11.4s throughput=3223 exhausted=False violations=0
+[11/120] rel-persistent echo workers=16 pool=16 rep=3 39.4s throughput=3206 exhausted=False violations=0
+waiting for a quiet host (2.9 cores busy elsewhere)
+[12/120] rel-memory payment workers=16 pool=None rep=3 11.3s throughput=2391 exhausted=False violations=None
+[13/120] rel-tmpfs echo workers=1 pool=16 rep=2 11.8s throughput=552 exhausted=False violations=0
+[14/120] dbg-tmpfs echo workers=16 pool=16 rep=5 63.2s Command '['psql', "host=127.0.0.1 port=15432 user=epochflow password=*** dbname=epochflow_test options='-csearch_path=cap_788921_14'", '-X', '-q', '-tA', '-F', '|', '-f', '/home/hoan/VSCode/projects/epochflow/scripts/check-invariants.sql']' timed out after 30 seconds
+[15/120] dbg-memory echo workers=16 pool=None rep=3 11.5s throughput=2207 exhausted=True violations=None
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+[16/120] dbg-tmpfs payment workers=16 pool=16 rep=1 35.0s throughput=2997 exhausted=False violations=0
+[17/120] dbg-tmpfs payment workers=16 pool=16 rep=2 27.3s throughput=2800 exhausted=False violations=0
+[18/120] dbg-persistent echo workers=16 pool=16 rep=2 11.4s throughput=3159 exhausted=False violations=0
+[19/120] rel-memory echo workers=16 pool=None rep=3 11.2s throughput=2773 exhausted=False violations=None
+[20/120] rel-persistent payment workers=1 pool=16 rep=5 11.3s throughput=228 exhausted=False violations=0
+[21/120] rel-memory echo workers=1 pool=None rep=2 11.2s throughput=2088 exhausted=False violations=None
+[22/120] dbg-memory echo workers=16 pool=None rep=4 11.5s throughput=2005 exhausted=True violations=None
+[23/120] rel-memory echo workers=16 pool=None rep=4 11.3s throughput=2879 exhausted=False violations=None
+[24/120] rel-memory payment workers=16 pool=None rep=2 11.3s throughput=2412 exhausted=False violations=None
+waiting for a quiet host (1.5 cores busy elsewhere)
+[25/120] rel-tmpfs payment workers=16 pool=16 rep=5 49.2s Command '['psql', "host=127.0.0.1 port=15432 user=epochflow password=*** dbname=epochflow_test options='-csearch_path=cap_788921_25'", '-X', '-q', '-tA', '-F', '|', '-f', '/home/hoan/VSCode/projects/epochflow/scripts/check-invariants.sql']' timed out after 30 seconds
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+[26/120] rel-tmpfs echo workers=16 pool=16 rep=4 66.6s Command '['psql', "host=127.0.0.1 port=15432 user=epochflow password=*** dbname=epochflow_test options='-csearch_path=cap_788921_26'", '-X', '-q', '-tA', '-F', '|', '-f', '/home/hoan/VSCode/projects/epochflow/scripts/check-invariants.sql']' timed out after 30 seconds
+waiting for a quiet host (5.5 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (1.0 cores busy elsewhere)
+[27/120] dbg-memory payment workers=1 pool=None rep=3 11.4s throughput=1854 exhausted=False violations=None
+[28/120] dbg-persistent echo workers=16 pool=16 rep=1 40.6s throughput=3334 exhausted=False violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+[29/120] rel-persistent echo workers=16 pool=16 rep=4 36.9s throughput=3070 exhausted=False violations=0
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+[30/120] rel-tmpfs payment workers=16 pool=16 rep=2 36.0s throughput=3009 exhausted=False violations=0
+[31/120] rel-tmpfs echo workers=1 pool=16 rep=3 11.7s throughput=541 exhausted=False violations=0
+waiting for a quiet host (1.5 cores busy elsewhere)
+[32/120] rel-persistent echo workers=1 pool=16 rep=4 11.3s throughput=314 exhausted=False violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.0 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+[33/120] rel-memory echo workers=1 pool=None rep=3 11.2s throughput=2098 exhausted=False violations=None
+[34/120] rel-persistent payment workers=1 pool=16 rep=3 11.3s throughput=225 exhausted=False violations=0
+waiting for a quiet host (1.2 cores busy elsewhere)
+[35/120] rel-tmpfs payment workers=16 pool=16 rep=3 34.1s throughput=2954 exhausted=False violations=0
+waiting for a quiet host (1.3 cores busy elsewhere)
+[36/120] dbg-tmpfs echo workers=16 pool=16 rep=3 61.6s Command '['psql', "host=127.0.0.1 port=15432 user=epochflow password=*** dbname=epochflow_test options='-csearch_path=cap_788921_36'", '-X', '-q', '-tA', '-F', '|', '-f', '/home/hoan/VSCode/projects/epochflow/scripts/check-invariants.sql']' timed out after 30 seconds
+[37/120] rel-persistent payment workers=16 pool=16 rep=1 21.2s throughput=2227 exhausted=False violations=0
+[38/120] dbg-memory echo workers=1 pool=None rep=3 11.4s throughput=2698 exhausted=False violations=None
+[39/120] dbg-persistent payment workers=1 pool=16 rep=2 11.2s throughput=212 exhausted=False violations=0
+[40/120] dbg-memory echo workers=16 pool=None rep=2 11.5s throughput=2046 exhausted=True violations=None
+[41/120] rel-tmpfs echo workers=16 pool=16 rep=1 69.7s Command '['psql', "host=127.0.0.1 port=15432 user=epochflow password=*** dbname=epochflow_test options='-csearch_path=cap_788921_41'", '-X', '-q', '-tA', '-F', '|', '-f', '/home/hoan/VSCode/projects/epochflow/scripts/check-invariants.sql']' timed out after 30 seconds
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+[42/120] dbg-tmpfs echo workers=1 pool=16 rep=4 11.6s throughput=481 exhausted=False violations=0
+[43/120] dbg-memory payment workers=16 pool=None rep=4 11.5s throughput=3818 exhausted=True violations=None
+waiting for a quiet host (1.5 cores busy elsewhere)
+[44/120] rel-tmpfs payment workers=1 pool=16 rep=3 11.3s throughput=329 exhausted=False violations=0
+[45/120] dbg-persistent payment workers=16 pool=16 rep=1 20.9s throughput=2194 exhausted=False violations=0
+[46/120] rel-tmpfs payment workers=16 pool=16 rep=1 36.4s throughput=3053 exhausted=False violations=0
+[47/120] rel-memory echo workers=16 pool=None rep=5 11.3s throughput=2865 exhausted=False violations=None
+[48/120] dbg-persistent payment workers=16 pool=16 rep=5 20.5s throughput=2123 exhausted=False violations=0
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+[49/120] rel-persistent payment workers=16 pool=16 rep=5 20.9s throughput=2154 exhausted=False violations=0
+[50/120] dbg-tmpfs echo workers=1 pool=16 rep=3 11.7s throughput=505 exhausted=False violations=0
+[51/120] dbg-persistent echo workers=1 pool=16 rep=2 11.4s throughput=338 exhausted=False violations=0
+[52/120] dbg-tmpfs payment workers=1 pool=16 rep=3 11.2s throughput=338 exhausted=False violations=0
+[53/120] rel-memory echo workers=1 pool=None rep=1 11.2s throughput=2136 exhausted=False violations=None
+[54/120] dbg-memory payment workers=16 pool=None rep=2 11.5s throughput=3814 exhausted=True violations=None
+[55/120] dbg-persistent payment workers=1 pool=16 rep=3 11.2s throughput=222 exhausted=False violations=0
+[56/120] dbg-tmpfs payment workers=1 pool=16 rep=1 11.3s throughput=334 exhausted=False violations=0
+[57/120] rel-tmpfs payment workers=1 pool=16 rep=1 11.2s throughput=357 exhausted=False violations=0
+[58/120] dbg-persistent payment workers=1 pool=16 rep=4 11.3s throughput=229 exhausted=False violations=0
+[59/120] rel-persistent payment workers=1 pool=16 rep=4 11.3s throughput=226 exhausted=False violations=0
+[60/120] rel-persistent echo workers=16 pool=16 rep=5 43.0s Command '['psql', "host=127.0.0.1 port=15433 user=epochflow password=*** dbname=epochflow_bench options='-csearch_path=cap_788921_60'", '-X', '-q', '-tA', '-F', '|', '-f', '/home/hoan/VSCode/projects/epochflow/scripts/check-invariants.sql']' timed out after 30 seconds
+[61/120] rel-memory payment workers=16 pool=None rep=5 11.2s throughput=2398 exhausted=False violations=None
+[62/120] dbg-persistent echo workers=1 pool=16 rep=4 11.4s throughput=329 exhausted=False violations=0
+[63/120] rel-memory echo workers=1 pool=None rep=5 11.2s throughput=2066 exhausted=False violations=None
+[64/120] rel-tmpfs payment workers=1 pool=16 rep=2 11.3s throughput=367 exhausted=False violations=0
+[65/120] dbg-memory payment workers=1 pool=None rep=2 11.4s throughput=1855 exhausted=False violations=None
+[66/120] dbg-persistent payment workers=16 pool=16 rep=2 20.8s throughput=2160 exhausted=False violations=0
+[67/120] rel-memory echo workers=1 pool=None rep=4 11.2s throughput=2083 exhausted=False violations=None
+[68/120] rel-tmpfs payment workers=16 pool=16 rep=4 35.5s throughput=2977 exhausted=False violations=0
+[69/120] dbg-persistent echo workers=16 pool=16 rep=5 36.6s throughput=3073 exhausted=False violations=0
+[70/120] dbg-tmpfs echo workers=16 pool=16 rep=4 65.7s Command '['psql', "host=127.0.0.1 port=15432 user=epochflow password=*** dbname=epochflow_test options='-csearch_path=cap_788921_70'", '-X', '-q', '-tA', '-F', '|', '-f', '/home/hoan/VSCode/projects/epochflow/scripts/check-invariants.sql']' timed out after 30 seconds
+[71/120] dbg-memory echo workers=16 pool=None rep=5 11.5s throughput=1917 exhausted=True violations=None
+[72/120] dbg-persistent echo workers=1 pool=16 rep=3 11.4s throughput=372 exhausted=False violations=0
+[73/120] rel-memory payment workers=16 pool=None rep=1 11.2s throughput=2376 exhausted=False violations=None
+[74/120] dbg-tmpfs echo workers=16 pool=16 rep=1 65.9s Command '['psql', "host=127.0.0.1 port=15432 user=epochflow password=*** dbname=epochflow_test options='-csearch_path=cap_788921_74'", '-X', '-q', '-tA', '-F', '|', '-f', '/home/hoan/VSCode/projects/epochflow/scripts/check-invariants.sql']' timed out after 30 seconds
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+[75/120] dbg-memory payment workers=16 pool=None rep=1 11.5s throughput=3966 exhausted=True violations=None
+waiting for a quiet host (1.2 cores busy elsewhere)
+[76/120] dbg-persistent echo workers=16 pool=16 rep=4 38.3s throughput=3140 exhausted=False violations=0
+[77/120] rel-tmpfs echo workers=1 pool=16 rep=5 11.6s throughput=473 exhausted=False violations=0
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+[78/120] dbg-tmpfs payment workers=1 pool=16 rep=4 11.4s throughput=295 exhausted=False violations=0
+[79/120] rel-memory payment workers=1 pool=None rep=3 11.2s throughput=1732 exhausted=False violations=None
+[80/120] dbg-persistent echo workers=16 pool=16 rep=3 41.2s Command '['psql', "host=127.0.0.1 port=15433 user=epochflow password=*** dbname=epochflow_bench options='-csearch_path=cap_788921_80'", '-X', '-q', '-tA', '-F', '|', '-f', '/home/hoan/VSCode/projects/epochflow/scripts/check-invariants.sql']' timed out after 30 seconds
+[81/120] rel-tmpfs payment workers=1 pool=16 rep=4 11.4s throughput=362 exhausted=False violations=0
+[82/120] dbg-memory echo workers=1 pool=None rep=4 11.4s throughput=2631 exhausted=False violations=None
+[83/120] rel-persistent payment workers=1 pool=16 rep=1 11.3s throughput=240 exhausted=False violations=0
+[84/120] dbg-tmpfs payment workers=1 pool=16 rep=5 11.2s throughput=284 exhausted=False violations=0
+[85/120] dbg-memory payment workers=1 pool=None rep=4 11.4s throughput=1880 exhausted=False violations=None
+[86/120] rel-memory payment workers=1 pool=None rep=4 11.2s throughput=1732 exhausted=False violations=None
+[87/120] rel-persistent echo workers=1 pool=16 rep=2 11.4s throughput=319 exhausted=False violations=0
+[88/120] dbg-memory payment workers=1 pool=None rep=1 11.4s throughput=1947 exhausted=False violations=None
+[89/120] dbg-persistent echo workers=1 pool=16 rep=1 11.3s throughput=344 exhausted=False violations=0
+[90/120] rel-persistent payment workers=16 pool=16 rep=2 20.4s throughput=2065 exhausted=False violations=0
+[91/120] dbg-tmpfs payment workers=16 pool=16 rep=3 27.7s throughput=2836 exhausted=False violations=0
+[92/120] rel-tmpfs payment workers=1 pool=16 rep=5 11.3s throughput=341 exhausted=False violations=0
+waiting for a quiet host (1.0 cores busy elsewhere)
+waiting for a quiet host (4.2 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (6.0 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+[93/120] rel-memory echo workers=16 pool=None rep=2 11.2s throughput=2890 exhausted=False violations=None
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.0 cores busy elsewhere)
+Traceback (most recent call last):
+  File "/home/hoan/VSCode/projects/epochflow/scripts/bench_capacity.py", line 832, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/home/hoan/VSCode/projects/epochflow/scripts/bench_capacity.py", line 828, in main
+    return cmd_run(a) if a.command == "run" else cmd_aggregate(a)
+           ~~~~~~~^^^
+  File "/home/hoan/VSCode/projects/epochflow/scripts/bench_capacity.py", line 513, in cmd_run
+    result = run_one(a, by_name[name], task, workers, pool)
+  File "/home/hoan/VSCode/projects/epochflow/scripts/bench_capacity.py", line 408, in run_one
+    cluster.close()
+    ~~~~~~~~~~~~~^^
+  File "/home/hoan/VSCode/projects/epochflow/scripts/epochflow_cluster.py", line 119, in close
+    self.psql(f"DROP SCHEMA IF EXISTS {self.schema} CASCADE", dsn=self.base_dsn)
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hoan/VSCode/projects/epochflow/scripts/epochflow_cluster.py", line 155, in psql
+    r = subprocess.run(["psql", dsn or self.dsn, "-X", "-q", "-tA", "-F", "|", "-c", sql],
+                       capture_output=True, text=True, timeout=TIMEOUT_S)
+  File "/home/hoan/miniconda3/lib/python3.13/subprocess.py", line 556, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hoan/miniconda3/lib/python3.13/subprocess.py", line 1222, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hoan/miniconda3/lib/python3.13/subprocess.py", line 2155, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hoan/miniconda3/lib/python3.13/subprocess.py", line 1269, in _check_timeout
+    raise TimeoutExpired(
+    ...<2 lines>...
+            stderr=b''.join(stderr_seq) if stderr_seq else None)
+subprocess.TimeoutExpired: Command '['psql', 'host=127.0.0.1 port=15432 user=epochflow password=*** dbname=epochflow_test', '-X', '-q', '-tA', '-F', '|', '-c', 'DROP SCHEMA IF EXISTS cap_788921_94 CASCADE']' timed out after 30 seconds
+wrote docs/benchmarks/stage-0/e3-ablation/summary.md
+=== E2 2026-12-27T02:29:10-05:00
+80 runs to go
+waiting for a quiet host (1.2 cores busy elsewhere)
+[1/80] rel-persistent payment workers=16 pool=4 rep=4 12.8s throughput=893 exhausted=False violations=0
+[2/80] rel-persistent payment-naive workers=16 pool=4 rep=4 12.8s throughput=895 exhausted=False violations=0
+[3/80] rel-persistent payment workers=1 pool=4 rep=3 11.2s throughput=234 exhausted=False violations=0
+[4/80] rel-persistent payment-naive workers=1 pool=4 rep=3 11.3s throughput=226 exhausted=False violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+[5/80] rel-persistent payment-naive workers=4 pool=4 rep=2 12.6s throughput=824 exhausted=False violations=0
+[6/80] rel-persistent payment workers=4 pool=4 rep=2 11.3s throughput=819 exhausted=False violations=0
+[7/80] rel-persistent payment workers=1 pool=4 rep=2 11.2s throughput=240 exhausted=False violations=0
+[8/80] rel-persistent payment-naive workers=1 pool=4 rep=2 11.3s throughput=223 exhausted=False violations=0
+[9/80] rel-persistent payment workers=64 pool=16 rep=3 22.7s throughput=2355 exhausted=False violations=0
+waiting for a quiet host (1.2 cores busy elsewhere)
+[10/80] rel-persistent payment-naive workers=64 pool=16 rep=3 23.2s throughput=2410 exhausted=False violations=0
+[11/80] rel-persistent payment-naive workers=64 pool=4 rep=3 12.9s throughput=891 exhausted=False violations=0
+[12/80] rel-persistent payment workers=64 pool=4 rep=3 11.4s throughput=882 exhausted=False violations=0
+[13/80] rel-persistent payment-naive workers=1 pool=16 rep=1 11.3s throughput=251 exhausted=False violations=0
+[14/80] rel-persistent payment workers=1 pool=16 rep=1 11.3s throughput=240 exhausted=False violations=0
+[15/80] rel-persistent payment workers=1 pool=16 rep=5 11.2s throughput=236 exhausted=False violations=0
+[16/80] rel-persistent payment-naive workers=1 pool=16 rep=5 11.4s throughput=245 exhausted=False violations=0
+[17/80] rel-persistent payment-naive workers=4 pool=16 rep=3 12.5s throughput=828 exhausted=False violations=0
+[18/80] rel-persistent payment workers=4 pool=16 rep=3 12.6s throughput=838 exhausted=False violations=0
+[19/80] rel-persistent payment-naive workers=16 pool=16 rep=5 22.4s throughput=2161 exhausted=False violations=0
+waiting for a quiet host (1.4 cores busy elsewhere)
+[20/80] rel-persistent payment workers=16 pool=16 rep=5 25.1s throughput=2331 exhausted=False violations=0
+[21/80] rel-persistent payment-naive workers=64 pool=4 rep=5 13.1s throughput=867 exhausted=False violations=0
+[22/80] rel-persistent payment workers=64 pool=4 rep=5 11.4s throughput=837 exhausted=False violations=0
+[23/80] rel-persistent payment-naive workers=16 pool=4 rep=1 12.9s throughput=895 exhausted=False violations=0
+[24/80] rel-persistent payment workers=16 pool=4 rep=1 12.9s throughput=888 exhausted=False violations=0
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+[25/80] rel-persistent payment workers=64 pool=16 rep=4 22.6s throughput=2334 exhausted=False violations=0
+[26/80] rel-persistent payment-naive workers=64 pool=16 rep=4 22.6s throughput=2324 exhausted=False violations=0
+[27/80] rel-persistent payment-naive workers=16 pool=4 rep=2 11.3s throughput=858 exhausted=False violations=0
+[28/80] rel-persistent payment workers=16 pool=4 rep=2 12.9s throughput=903 exhausted=False violations=0
+[29/80] rel-persistent payment-naive workers=16 pool=16 rep=3 21.5s throughput=2228 exhausted=False violations=0
+[30/80] rel-persistent payment workers=16 pool=16 rep=3 11.5s throughput=2211 exhausted=False violations=0
+waiting for a quiet host (1.3 cores busy elsewhere)
+[31/80] rel-persistent payment workers=16 pool=4 rep=3 12.8s throughput=883 exhausted=False violations=0
+[32/80] rel-persistent payment-naive workers=16 pool=4 rep=3 12.8s throughput=884 exhausted=False violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+[33/80] rel-persistent payment-naive workers=4 pool=4 rep=1 12.4s throughput=773 exhausted=False violations=0
+[34/80] rel-persistent payment workers=4 pool=4 rep=1 12.5s throughput=803 exhausted=False violations=0
+[35/80] rel-persistent payment workers=64 pool=4 rep=4 12.9s throughput=873 exhausted=False violations=0
+[36/80] rel-persistent payment-naive workers=64 pool=4 rep=4 11.4s throughput=878 exhausted=False violations=0
+[37/80] rel-persistent payment workers=4 pool=16 rep=4 12.5s throughput=822 exhausted=False violations=0
+[38/80] rel-persistent payment-naive workers=4 pool=16 rep=4 12.5s throughput=803 exhausted=False violations=0
+[39/80] rel-persistent payment-naive workers=64 pool=16 rep=1 21.7s throughput=2246 exhausted=False violations=0
+[40/80] rel-persistent payment workers=64 pool=16 rep=1 11.5s throughput=2282 exhausted=False violations=0
+[41/80] rel-persistent payment workers=64 pool=16 rep=5 21.3s throughput=2200 exhausted=False violations=0
+[42/80] rel-persistent payment-naive workers=64 pool=16 rep=5 22.4s throughput=2339 exhausted=False violations=0
+waiting for a quiet host (1.6 cores busy elsewhere)
+[43/80] rel-persistent payment workers=4 pool=4 rep=5 12.3s throughput=757 exhausted=False violations=0
+[44/80] rel-persistent payment-naive workers=4 pool=4 rep=5 12.5s throughput=792 exhausted=False violations=0
+[45/80] rel-persistent payment workers=16 pool=16 rep=2 19.1s throughput=1879 exhausted=False violations=0
+[46/80] rel-persistent payment-naive workers=16 pool=16 rep=2 20.8s throughput=2171 exhausted=False violations=0
+[47/80] rel-persistent payment-naive workers=4 pool=16 rep=5 12.5s throughput=766 exhausted=False violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+[48/80] rel-persistent payment workers=4 pool=16 rep=5 12.6s throughput=810 exhausted=False violations=0
+[49/80] rel-persistent payment-naive workers=4 pool=4 rep=4 12.5s throughput=786 exhausted=False violations=0
+[50/80] rel-persistent payment workers=4 pool=4 rep=4 12.3s throughput=730 exhausted=False violations=0
+[51/80] rel-persistent payment workers=4 pool=4 rep=3 12.5s throughput=768 exhausted=False violations=0
+[52/80] rel-persistent payment-naive workers=4 pool=4 rep=3 12.5s throughput=796 exhausted=False violations=0
+[53/80] rel-persistent payment workers=1 pool=4 rep=1 11.3s throughput=227 exhausted=False violations=0
+[54/80] rel-persistent payment-naive workers=1 pool=4 rep=1 11.2s throughput=234 exhausted=False violations=0
+[55/80] rel-persistent payment-naive workers=4 pool=16 rep=1 12.4s throughput=790 exhausted=False violations=0
+waiting for a quiet host (1.0 cores busy elsewhere)
+[56/80] rel-persistent payment workers=4 pool=16 rep=1 12.6s throughput=792 exhausted=False violations=0
+[57/80] rel-persistent payment-naive workers=1 pool=4 rep=4 11.3s throughput=209 exhausted=False violations=0
+[58/80] rel-persistent payment workers=1 pool=4 rep=4 11.3s throughput=226 exhausted=False violations=0
+[59/80] rel-persistent payment workers=1 pool=16 rep=2 11.3s throughput=219 exhausted=False violations=0
+[60/80] rel-persistent payment-naive workers=1 pool=16 rep=2 11.2s throughput=218 exhausted=False violations=0
+waiting for a quiet host (1.8 cores busy elsewhere)
+[61/80] rel-persistent payment-naive workers=16 pool=16 rep=1 17.5s throughput=1367 exhausted=False violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (10.5 cores busy elsewhere)

@@ -1,0 +1,1113 @@
+=== E2 2026-12-27T02:58:39-05:00
+19 runs to go
+[1/19] rel-persistent payment workers=16 pool=16 rep=1 11.6s throughput=2134 exhausted=False violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+[2/19] rel-persistent payment-naive workers=16 pool=4 rep=5 11.5s throughput=851 exhausted=False violations=0
+[3/19] rel-persistent payment workers=16 pool=4 rep=5 11.5s throughput=865 exhausted=False violations=0
+[4/19] rel-persistent payment workers=64 pool=4 rep=1 11.6s throughput=823 exhausted=False violations=0
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+[5/19] rel-persistent payment-naive workers=64 pool=4 rep=1 11.5s throughput=821 exhausted=False violations=0
+waiting for a quiet host (1.0 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+[6/19] rel-persistent payment-naive workers=16 pool=16 rep=4 12.0s throughput=1532 exhausted=False violations=0
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+[7/19] rel-persistent payment workers=16 pool=16 rep=4 11.6s throughput=1951 exhausted=False violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+[8/19] rel-persistent payment workers=64 pool=4 rep=2 11.5s throughput=840 exhausted=False violations=0
+[9/19] rel-persistent payment-naive workers=64 pool=4 rep=2 11.5s throughput=860 exhausted=False violations=0
+[10/19] rel-persistent payment workers=1 pool=16 rep=3 11.4s throughput=224 exhausted=False violations=0
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (5.4 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+[11/19] rel-persistent payment-naive workers=1 pool=16 rep=3 11.4s throughput=228 exhausted=False violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+[12/19] rel-persistent payment-naive workers=4 pool=16 rep=2 11.4s throughput=751 exhausted=False violations=0
+[13/19] rel-persistent payment workers=4 pool=16 rep=2 11.5s throughput=796 exhausted=False violations=0
+[14/19] rel-persistent payment workers=1 pool=4 rep=5 11.3s throughput=224 exhausted=False violations=0
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.0 cores busy elsewhere)
+[15/19] rel-persistent payment-naive workers=1 pool=4 rep=5 11.4s throughput=226 exhausted=False violations=0
+waiting for a quiet host (1.0 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+[16/19] rel-persistent payment workers=64 pool=16 rep=2 11.6s throughput=2034 exhausted=False violations=0
+waiting for a quiet host (1.7 cores busy elsewhere)
+[17/19] rel-persistent payment-naive workers=64 pool=16 rep=2 11.6s throughput=2223 exhausted=False violations=0
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+[18/19] rel-persistent payment workers=1 pool=16 rep=4 11.4s throughput=222 exhausted=False violations=0
+[19/19] rel-persistent payment-naive workers=1 pool=16 rep=4 11.4s throughput=175 exhausted=False violations=0
+wrote docs/benchmarks/stage-0/e2-paired/summary.md
+=== E1 2026-12-27T03:19:39-05:00
+13 runs to go
+waiting for a quiet host (2.3 cores busy elsewhere)
+[1/13] rel-persistent echo workers=16 pool=32 rep=2 11.6s throughput=3055 exhausted=False violations=0
+waiting for a quiet host (1.3 cores busy elsewhere)
+[2/13] rel-persistent echo workers=64 pool=32 rep=1 11.7s throughput=4008 exhausted=False violations=0
+waiting for a quiet host (1.2 cores busy elsewhere)
+[3/13] rel-persistent echo workers=16 pool=16 rep=1 11.5s throughput=3163 exhausted=False violations=0
+waiting for a quiet host (1.2 cores busy elsewhere)
+[4/13] rel-persistent echo workers=32 pool=32 rep=1 11.6s throughput=3878 exhausted=False violations=0
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+[5/13] rel-persistent echo workers=32 pool=32 rep=2 11.0s throughput=4148 exhausted=False violations=0
+[6/13] rel-persistent echo workers=64 pool=32 rep=3 11.1s throughput=4139 exhausted=False violations=0
+waiting for a quiet host (1.0 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+[7/13] rel-persistent echo workers=64 pool=16 rep=1 11.6s throughput=3451 exhausted=False violations=0
+[8/13] rel-persistent echo workers=32 pool=16 rep=1 11.7s throughput=3263 exhausted=False violations=0
+waiting for a quiet host (6.6 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+[9/13] rel-persistent echo workers=32 pool=16 rep=2 11.5s throughput=3399 exhausted=False violations=0
+[10/13] rel-persistent echo workers=64 pool=16 rep=3 11.5s throughput=3471 exhausted=False violations=0
+[11/13] rel-persistent echo workers=32 pool=32 rep=3 11.6s throughput=4044 exhausted=False violations=0
+[12/13] rel-persistent echo workers=64 pool=32 rep=2 11.6s throughput=3992 exhausted=False violations=0
+[13/13] rel-persistent echo workers=16 pool=32 rep=3 11.5s throughput=3320 exhausted=False violations=0
+wrote docs/benchmarks/stage-0/e1-capacity/summary.md
+=== E3 2026-12-27T03:27:57-05:00
+28 runs to go
+[1/28] rel-tmpfs echo workers=16 pool=16 rep=1 11.0s throughput=4677 exhausted=False violations=0
+waiting for a quiet host (1.2 cores busy elsewhere)
+[2/28] rel-tmpfs echo workers=16 pool=16 rep=4 10.9s throughput=4583 exhausted=False violations=0
+[3/28] dbg-tmpfs echo workers=16 pool=16 rep=5 11.0s throughput=4415 exhausted=False violations=0
+[4/28] dbg-tmpfs payment workers=16 pool=16 rep=4 11.6s throughput=2722 exhausted=False violations=0
+waiting for a quiet host (1.0 cores busy elsewhere)
+[5/28] dbg-tmpfs echo workers=16 pool=16 rep=4 10.9s throughput=4104 exhausted=False violations=0
+[6/28] rel-tmpfs echo workers=16 pool=16 rep=5 11.0s throughput=4710 exhausted=False violations=0
+[7/28] dbg-tmpfs echo workers=16 pool=16 rep=3 11.0s throughput=4303 exhausted=False violations=0
+waiting for a quiet host (1.4 cores busy elsewhere)
+[8/28] dbg-tmpfs echo workers=16 pool=16 rep=1 10.9s throughput=4366 exhausted=False violations=0
+[9/28] rel-persistent echo workers=16 pool=16 rep=5 11.6s throughput=3373 exhausted=False violations=0
+waiting for a quiet host (1.3 cores busy elsewhere)
+[10/28] rel-tmpfs payment workers=16 pool=16 rep=5 11.6s throughput=2919 exhausted=False violations=0
+[11/28] rel-tmpfs echo workers=16 pool=16 rep=3 11.0s throughput=4677 exhausted=False violations=0
+[12/28] dbg-persistent echo workers=16 pool=16 rep=3 11.5s throughput=3237 exhausted=False violations=0
+[13/28] rel-persistent echo workers=1 pool=16 rep=1 11.3s throughput=374 exhausted=False violations=0
+[14/28] dbg-persistent payment workers=16 pool=16 rep=3 11.6s throughput=2154 exhausted=False violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+[15/28] dbg-persistent payment workers=1 pool=16 rep=5 11.4s throughput=206 exhausted=False violations=0
+[16/28] rel-persistent payment workers=1 pool=16 rep=2 11.3s throughput=241 exhausted=False violations=0
+[17/28] dbg-tmpfs echo workers=1 pool=16 rep=2 11.3s throughput=521 exhausted=False violations=0
+[18/28] rel-persistent echo workers=16 pool=16 rep=2 11.5s throughput=3405 exhausted=False violations=0
+waiting for a quiet host (1.4 cores busy elsewhere)
+[19/28] rel-tmpfs echo workers=1 pool=16 rep=4 11.3s throughput=532 exhausted=False violations=0
+[20/28] dbg-persistent echo workers=1 pool=16 rep=5 11.3s throughput=317 exhausted=False violations=0
+[21/28] dbg-tmpfs echo workers=1 pool=16 rep=1 11.3s throughput=508 exhausted=False violations=0
+[22/28] dbg-persistent payment workers=16 pool=16 rep=4 11.6s throughput=2153 exhausted=False violations=0
+[23/28] dbg-tmpfs payment workers=1 pool=16 rep=2 11.3s throughput=323 exhausted=False violations=0
+[24/28] rel-persistent payment workers=16 pool=16 rep=3 11.6s throughput=2193 exhausted=False violations=0
+[25/28] rel-tmpfs echo workers=16 pool=16 rep=2 11.0s throughput=4678 exhausted=False violations=0
+[26/28] rel-persistent echo workers=1 pool=16 rep=5 11.3s throughput=347 exhausted=False violations=0
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+[27/28] dbg-tmpfs echo workers=16 pool=16 rep=2 10.9s throughput=4422 exhausted=False violations=0
+[28/28] rel-persistent payment workers=16 pool=16 rep=4 11.6s throughput=2254 exhausted=False violations=0
+wrote docs/benchmarks/stage-0/e3-ablation/summary.md
+=== E3-memory 2026-12-27T03:38:58-05:00
+40 runs to go
+[1/40] dbg-memory payment workers=1 pool=None rep=2 20.7s throughput=1854 exhausted=False violations=None
+[2/40] rel-memory echo workers=1 pool=None rep=2 19.0s throughput=3305 exhausted=False violations=None
+[3/40] rel-memory payment workers=16 pool=None rep=1 19.7s throughput=16507 exhausted=False violations=None
+[4/40] rel-memory payment workers=1 pool=None rep=1 19.1s throughput=2422 exhausted=False violations=None
+[5/40] dbg-memory payment workers=16 pool=None rep=4 20.9s throughput=13955 exhausted=False violations=None
+[6/40] dbg-memory echo workers=16 pool=None rep=2 21.3s throughput=20269 exhausted=False violations=None
+[7/40] rel-memory payment workers=1 pool=None rep=3 19.5s throughput=2328 exhausted=False violations=None
+[8/40] rel-memory payment workers=1 pool=None rep=5 19.4s throughput=2428 exhausted=False violations=None
+[9/40] rel-memory payment workers=16 pool=None rep=4 19.6s throughput=16012 exhausted=False violations=None
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+[10/40] dbg-memory payment workers=1 pool=None rep=5 20.5s throughput=1846 exhausted=False violations=None
+[11/40] dbg-memory echo workers=16 pool=None rep=3 21.1s throughput=19748 exhausted=False violations=None
+[12/40] dbg-memory echo workers=1 pool=None rep=1 20.5s throughput=2742 exhausted=False violations=None
+waiting for a quiet host (1.3 cores busy elsewhere)
+[13/40] dbg-memory echo workers=16 pool=None rep=5 21.1s throughput=20606 exhausted=False violations=None
+[14/40] dbg-memory payment workers=1 pool=None rep=1 21.0s throughput=1819 exhausted=False violations=None
+[15/40] dbg-memory payment workers=1 pool=None rep=4 20.6s throughput=1841 exhausted=False violations=None
+[16/40] dbg-memory echo workers=1 pool=None rep=2 20.4s throughput=2406 exhausted=False violations=None
+waiting for a quiet host (1.7 cores busy elsewhere)
+[17/40] rel-memory echo workers=16 pool=None rep=1 20.4s throughput=25190 exhausted=False violations=None
+[18/40] dbg-memory payment workers=16 pool=None rep=2 21.1s throughput=13613 exhausted=False violations=None
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+[19/40] rel-memory echo workers=16 pool=None rep=5 19.9s throughput=23513 exhausted=False violations=None
+waiting for a quiet host (1.1 cores busy elsewhere)
+[20/40] dbg-memory payment workers=16 pool=None rep=3 21.1s throughput=13806 exhausted=False violations=None
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+[21/40] dbg-memory payment workers=16 pool=None rep=5 21.1s throughput=13467 exhausted=False violations=None
+[22/40] rel-memory echo workers=16 pool=None rep=3 22.5s throughput=23658 exhausted=False violations=None
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (4.8 cores busy elsewhere)
+[23/40] dbg-memory echo workers=1 pool=None rep=4 23.0s throughput=2301 exhausted=False violations=None
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (4.3 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+[24/40] rel-memory payment workers=16 pool=None rep=5 19.5s throughput=16340 exhausted=False violations=None
+[25/40] rel-memory payment workers=16 pool=None rep=2 19.8s throughput=15723 exhausted=False violations=None
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (5.9 cores busy elsewhere)
+[26/40] rel-memory echo workers=16 pool=None rep=2 19.8s throughput=21889 exhausted=False violations=None
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (4.3 cores busy elsewhere)
+[27/40] rel-memory echo workers=1 pool=None rep=1 19.1s throughput=3269 exhausted=False violations=None
+waiting for a quiet host (1.0 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (4.8 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+[28/40] rel-memory payment workers=16 pool=None rep=3 20.8s throughput=15939 exhausted=False violations=None
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.0 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+[29/40] rel-memory payment workers=1 pool=None rep=2 19.1s throughput=2341 exhausted=False violations=None
+[30/40] rel-memory echo workers=1 pool=None rep=4 19.6s throughput=3465 exhausted=False violations=None
+[31/40] dbg-memory payment workers=1 pool=None rep=3 20.7s throughput=1680 exhausted=False violations=None
+[32/40] dbg-memory echo workers=1 pool=None rep=3 22.2s throughput=1923 exhausted=False violations=None
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (5.4 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (4.9 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+[33/40] dbg-memory echo workers=16 pool=None rep=1 21.8s throughput=20585 exhausted=False violations=None
+[34/40] dbg-memory echo workers=1 pool=None rep=5 20.6s throughput=2308 exhausted=False violations=None
+waiting for a quiet host (7.0 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.0 cores busy elsewhere)
+[35/40] dbg-memory payment workers=16 pool=None rep=1 22.0s throughput=13619 exhausted=False violations=None
+[36/40] rel-memory payment workers=1 pool=None rep=4 19.5s throughput=2265 exhausted=False violations=None
+waiting for a quiet host (3.6 cores busy elsewhere)
+[37/40] rel-memory echo workers=16 pool=None rep=4 20.1s throughput=23565 exhausted=False violations=None
+waiting for a quiet host (1.2 cores busy elsewhere)
+[38/40] rel-memory echo workers=1 pool=None rep=3 19.9s throughput=3118 exhausted=False violations=None
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (6.4 cores busy elsewhere)
+[39/40] dbg-memory echo workers=16 pool=None rep=4 22.5s throughput=19522 exhausted=False violations=None
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+[40/40] rel-memory echo workers=1 pool=None rep=5 19.5s throughput=3391 exhausted=False violations=None
+wrote docs/benchmarks/stage-0/e3-ablation-memory/summary.md
+=== E4a 2026-12-27T04:15:30-05:00
+24 runs to go
+[1/24] rel-persistent-async echo workers=64 pool=4 rep=1 12.1s throughput=2223 exhausted=False violations=0
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+[2/24] rel-persistent payment workers=64 pool=16 rep=1 11.8s throughput=2227 exhausted=False violations=0
+[3/24] rel-persistent-async payment workers=64 pool=16 rep=1 11.8s throughput=2951 exhausted=False violations=0
+[4/24] rel-persistent-async payment workers=16 pool=4 rep=1 11.9s throughput=1401 exhausted=False violations=0
+[5/24] rel-persistent-async payment workers=64 pool=4 rep=1 11.7s throughput=1304 exhausted=False violations=0
+waiting for a quiet host (3.0 cores busy elsewhere)
+[6/24] rel-persistent-async payment workers=1 pool=4 rep=1 11.6s throughput=312 exhausted=False violations=0
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (6.1 cores busy elsewhere)
+[7/24] rel-persistent payment workers=16 pool=4 rep=1 11.6s throughput=880 exhausted=False violations=0
+waiting for a quiet host (1.0 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+[8/24] rel-persistent echo workers=64 pool=16 rep=1 11.8s throughput=3418 exhausted=False violations=0
+[9/24] rel-persistent payment workers=64 pool=4 rep=1 11.8s throughput=702 exhausted=False violations=0
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+[10/24] rel-persistent echo workers=16 pool=16 rep=1 11.7s throughput=3081 exhausted=False violations=0
+[11/24] rel-persistent echo workers=1 pool=4 rep=1 11.5s throughput=330 exhausted=False violations=0
+waiting for a quiet host (3.3 cores busy elsewhere)
+[12/24] rel-persistent payment workers=16 pool=16 rep=1 11.7s throughput=1910 exhausted=False violations=0
+[13/24] rel-persistent payment workers=1 pool=4 rep=1 11.5s throughput=201 exhausted=False violations=0
+[14/24] rel-persistent-async payment workers=16 pool=16 rep=1 11.8s throughput=2939 exhausted=False violations=0
+[15/24] rel-persistent-async echo workers=16 pool=4 rep=1 11.5s throughput=2353 exhausted=False violations=0
+[16/24] rel-persistent-async echo workers=1 pool=4 rep=1 11.4s throughput=489 exhausted=False violations=0
+[17/24] rel-persistent-async echo workers=64 pool=16 rep=1 11.3s throughput=4395 exhausted=False violations=0
+[18/24] rel-persistent-async echo workers=1 pool=16 rep=1 11.4s throughput=514 exhausted=False violations=0
+[19/24] rel-persistent-async payment workers=1 pool=16 rep=1 11.5s throughput=328 exhausted=False violations=0
+[20/24] rel-persistent payment workers=1 pool=16 rep=1 11.6s throughput=239 exhausted=False violations=0
+[21/24] rel-persistent echo workers=64 pool=4 rep=1 11.6s throughput=1369 exhausted=False violations=0
+[22/24] rel-persistent echo workers=1 pool=16 rep=1 11.5s throughput=359 exhausted=False violations=0
+[23/24] rel-persistent-async echo workers=16 pool=16 rep=1 11.2s throughput=4524 exhausted=False violations=0
+[24/24] rel-persistent echo workers=16 pool=4 rep=1 11.5s throughput=1326 exhausted=False violations=0
+wrote docs/benchmarks/stage-0/e4-diagnostic/summary.md
+=== E4-memory 2026-12-27T04:24:21-05:00
+12 runs to go
+waiting for a quiet host (1.2 cores busy elsewhere)
+[1/12] probe-memory payment workers=1 pool=None rep=1 22.1s throughput=2267 exhausted=False violations=None
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+[2/12] probe-memory payment workers=64 pool=None rep=1 22.5s throughput=10326 exhausted=False violations=None
+[3/12] rel-memory echo workers=1 pool=None rep=1 19.9s throughput=3435 exhausted=False violations=None
+[4/12] probe-memory echo workers=16 pool=None rep=1 22.5s throughput=19153 exhausted=False violations=None
+[5/12] rel-memory payment workers=64 pool=None rep=1 19.8s throughput=14611 exhausted=False violations=None
+[6/12] probe-memory echo workers=1 pool=None rep=1 22.4s throughput=3316 exhausted=False violations=None
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+[7/12] rel-memory payment workers=16 pool=None rep=1 20.0s throughput=15631 exhausted=False violations=None
+[8/12] probe-memory echo workers=64 pool=None rep=1 23.5s throughput=11393 exhausted=False violations=None
+waiting for a quiet host (2.6 cores busy elsewhere)
+[9/12] rel-memory echo workers=64 pool=None rep=1 19.7s throughput=20143 exhausted=False violations=None
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+[10/12] rel-memory payment workers=1 pool=None rep=1 19.4s throughput=2200 exhausted=False violations=None
+[11/12] probe-memory payment workers=16 pool=None rep=1 22.2s throughput=12801 exhausted=False violations=None
+[12/12] rel-memory echo workers=16 pool=None rep=1 19.9s throughput=24718 exhausted=False violations=None
+wrote docs/benchmarks/stage-0/e4-memory/summary.md
+=== E4b 2026-12-27T04:34:56-05:00
+12 runs to go
+[1/12] probe-persistent payment workers=16 pool=16 rep=1 11.8s throughput=2218 exhausted=False violations=0
+[2/12] probe-persistent payment workers=64 pool=16 rep=1 11.8s throughput=2322 exhausted=False violations=0
+[3/12] probe-persistent echo workers=1 pool=4 rep=1 11.5s throughput=363 exhausted=False violations=0
+[4/12] probe-persistent echo workers=64 pool=4 rep=1 11.6s throughput=1339 exhausted=False violations=0
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+[5/12] probe-persistent payment workers=16 pool=4 rep=1 11.8s throughput=807 exhausted=False violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (7.9 cores busy elsewhere)
+waiting for a quiet host (5.3 cores busy elsewhere)
+waiting for a quiet host (9.3 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (7.6 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (7.2 cores busy elsewhere)
+waiting for a quiet host (4.1 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (5.0 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+[6/12] probe-persistent echo workers=16 pool=16 rep=1 12.2s throughput=2517 exhausted=False violations=0
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (11.7 cores busy elsewhere)
+waiting for a quiet host (11.8 cores busy elsewhere)
+waiting for a quiet host (12.9 cores busy elsewhere)
+waiting for a quiet host (13.9 cores busy elsewhere)
+waiting for a quiet host (13.7 cores busy elsewhere)
+waiting for a quiet host (13.4 cores busy elsewhere)
+waiting for a quiet host (13.7 cores busy elsewhere)
+waiting for a quiet host (13.7 cores busy elsewhere)
+waiting for a quiet host (13.5 cores busy elsewhere)
+waiting for a quiet host (13.6 cores busy elsewhere)
+waiting for a quiet host (13.9 cores busy elsewhere)
+waiting for a quiet host (14.2 cores busy elsewhere)
+waiting for a quiet host (13.5 cores busy elsewhere)
+waiting for a quiet host (14.0 cores busy elsewhere)
+waiting for a quiet host (14.3 cores busy elsewhere)
+waiting for a quiet host (14.5 cores busy elsewhere)
+waiting for a quiet host (14.8 cores busy elsewhere)
+waiting for a quiet host (14.2 cores busy elsewhere)
+waiting for a quiet host (14.9 cores busy elsewhere)
+waiting for a quiet host (4.1 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (4.2 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (4.9 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+[7/12] probe-persistent payment workers=1 pool=16 rep=1 12.1s throughput=156 exhausted=False violations=0
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (14.1 cores busy elsewhere)
+waiting for a quiet host (13.8 cores busy elsewhere)
+waiting for a quiet host (13.5 cores busy elsewhere)
+waiting for a quiet host (13.9 cores busy elsewhere)
+waiting for a quiet host (11.3 cores busy elsewhere)
+waiting for a quiet host (12.0 cores busy elsewhere)
+waiting for a quiet host (14.2 cores busy elsewhere)
+waiting for a quiet host (16.1 cores busy elsewhere)
+waiting for a quiet host (14.5 cores busy elsewhere)
+waiting for a quiet host (14.7 cores busy elsewhere)
+waiting for a quiet host (14.6 cores busy elsewhere)
+waiting for a quiet host (14.9 cores busy elsewhere)
+waiting for a quiet host (14.8 cores busy elsewhere)
+waiting for a quiet host (15.0 cores busy elsewhere)
+waiting for a quiet host (15.0 cores busy elsewhere)
+waiting for a quiet host (14.6 cores busy elsewhere)
+waiting for a quiet host (14.8 cores busy elsewhere)
+waiting for a quiet host (15.3 cores busy elsewhere)
+waiting for a quiet host (14.9 cores busy elsewhere)
+waiting for a quiet host (14.8 cores busy elsewhere)
+waiting for a quiet host (13.8 cores busy elsewhere)
+waiting for a quiet host (12.7 cores busy elsewhere)
+waiting for a quiet host (13.8 cores busy elsewhere)
+waiting for a quiet host (13.9 cores busy elsewhere)
+waiting for a quiet host (14.5 cores busy elsewhere)
+waiting for a quiet host (13.7 cores busy elsewhere)
+waiting for a quiet host (14.3 cores busy elsewhere)
+waiting for a quiet host (12.6 cores busy elsewhere)
+waiting for a quiet host (14.2 cores busy elsewhere)
+waiting for a quiet host (14.4 cores busy elsewhere)
+waiting for a quiet host (14.5 cores busy elsewhere)
+waiting for a quiet host (14.9 cores busy elsewhere)
+waiting for a quiet host (14.3 cores busy elsewhere)
+waiting for a quiet host (14.5 cores busy elsewhere)
+waiting for a quiet host (8.4 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+[8/12] probe-persistent echo workers=64 pool=16 rep=1 13.2s throughput=3109 exhausted=False violations=0
+waiting for a quiet host (2.4 cores busy elsewhere)
+[9/12] probe-persistent echo workers=16 pool=4 rep=1 11.8s throughput=1081 exhausted=False violations=0
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (4.2 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (4.7 cores busy elsewhere)
+waiting for a quiet host (11.4 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (14.5 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+[10/12] probe-persistent payment workers=1 pool=4 rep=1 13.2s throughput=116 exhausted=False violations=0
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (1.0 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (7.7 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (8.4 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (6.3 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (4.1 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (4.8 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+[11/12] probe-persistent payment workers=64 pool=4 rep=1 13.1s throughput=731 exhausted=False violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+[12/12] probe-persistent echo workers=1 pool=16 rep=1 11.6s throughput=283 exhausted=False violations=0
+wrote docs/benchmarks/stage-0/e4-pollers/summary.md
+=== round-trip 2026-12-27T05:36:10-05:00
+=== E5 2026-12-27T05:36:52-05:00
+200 runs to go
+[1/200] seed=1 workers=1 jobs=200 mode=epochflow 41.8s throughput=5.1 duplicates=0 violations=0
+[2/200] seed=1 workers=1 jobs=200 mode=naive 41.7s throughput=5.0 duplicates=15 violations=0
+[3/200] seed=1 workers=3 jobs=200 mode=epochflow 10.0s throughput=25.8 duplicates=0 violations=0
+[4/200] seed=1 workers=3 jobs=200 mode=naive 9.7s throughput=27.0 duplicates=5 violations=0
+[5/200] seed=1 workers=3 jobs=1000 mode=epochflow 36.7s throughput=29.0 duplicates=0 violations=0
+[6/200] seed=1 workers=3 jobs=1000 mode=naive 37.2s throughput=28.7 duplicates=25 violations=0
+[7/200] seed=1 workers=6 jobs=200 mode=epochflow 5.2s throughput=69.7 duplicates=0 violations=0
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+[8/200] seed=1 workers=6 jobs=200 mode=naive 5.1s throughput=72.6 duplicates=2 violations=0
+[9/200] seed=1 workers=6 jobs=1000 mode=epochflow 16.6s throughput=70.0 duplicates=0 violations=0
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (5.3 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+[10/200] seed=1 workers=6 jobs=1000 mode=naive 16.6s throughput=69.9 duplicates=9 violations=0
+[11/200] seed=2 workers=1 jobs=200 mode=epochflow 74.8s throughput=2.8 duplicates=0 violations=0
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+[12/200] seed=2 workers=1 jobs=200 mode=naive 74.9s throughput=2.8 duplicates=15 violations=0
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+[13/200] seed=2 workers=3 jobs=200 mode=epochflow 11.1s throughput=22.7 duplicates=0 violations=0
+[14/200] seed=2 workers=3 jobs=200 mode=naive 11.0s throughput=23.0 duplicates=3 violations=0
+[15/200] seed=2 workers=3 jobs=1000 mode=epochflow 41.4s throughput=25.6 duplicates=0 violations=0
+waiting for a quiet host (1.0 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+[16/200] seed=2 workers=3 jobs=1000 mode=naive 41.1s throughput=25.7 duplicates=19 violations=0
+[17/200] seed=2 workers=6 jobs=200 mode=epochflow 6.2s throughput=51.3 duplicates=0 violations=0
+[18/200] seed=2 workers=6 jobs=200 mode=naive 6.8s throughput=45.0 duplicates=1 violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (5.5 cores busy elsewhere)
+[19/200] seed=2 workers=6 jobs=1000 mode=epochflow 19.8s throughput=57.3 duplicates=0 violations=0
+[20/200] seed=2 workers=6 jobs=1000 mode=naive 19.7s throughput=57.6 duplicates=8 violations=0
+[21/200] seed=3 workers=1 jobs=200 mode=epochflow 52.1s throughput=4.0 duplicates=0 violations=0
+[22/200] seed=3 workers=1 jobs=200 mode=naive 52.0s throughput=4.0 duplicates=13 violations=0
+[23/200] seed=3 workers=3 jobs=200 mode=epochflow 9.8s throughput=26.5 duplicates=0 violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+[24/200] seed=3 workers=3 jobs=200 mode=naive 9.8s throughput=26.6 duplicates=7 violations=0
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+[25/200] seed=3 workers=3 jobs=1000 mode=epochflow 37.8s throughput=28.2 duplicates=0 violations=0
+[26/200] seed=3 workers=3 jobs=1000 mode=naive 38.7s throughput=27.5 duplicates=29 violations=0
+[27/200] seed=3 workers=6 jobs=200 mode=epochflow 5.4s throughput=64.5 duplicates=0 violations=0
+waiting for a quiet host (1.2 cores busy elsewhere)
+[28/200] seed=3 workers=6 jobs=200 mode=naive 5.3s throughput=66.4 duplicates=1 violations=0
+[29/200] seed=3 workers=6 jobs=1000 mode=epochflow 18.0s throughput=63.5 duplicates=0 violations=0
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+[30/200] seed=3 workers=6 jobs=1000 mode=naive 18.2s throughput=63.2 duplicates=14 violations=0
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (5.0 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (4.9 cores busy elsewhere)
+waiting for a quiet host (4.3 cores busy elsewhere)
+waiting for a quiet host (4.3 cores busy elsewhere)
+waiting for a quiet host (5.2 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (6.0 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+[31/200] seed=4 workers=1 jobs=200 mode=epochflow 55.1s throughput=3.8 duplicates=0 violations=0
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+[32/200] seed=4 workers=1 jobs=200 mode=naive 54.5s throughput=3.8 duplicates=19 violations=0
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.0 cores busy elsewhere)
+waiting for a quiet host (1.0 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (4.7 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+[33/200] seed=4 workers=3 jobs=200 mode=epochflow 13.3s throughput=18.2 duplicates=0 violations=0
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (5.3 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+[34/200] seed=4 workers=3 jobs=200 mode=naive 16.2s throughput=15.4 duplicates=2 violations=0
+waiting for a quiet host (1.3 cores busy elsewhere)
+[35/200] seed=4 workers=3 jobs=1000 mode=epochflow 41.4s throughput=25.6 duplicates=0 violations=0
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+[36/200] seed=4 workers=3 jobs=1000 mode=naive 39.6s throughput=26.9 duplicates=15 violations=0
+[37/200] seed=4 workers=6 jobs=200 mode=epochflow 5.3s throughput=66.5 duplicates=0 violations=0
+waiting for a quiet host (1.8 cores busy elsewhere)
+[38/200] seed=4 workers=6 jobs=200 mode=naive 5.3s throughput=66.8 duplicates=4 violations=0
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.0 cores busy elsewhere)
+[39/200] seed=4 workers=6 jobs=1000 mode=epochflow 19.1s throughput=59.6 duplicates=0 violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+[40/200] seed=4 workers=6 jobs=1000 mode=naive 19.9s throughput=56.8 duplicates=15 violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+[41/200] seed=5 workers=1 jobs=200 mode=epochflow 52.0s throughput=4.0 duplicates=0 violations=0
+[42/200] seed=5 workers=1 jobs=200 mode=naive 52.2s throughput=4.0 duplicates=16 violations=0
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+[43/200] seed=5 workers=3 jobs=200 mode=epochflow 9.4s throughput=28.4 duplicates=0 violations=0
+[44/200] seed=5 workers=3 jobs=200 mode=naive 9.2s throughput=29.0 duplicates=5 violations=0
+[45/200] seed=5 workers=3 jobs=1000 mode=epochflow 38.8s throughput=27.4 duplicates=0 violations=0
+[46/200] seed=5 workers=3 jobs=1000 mode=naive 39.7s throughput=26.7 duplicates=20 violations=0
+waiting for a quiet host (1.6 cores busy elsewhere)
+[47/200] seed=5 workers=6 jobs=200 mode=epochflow 6.2s throughput=51.5 duplicates=0 violations=0
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+[48/200] seed=5 workers=6 jobs=200 mode=naive 6.3s throughput=51.2 duplicates=2 violations=0
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+[49/200] seed=5 workers=6 jobs=1000 mode=epochflow 17.2s throughput=67.0 duplicates=0 violations=0
+[50/200] seed=5 workers=6 jobs=1000 mode=naive 17.1s throughput=67.6 duplicates=6 violations=0
+[51/200] seed=6 workers=1 jobs=200 mode=epochflow 73.3s throughput=2.8 duplicates=0 violations=0
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+[52/200] seed=6 workers=1 jobs=200 mode=naive 75.4s throughput=2.7 duplicates=17 violations=0
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+[53/200] seed=6 workers=3 jobs=200 mode=epochflow 9.6s throughput=27.2 duplicates=0 violations=0
+[54/200] seed=6 workers=3 jobs=200 mode=naive 9.7s throughput=27.1 duplicates=7 violations=0
+[55/200] seed=6 workers=3 jobs=1000 mode=epochflow 40.4s throughput=26.2 duplicates=0 violations=0
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+[56/200] seed=6 workers=3 jobs=1000 mode=naive 41.4s throughput=25.6 duplicates=26 violations=0
+[57/200] seed=6 workers=6 jobs=200 mode=epochflow 5.5s throughput=62.4 duplicates=0 violations=0
+[58/200] seed=6 workers=6 jobs=200 mode=naive 5.9s throughput=55.4 duplicates=3 violations=0
+[59/200] seed=6 workers=6 jobs=1000 mode=epochflow 16.3s throughput=71.3 duplicates=0 violations=0
+[60/200] seed=6 workers=6 jobs=1000 mode=naive 16.8s throughput=68.8 duplicates=9 violations=0
+[61/200] seed=7 workers=1 jobs=200 mode=epochflow 45.2s throughput=4.7 duplicates=0 violations=0
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+[62/200] seed=7 workers=1 jobs=200 mode=naive 43.5s throughput=4.9 duplicates=14 violations=0
+[63/200] seed=7 workers=3 jobs=200 mode=epochflow 9.2s throughput=29.0 duplicates=0 violations=0
+waiting for a quiet host (1.8 cores busy elsewhere)
+[64/200] seed=7 workers=3 jobs=200 mode=naive 9.3s throughput=28.8 duplicates=6 violations=0
+waiting for a quiet host (3.5 cores busy elsewhere)
+[65/200] seed=7 workers=3 jobs=1000 mode=epochflow 37.6s throughput=28.3 duplicates=0 violations=0
+waiting for a quiet host (1.9 cores busy elsewhere)
+[66/200] seed=7 workers=3 jobs=1000 mode=naive 37.0s throughput=29.1 duplicates=17 violations=0
+[67/200] seed=7 workers=6 jobs=200 mode=epochflow 5.6s throughput=61.2 duplicates=0 violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+[68/200] seed=7 workers=6 jobs=200 mode=naive 5.7s throughput=59.6 duplicates=1 violations=0
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+[69/200] seed=7 workers=6 jobs=1000 mode=epochflow 16.9s throughput=68.4 duplicates=0 violations=0
+waiting for a quiet host (1.2 cores busy elsewhere)
+[70/200] seed=7 workers=6 jobs=1000 mode=naive 17.0s throughput=67.9 duplicates=10 violations=0
+[71/200] seed=8 workers=1 jobs=200 mode=epochflow 55.4s throughput=3.8 duplicates=0 violations=0
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (5.0 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (5.2 cores busy elsewhere)
+waiting for a quiet host (6.2 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (6.3 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+[72/200] seed=8 workers=1 jobs=200 mode=naive 55.2s throughput=3.8 duplicates=16 violations=0
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+[73/200] seed=8 workers=3 jobs=200 mode=epochflow 8.5s throughput=32.1 duplicates=0 violations=0
+[74/200] seed=8 workers=3 jobs=200 mode=naive 8.6s throughput=31.8 duplicates=3 violations=0
+waiting for a quiet host (1.0 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+[75/200] seed=8 workers=3 jobs=1000 mode=epochflow 45.8s throughput=23.0 duplicates=0 violations=0
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+[76/200] seed=8 workers=3 jobs=1000 mode=naive 45.1s throughput=23.4 duplicates=24 violations=0
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+[77/200] seed=8 workers=6 jobs=200 mode=epochflow 5.5s throughput=64.6 duplicates=0 violations=0
+[78/200] seed=8 workers=6 jobs=200 mode=naive 5.2s throughput=68.5 duplicates=2 violations=0
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+[79/200] seed=8 workers=6 jobs=1000 mode=epochflow 17.0s throughput=68.1 duplicates=0 violations=0
+waiting for a quiet host (1.0 cores busy elsewhere)
+[80/200] seed=8 workers=6 jobs=1000 mode=naive 16.2s throughput=72.1 duplicates=12 violations=0
+[81/200] seed=9 workers=1 jobs=200 mode=epochflow 34.0s throughput=6.3 duplicates=0 violations=0
+[82/200] seed=9 workers=1 jobs=200 mode=naive 34.0s throughput=6.3 duplicates=11 violations=0
+[83/200] seed=9 workers=3 jobs=200 mode=epochflow 11.5s throughput=21.6 duplicates=0 violations=0
+[84/200] seed=9 workers=3 jobs=200 mode=naive 11.5s throughput=21.6 duplicates=6 violations=0
+[85/200] seed=9 workers=3 jobs=1000 mode=epochflow 36.5s throughput=29.3 duplicates=0 violations=0
+[86/200] seed=9 workers=3 jobs=1000 mode=naive 38.0s throughput=28.0 duplicates=24 violations=0
+[87/200] seed=9 workers=6 jobs=200 mode=epochflow 5.4s throughput=62.5 duplicates=0 violations=0
+[88/200] seed=9 workers=6 jobs=200 mode=naive 6.3s throughput=49.9 duplicates=2 violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+[89/200] seed=9 workers=6 jobs=1000 mode=epochflow 17.6s throughput=65.4 duplicates=0 violations=0
+[90/200] seed=9 workers=6 jobs=1000 mode=naive 17.1s throughput=67.7 duplicates=8 violations=0
+[91/200] seed=10 workers=1 jobs=200 mode=epochflow 37.8s throughput=5.6 duplicates=0 violations=0
+[92/200] seed=10 workers=1 jobs=200 mode=naive 37.9s throughput=5.6 duplicates=13 violations=0
+[93/200] seed=10 workers=3 jobs=200 mode=epochflow 10.0s throughput=25.8 duplicates=0 violations=0
+[94/200] seed=10 workers=3 jobs=200 mode=naive 10.2s throughput=25.6 duplicates=3 violations=0
+[95/200] seed=10 workers=3 jobs=1000 mode=epochflow 38.4s throughput=27.7 duplicates=0 violations=0
+[96/200] seed=10 workers=3 jobs=1000 mode=naive 38.7s throughput=27.5 duplicates=25 violations=0
+[97/200] seed=10 workers=6 jobs=200 mode=epochflow 5.4s throughput=64.3 duplicates=0 violations=0
+[98/200] seed=10 workers=6 jobs=200 mode=naive 5.7s throughput=58.7 duplicates=2 violations=0
+[99/200] seed=10 workers=6 jobs=1000 mode=epochflow 16.2s throughput=71.9 duplicates=0 violations=0
+[100/200] seed=10 workers=6 jobs=1000 mode=naive 16.0s throughput=73.1 duplicates=12 violations=0
+[101/200] seed=11 workers=1 jobs=200 mode=epochflow 40.5s throughput=5.2 duplicates=0 violations=0
+[102/200] seed=11 workers=1 jobs=200 mode=naive 40.6s throughput=5.2 duplicates=13 violations=0
+[103/200] seed=11 workers=3 jobs=200 mode=epochflow 10.3s throughput=24.9 duplicates=0 violations=0
+[104/200] seed=11 workers=3 jobs=200 mode=naive 10.6s throughput=24.0 duplicates=4 violations=0
+[105/200] seed=11 workers=3 jobs=1000 mode=epochflow 37.5s throughput=28.4 duplicates=0 violations=0
+[106/200] seed=11 workers=3 jobs=1000 mode=naive 36.6s throughput=29.2 duplicates=22 violations=0
+[107/200] seed=11 workers=6 jobs=200 mode=epochflow 5.9s throughput=56.2 duplicates=0 violations=0
+waiting for a quiet host (7.8 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+[108/200] seed=11 workers=6 jobs=200 mode=naive 5.5s throughput=62.1 duplicates=1 violations=0
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (4.2 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+[109/200] seed=11 workers=6 jobs=1000 mode=epochflow 16.5s throughput=70.5 duplicates=0 violations=0
+waiting for a quiet host (5.2 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (4.2 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (4.9 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (1.0 cores busy elsewhere)
+[110/200] seed=11 workers=6 jobs=1000 mode=naive 15.6s throughput=75.5 duplicates=6 violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+[111/200] seed=12 workers=1 jobs=200 mode=epochflow 51.3s throughput=4.1 duplicates=0 violations=0
+[112/200] seed=12 workers=1 jobs=200 mode=naive 47.2s throughput=4.4 duplicates=10 violations=0
+waiting for a quiet host (1.3 cores busy elsewhere)
+[113/200] seed=12 workers=3 jobs=200 mode=epochflow 10.8s throughput=23.7 duplicates=0 violations=0
+[114/200] seed=12 workers=3 jobs=200 mode=naive 10.7s throughput=23.7 duplicates=3 violations=0
+waiting for a quiet host (1.5 cores busy elsewhere)
+[115/200] seed=12 workers=3 jobs=1000 mode=epochflow 39.4s throughput=27.0 duplicates=0 violations=0
+[116/200] seed=12 workers=3 jobs=1000 mode=naive 39.2s throughput=27.1 duplicates=19 violations=0
+[117/200] seed=12 workers=6 jobs=200 mode=epochflow 5.6s throughput=61.6 duplicates=0 violations=0
+[118/200] seed=12 workers=6 jobs=200 mode=naive 5.5s throughput=60.7 duplicates=3 violations=0
+[119/200] seed=12 workers=6 jobs=1000 mode=epochflow 17.5s throughput=65.7 duplicates=0 violations=0
+[120/200] seed=12 workers=6 jobs=1000 mode=naive 17.6s throughput=65.2 duplicates=4 violations=0
+waiting for a quiet host (1.7 cores busy elsewhere)
+[121/200] seed=13 workers=1 jobs=200 mode=epochflow 39.7s throughput=5.4 duplicates=0 violations=0
+[122/200] seed=13 workers=1 jobs=200 mode=naive 39.6s throughput=5.4 duplicates=14 violations=0
+[123/200] seed=13 workers=3 jobs=200 mode=epochflow 8.3s throughput=33.9 duplicates=0 violations=0
+waiting for a quiet host (1.7 cores busy elsewhere)
+[124/200] seed=13 workers=3 jobs=200 mode=naive 8.3s throughput=33.2 duplicates=3 violations=0
+[125/200] seed=13 workers=3 jobs=1000 mode=epochflow 34.6s throughput=30.9 duplicates=0 violations=0
+waiting for a quiet host (1.8 cores busy elsewhere)
+[126/200] seed=13 workers=3 jobs=1000 mode=naive 34.5s throughput=31.1 duplicates=16 violations=0
+[127/200] seed=13 workers=6 jobs=200 mode=epochflow 5.8s throughput=57.0 duplicates=0 violations=0
+[128/200] seed=13 workers=6 jobs=200 mode=naive 5.6s throughput=60.3 duplicates=2 violations=0
+[129/200] seed=13 workers=6 jobs=1000 mode=epochflow 15.8s throughput=74.2 duplicates=0 violations=0
+[130/200] seed=13 workers=6 jobs=1000 mode=naive 16.1s throughput=72.5 duplicates=12 violations=0
+[131/200] seed=14 workers=1 jobs=200 mode=epochflow 62.4s throughput=3.3 duplicates=0 violations=0
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+[132/200] seed=14 workers=1 jobs=200 mode=naive 62.0s throughput=3.3 duplicates=17 violations=0
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+[133/200] seed=14 workers=3 jobs=200 mode=epochflow 8.7s throughput=31.1 duplicates=0 violations=0
+[134/200] seed=14 workers=3 jobs=200 mode=naive 8.7s throughput=31.1 duplicates=5 violations=0
+[135/200] seed=14 workers=3 jobs=1000 mode=epochflow 35.1s throughput=30.5 duplicates=0 violations=0
+[136/200] seed=14 workers=3 jobs=1000 mode=naive 35.0s throughput=30.6 duplicates=28 violations=0
+[137/200] seed=14 workers=6 jobs=200 mode=epochflow 5.7s throughput=58.9 duplicates=0 violations=0
+[138/200] seed=14 workers=6 jobs=200 mode=naive 5.7s throughput=58.9 duplicates=2 violations=0
+waiting for a quiet host (1.5 cores busy elsewhere)
+[139/200] seed=14 workers=6 jobs=1000 mode=epochflow 15.4s throughput=76.3 duplicates=0 violations=0
+[140/200] seed=14 workers=6 jobs=1000 mode=naive 15.5s throughput=75.5 duplicates=11 violations=0
+[141/200] seed=15 workers=1 jobs=200 mode=epochflow 47.4s throughput=4.4 duplicates=0 violations=0
+[142/200] seed=15 workers=1 jobs=200 mode=naive 47.4s throughput=4.4 duplicates=16 violations=0
+[143/200] seed=15 workers=3 jobs=200 mode=epochflow 10.4s throughput=24.8 duplicates=0 violations=0
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+[144/200] seed=15 workers=3 jobs=200 mode=naive 10.4s throughput=24.7 duplicates=6 violations=0
+[145/200] seed=15 workers=3 jobs=1000 mode=epochflow 40.4s throughput=26.3 duplicates=0 violations=0
+[146/200] seed=15 workers=3 jobs=1000 mode=naive 41.1s throughput=25.8 duplicates=19 violations=0
+[147/200] seed=15 workers=6 jobs=200 mode=epochflow 5.3s throughput=65.2 duplicates=0 violations=0
+[148/200] seed=15 workers=6 jobs=200 mode=naive 5.4s throughput=64.6 duplicates=3 violations=0
+[149/200] seed=15 workers=6 jobs=1000 mode=epochflow 16.2s throughput=72.0 duplicates=0 violations=0
+[150/200] seed=15 workers=6 jobs=1000 mode=naive 16.4s throughput=70.8 duplicates=5 violations=0
+[151/200] seed=16 workers=1 jobs=200 mode=epochflow 49.5s throughput=4.2 duplicates=0 violations=0
+[152/200] seed=16 workers=1 jobs=200 mode=naive 49.4s throughput=4.2 duplicates=14 violations=0
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (4.7 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+[153/200] seed=16 workers=3 jobs=200 mode=epochflow 8.4s throughput=32.6 duplicates=0 violations=0
+[154/200] seed=16 workers=3 jobs=200 mode=naive 8.4s throughput=32.6 duplicates=3 violations=0
+[155/200] seed=16 workers=3 jobs=1000 mode=epochflow 33.8s throughput=31.7 duplicates=0 violations=0
+[156/200] seed=16 workers=3 jobs=1000 mode=naive 34.0s throughput=31.6 duplicates=20 violations=0
+[157/200] seed=16 workers=6 jobs=200 mode=epochflow 5.3s throughput=67.0 duplicates=0 violations=0
+[158/200] seed=16 workers=6 jobs=200 mode=naive 5.3s throughput=66.7 duplicates=2 violations=0
+[159/200] seed=16 workers=6 jobs=1000 mode=epochflow 15.9s throughput=73.0 duplicates=0 violations=0
+[160/200] seed=16 workers=6 jobs=1000 mode=naive 15.9s throughput=73.5 duplicates=11 violations=0
+[161/200] seed=17 workers=1 jobs=200 mode=epochflow 47.7s throughput=4.4 duplicates=0 violations=0
+[162/200] seed=17 workers=1 jobs=200 mode=naive 47.8s throughput=4.4 duplicates=12 violations=0
+[163/200] seed=17 workers=3 jobs=200 mode=epochflow 11.2s throughput=22.3 duplicates=0 violations=0
+[164/200] seed=17 workers=3 jobs=200 mode=naive 11.2s throughput=22.3 duplicates=5 violations=0
+waiting for a quiet host (1.8 cores busy elsewhere)
+[165/200] seed=17 workers=3 jobs=1000 mode=epochflow 36.4s throughput=29.4 duplicates=0 violations=0
+[166/200] seed=17 workers=3 jobs=1000 mode=naive 36.1s throughput=29.6 duplicates=20 violations=0
+[167/200] seed=17 workers=6 jobs=200 mode=epochflow 5.5s throughput=62.7 duplicates=0 violations=0
+[168/200] seed=17 workers=6 jobs=200 mode=naive 5.3s throughput=64.3 duplicates=3 violations=0
+[169/200] seed=17 workers=6 jobs=1000 mode=epochflow 18.6s throughput=61.2 duplicates=0 violations=0
+[170/200] seed=17 workers=6 jobs=1000 mode=naive 18.2s throughput=62.8 duplicates=10 violations=0
+[171/200] seed=18 workers=1 jobs=200 mode=epochflow 68.9s throughput=3.0 duplicates=0 violations=0
+[172/200] seed=18 workers=1 jobs=200 mode=naive 68.7s throughput=3.0 duplicates=18 violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+[173/200] seed=18 workers=3 jobs=200 mode=epochflow 10.1s throughput=25.6 duplicates=0 violations=0
+[174/200] seed=18 workers=3 jobs=200 mode=naive 10.5s throughput=24.4 duplicates=7 violations=0
+[175/200] seed=18 workers=3 jobs=1000 mode=epochflow 40.9s throughput=25.9 duplicates=0 violations=0
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (4.3 cores busy elsewhere)
+waiting for a quiet host (4.3 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (5.0 cores busy elsewhere)
+waiting for a quiet host (5.5 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+[176/200] seed=18 workers=3 jobs=1000 mode=naive 40.1s throughput=26.5 duplicates=24 violations=0
+waiting for a quiet host (1.1 cores busy elsewhere)
+[177/200] seed=18 workers=6 jobs=200 mode=epochflow 5.9s throughput=55.8 duplicates=0 violations=0
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+[178/200] seed=18 workers=6 jobs=200 mode=naive 5.9s throughput=55.5 duplicates=3 violations=0
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+[179/200] seed=18 workers=6 jobs=1000 mode=epochflow 17.7s throughput=64.8 duplicates=0 violations=0
+waiting for a quiet host (1.7 cores busy elsewhere)
+[180/200] seed=18 workers=6 jobs=1000 mode=naive 17.2s throughput=66.9 duplicates=10 violations=0
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.0 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+[181/200] seed=19 workers=1 jobs=200 mode=epochflow 46.8s throughput=4.5 duplicates=0 violations=0
+[182/200] seed=19 workers=1 jobs=200 mode=naive 46.7s throughput=4.5 duplicates=12 violations=0
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+[183/200] seed=19 workers=3 jobs=200 mode=epochflow 10.1s throughput=25.5 duplicates=0 violations=0
+waiting for a quiet host (2.0 cores busy elsewhere)
+[184/200] seed=19 workers=3 jobs=200 mode=naive 10.0s throughput=25.8 duplicates=3 violations=0
+waiting for a quiet host (1.6 cores busy elsewhere)
+[185/200] seed=19 workers=3 jobs=1000 mode=epochflow 37.2s throughput=28.6 duplicates=0 violations=0
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+[186/200] seed=19 workers=3 jobs=1000 mode=naive 34.8s throughput=30.8 duplicates=17 violations=0
+[187/200] seed=19 workers=6 jobs=200 mode=epochflow 6.8s throughput=44.4 duplicates=0 violations=0
+[188/200] seed=19 workers=6 jobs=200 mode=naive 5.8s throughput=57.2 duplicates=3 violations=0
+[189/200] seed=19 workers=6 jobs=1000 mode=epochflow 17.1s throughput=67.5 duplicates=0 violations=0
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+[190/200] seed=19 workers=6 jobs=1000 mode=naive 16.0s throughput=72.9 duplicates=9 violations=0
+[191/200] seed=20 workers=1 jobs=200 mode=epochflow 50.4s throughput=4.2 duplicates=0 violations=0
+[192/200] seed=20 workers=1 jobs=200 mode=naive 50.4s throughput=4.2 duplicates=17 violations=0
+[193/200] seed=20 workers=3 jobs=200 mode=epochflow 9.2s throughput=29.1 duplicates=0 violations=0
+[194/200] seed=20 workers=3 jobs=200 mode=naive 9.1s throughput=29.3 duplicates=1 violations=0
+[195/200] seed=20 workers=3 jobs=1000 mode=epochflow 37.9s throughput=28.1 duplicates=0 violations=0
+[196/200] seed=20 workers=3 jobs=1000 mode=naive 37.7s throughput=28.2 duplicates=19 violations=0
+[197/200] seed=20 workers=6 jobs=200 mode=epochflow 6.0s throughput=54.1 duplicates=0 violations=0
+[198/200] seed=20 workers=6 jobs=200 mode=naive 6.0s throughput=54.2 duplicates=1 violations=0
+[199/200] seed=20 workers=6 jobs=1000 mode=epochflow 17.1s throughput=67.7 duplicates=0 violations=0
+[200/200] seed=20 workers=6 jobs=1000 mode=naive 17.1s throughput=67.9 duplicates=6 violations=0
+wrote docs/benchmarks/stage-0/e5-chaos/summary.md
+=== DONE 2026-12-27T08:38:19-05:00
