@@ -3,7 +3,7 @@
 ## Purpose
 
 Describes EpochFlow's components and their data and control flows. This page
-tracks what exists; planned parts are marked as such.
+tracks what exists; planned parts (Phase B) are marked as such.
 
 ## Context and terminology
 
@@ -25,29 +25,35 @@ whose side effects are deduplicated (owned ledger) or guarded against blind
 repetition (external provider). The in-process `LocalRunner` remains for tests
 and runs the same `Worker` code.
 
-Of Phase A, the coordinator side of checkpointing exists: with `--blob-dir` it
-owns an artifact directory (one coordinator per schema, I11) and records
-`CommitCheckpoint` after checking the blob (I10, [protocol](protocol.md)).
-Workers with `--blob-dir` save checkpoints of `task=train`
-and resume from them ([data flow](#checkpoint-save-and-resume)). The Compose
-deployment shares the directory as a named volume
-([operations](operations.md#docker-compose)). The coordinator also collects unreferenced
-blobs behind a gate that commits hold shared
-([operations](operations.md#artifact-garbage-collection)).
+**Phase A (checkpoints and resumable execution) is implemented.** With
+`--blob-dir`, workers save content-addressed checkpoints of `task=train` to a
+shared directory and record them with the generation-fenced `CommitCheckpoint`;
+a later attempt resumes from the newest valid one
+([data flow](#checkpoint-save-and-resume)). The coordinator owns the directory
+(one per schema, advisory lock, I11), checks a blob before recording it (I10,
+[protocol](protocol.md#checkpoints)), and collects unreferenced blobs behind a
+gate that commits hold shared
+([operations](operations.md#artifact-garbage-collection)). `--stall-limit`
+bounds attempts that make no checkpoint progress (I12). The Compose deployment
+shares the directory as a named volume
+([operations](operations.md#docker-compose)). Phase B (process isolation) is
+[proposed](#planned-evolution-phase-b-proposed-not-implemented).
 
 ### Diagram walkthrough
 
-Read the maps in order: **system A–E → job #42 → component internals →
+Read the maps in order: **system A–F → job #42 → component internals →
 failure and effect paths**. Letters in the detailed diagrams refer to the
 components in the system map; the job example spells out their names.
 
-### 1. System map: A–E
+### 1. System map: A–F
 
-![Distributed deployment: CLI, coordinator, workers, PostgreSQL, simulated provider](diagrams/architecture.svg)
+![Distributed deployment: CLI, coordinator, workers, PostgreSQL, simulated provider, artifact directory](diagrams/architecture.svg)
 
 The arrows describe communication, not a chronological sequence. Workers poll
 the coordinator independently; the coordinator does not push assignments.
 The provider is a file-backed simulator, not a network payment integration.
+F, the artifact directory, is used only with `--blob-dir`. Colours mark what
+Phase A changed ([legend](diagrams/README.md)).
 
 ### 2. A–D: follow job #42
 
@@ -60,10 +66,13 @@ generation appear in the component and recovery diagrams below.
 
 - **Coordinator:** `CoordinatorService` makes one atomic `JobStore` call per
   RPC; the `Reclaimer` returns expired leases to `PENDING`. Without `--dsn` it
-  uses `InMemoryJobStore` instead of PostgreSQL.
+  uses `InMemoryJobStore` instead of PostgreSQL. With `--blob-dir` it also
+  holds the schema's artifact lock and runs the `BlobGc` thread.
 - **Worker:** a `Worker` over `CoordinatorClient` (a `WorkSource`); its
   `LeaseKeeper` thread renews every lease/3, the task gets a `lease_lost`
   token, and reports carry the generation and are retried if the ack is lost.
+  With `--blob-dir`, a `train` task reads and writes checkpoint blobs through
+  `FsBlobStore`.
 - gRPC is plaintext (see Trade-offs).
 
 The store makes every change atomically and enforces fencing; the coordinator
@@ -240,22 +249,29 @@ See [invariants.md](invariants.md).
 - `LocalRunner::Stop` and worker shutdown wait for the in-flight job; a task
   that ignores its stop token can delay shutdown indefinitely.
 
-## Planned evolution (proposed, not implemented)
+## Phase A: checkpoints and resumable execution (implemented)
 
-The diagrams show the complete phases; apart from the parts of Phase A listed
-under Design, nothing in this section exists in the code yet. The starting point, with the limitations the two phases
-address, is [evolution-0-current](diagrams/evolution-0-current.svg). Colour and
-dash conventions: [diagrams/README.md](diagrams/README.md).
-
-### Phase A: checkpoints and resumable execution
-
-Workers save content-addressed checkpoints to a shared volume and commit them
+Workers save content-addressed checkpoints to a shared directory and commit them
 under the generation fence, so a later attempt resumes instead of restarting.
+The fault experiment passed all of its 300 runs
+([E-A4](benchmarks/phase-a/e-a4/summary.md)); the other measurements are
+recorded in the [Phase A summary](benchmarks/phase-a/summary.md). Decisions:
+ADR [0007](decisions/0007-content-addressed-artifact-store.md),
+[0008](decisions/0008-generation-fenced-checkpoints.md),
+[0009](decisions/0009-progress-aware-bounded-retries.md).
 
-![Proposed Phase A: blob store, checkpoint commit and blob garbage collection](diagrams/evolution-1-phase-a.svg)
+![Phase A: blob store, checkpoint commit and blob garbage collection](diagrams/evolution-1-phase-a.svg)
 
 Flows: [checkpoint and recovery](diagrams/flow-checkpoint-recovery.svg),
-[stale worker rejection](diagrams/flow-stale-worker-rejection.svg).
+[stale worker rejection](diagrams/flow-stale-worker-rejection.svg). The starting
+point, with the limitations Phases A and B address, is
+[evolution-0-current](diagrams/evolution-0-current.svg).
+
+## Planned evolution: Phase B (proposed, not implemented)
+
+Nothing in Phase B exists in the code yet. In the diagrams, dashed borders and
+lines mark it; colour and dash conventions are in
+[diagrams/README.md](diagrams/README.md).
 
 ### Phase B: process isolation and enforced cancellation
 
@@ -270,9 +286,10 @@ Flows: [process isolation](diagrams/flow-process-isolation.svg),
 
 ### End state
 
-All processes, the protocols between them, and the data stores after both phases.
+All processes, the protocols between them, and the data stores after both
+phases. Solid parts exist; dashed parts are proposed.
 
-![Proposed end-to-end architecture after Phases A and B](diagrams/evolution-3-final.svg)
+![End-to-end architecture after Phases A and B; Phase B parts are proposed](diagrams/evolution-3-final.svg)
 
 ## Related documents
 
@@ -287,7 +304,7 @@ All processes, the protocols between them, and the data stores after both phases
 - [ADR 0004: PostgreSQL job store](decisions/0004-postgresql-job-store.md)
 - [ADR 0005: idempotent operations and UNKNOWN outcomes](decisions/0005-idempotent-operations-and-unknown-outcomes.md)
 - [ADR 0006: operation-level reconciliation](decisions/0006-operation-level-reconciliation.md)
-- [ADR 0007: content-addressed artifact store](decisions/0007-content-addressed-artifact-store.md) (Phase A, accepted; blob store, coordinator check and worker saving implemented, worker loading and collection implemented)
-- [ADR 0008: generation-fenced checkpoints](decisions/0008-generation-fenced-checkpoints.md) (Phase A, accepted; storage, RPC worker saving and resume implemented)
-- [ADR 0009: progress-aware bounded retries](decisions/0009-progress-aware-bounded-retries.md) (Phase A, accepted, not yet implemented)
+- [ADR 0007: content-addressed artifact store](decisions/0007-content-addressed-artifact-store.md) (Phase A, accepted and implemented)
+- [ADR 0008: generation-fenced checkpoints](decisions/0008-generation-fenced-checkpoints.md) (Phase A, accepted and implemented)
+- [ADR 0009: progress-aware bounded retries](decisions/0009-progress-aware-bounded-retries.md) (Phase A, accepted and implemented: migration `0006_stall_limit.sql`, `--stall-limit`)
 - [ADR 0010](decisions/0010-process-per-task-supervisor.md), [0011](decisions/0011-task-ipc-and-fenced-proxy.md), [0012](decisions/0012-task-cancellation-and-classification.md): Phase B, proposed
