@@ -34,6 +34,11 @@ constexpr const char* kUsage = R"(usage: epochflow-coordinator [flags]
                               commits. With --dsn, only one coordinator per
                               schema may set it (advisory lock). Without
                               --dsn, DIR must be new for every start.
+  --blob-gc-interval-ms=N     artifact garbage collection period (default 60000)
+  --blob-gc-grace-ms=N        minimum age of a deletable artifact file
+                              (default 120000; at least 30000)
+  --test-only-allow-short-gc-grace
+                              accept a grace below 30000; unsafe outside tests
   --help
 
 Prints "listening on HOST:PORT" to stdout once serving. Stops gracefully on
@@ -48,7 +53,8 @@ int main(int argc, char** argv) {
   try {
     const Flags flags(argc, argv,
                       {"listen", "lease-ms", "reclaim-interval-ms", "dsn", "db-pool-size", "blob-dir",
-                       "help"});
+                       "blob-gc-interval-ms", "blob-gc-grace-ms",
+                       "test-only-allow-short-gc-grace", "help"});
     if (flags.Has("help") || !flags.positional().empty()) {
       std::cout << kUsage;
       return flags.Has("help") ? 0 : 2;
@@ -59,6 +65,9 @@ int main(int argc, char** argv) {
     options.lease = Duration{flags.GetInt("lease-ms", 10000)};
     options.reclaim_interval = Duration{flags.GetInt("reclaim-interval-ms", 1000)};
     options.log = LogToStderr;
+    options.gc.interval = Duration{flags.GetInt("blob-gc-interval-ms", 60000)};
+    options.gc.grace = Duration{flags.GetInt("blob-gc-grace-ms", 120000)};
+    options.gc.allow_short_grace = flags.Has("test-only-allow-short-gc-grace");
 
     SystemClock clock;
     std::unique_ptr<JobStore> store;

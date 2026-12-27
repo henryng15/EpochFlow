@@ -35,6 +35,8 @@ target_link_libraries(epochflow_blob PUBLIC OpenSSL::Crypto)
 # from the core library so core code and its unit tests do not depend on gRPC.
 add_library(epochflow_rpc STATIC
   client/coordinator_client.cpp
+  coordinator/blob_gc.cpp
+  coordinator/gc_gate.cpp
   coordinator/coordinator.cpp
   coordinator/coordinator_service.cpp
   rpc/convert.cpp

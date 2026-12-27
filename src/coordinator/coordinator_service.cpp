@@ -4,6 +4,7 @@
 
 #include <exception>
 #include <format>
+#include <shared_mutex>
 #include <stdexcept>
 #include <utility>
 

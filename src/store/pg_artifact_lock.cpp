@@ -75,31 +75,32 @@ PgArtifactLock::Session PgArtifactLock::TryLock() const {
   return {std::move(conn), std::move(identity)};
 }
 
-bool PgArtifactLock::EnsureHeld() {
+std::optional<std::uint64_t> PgArtifactLock::HeldSession() {
   // A round trip that hangs must not queue every later commit behind it.
   const std::unique_lock guard = LockWithin(mu_, kLockWait);
-  if (!guard) return false;
+  if (!guard) return std::nullopt;
   try {
     if (conn_) {
       if (hooks_.before_ping) hooks_.before_ping();
       // The session, and so the lock, is alive if it still answers.
       pqxx::nontransaction tx{*conn_};
       tx.exec("SELECT 1");
-      return true;
+      return session_;
     }
     Session session = TryLock();
     // Another identity means the DSN now reaches another database, whose
     // checkpoints are not the ones in this directory.
-    if (!session.conn || session.identity != identity_) return false;
+    if (!session.conn || session.identity != identity_) return std::nullopt;
     conn_ = std::move(session.conn);
+    ++session_;
     if (log_) log_("artifact lock taken again");
-    return true;
+    return session_;
   } catch (const std::exception& e) {
     if (conn_ && log_) {
       log_(std::format("artifact lock session lost; commits are suspended: {}", e.what()));
     }
     conn_.reset();
-    return false;
+    return std::nullopt;
   }
 }
 

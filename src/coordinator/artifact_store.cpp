@@ -22,6 +22,7 @@ ArtifactAccess CoordinatorArtifacts::access() const {
   access.blobs = blobs.get();
   if (lock) {
     access.lock_held = [held = lock.get()] { return held->EnsureHeld(); };
+    access.lock_session = [held = lock.get()] { return held->HeldSession(); };
   }
   return access;
 }

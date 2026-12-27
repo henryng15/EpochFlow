@@ -35,6 +35,7 @@ add_executable(epochflow_integration_tests
   integration/postgres_smoke_test.cpp
   integration/pg_job_store_test.cpp
   integration/coordinator_artifacts_test.cpp
+  integration/blob_gc_pg_test.cpp
   contract/job_store_contract.cpp
 )
 target_include_directories(epochflow_integration_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
@@ -51,6 +52,7 @@ gtest_discover_tests(epochflow_integration_tests PROPERTIES LABELS db)
 add_executable(epochflow_grpc_tests
   grpc/coordinator_grpc_test.cpp
   grpc/distributed_test.cpp
+  grpc/blob_gc_test.cpp
 )
 target_include_directories(epochflow_grpc_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(epochflow_grpc_tests PRIVATE

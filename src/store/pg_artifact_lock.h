@@ -5,9 +5,11 @@
 #include <pqxx/pqxx>
 
 #include <chrono>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 
 namespace epochflow {
@@ -55,7 +57,11 @@ class PgArtifactLock {
   // one call may wait for another, for at most kLockWait. False, without
   // throwing, if that wait ran out, the session was just found lost, the database is unreachable, another session holds the
   // lock, or the database now has a different identity.
-  bool EnsureHeld();
+  bool EnsureHeld() { return HeldSession().has_value(); }
+
+  // EnsureHeld, but answers the number of the session that holds the lock. A
+  // lock taken again has a new number.
+  std::optional<std::uint64_t> HeldSession();
 
  private:
   struct Session {
@@ -69,6 +75,7 @@ class PgArtifactLock {
   const PgArtifactLockHooks hooks_;
   std::string identity_;
   std::mutex mu_;
+  std::uint64_t session_ = 0;  // guarded by mu_
   std::unique_ptr<pqxx::connection> conn_;  // guarded by mu_; null once lost
 };
 

@@ -2,11 +2,10 @@
 
 #include "common/log.h"
 #include "coordinator/artifact_access.h"
+#include "coordinator/gc_gate.h"
 #include "core/clock.h"
 #include "core/job_store.h"
 #include "epochflow/v1/epochflow.grpc.pb.h"
-
-#include <shared_mutex>
 
 namespace epochflow {
 
@@ -30,6 +29,9 @@ class CoordinatorService final : public v1::Coordinator::Service {
 
   CoordinatorService(JobStore& store, Duration lease, LogFn log = {},
                      ArtifactAccess artifacts = {});
+
+  // Blob garbage collection takes it exclusively (I11).
+  GcGate& gc_gate() { return gc_gate_; }
 
   grpc::Status SubmitJob(grpc::ServerContext*, const v1::SubmitJobRequest*,
                          v1::SubmitJobResponse*) override;
@@ -64,9 +66,8 @@ class CoordinatorService final : public v1::Coordinator::Service {
   LogFn log_;
   ArtifactAccess artifacts_;
   // Held shared from the blob check until the store transaction ends, so that
-  // blob garbage collection (planned; it takes it exclusively) cannot delete a
-  // blob between the two (I11).
-  std::shared_mutex gc_gate_;
+  // blob garbage collection (BlobGc) cannot delete a blob between the two (I11).
+  GcGate gc_gate_;
 };
 
 }  // namespace epochflow
