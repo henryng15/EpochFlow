@@ -629,6 +629,49 @@ TEST_F(PgJobStoreTest, CheckpointRacingBeginExternalIsOrdered) {
   EXPECT_EQ(InvariantViolations(Dsn()), std::vector<std::string>{});
 }
 
+// The other order: BeginExternal starts, waits behind a commit, then records its
+// intent. The checkpoint came first, so the checker must not report I13 even
+// though BeginExternal's transaction is the older one.
+TEST_F(PgJobStoreTest, BeginExternalWaitingBehindACommitIsOrderedAfterIt) {
+  MigrateDatabase(Dsn());
+  PgJobStore store{Dsn()};
+  const JobId id = store.Submit({"charge", 1});
+  const auto a = store.Acquire("w", seconds{30});
+
+  pqxx::connection conn{Dsn()};
+  pqxx::work commit{conn};
+  // What CommitCheckpoint does, held open before its insert.
+  commit.exec(
+      "SELECT 1 FROM jobs WHERE job_id = $1 AND generation = $2 AND state = 'RUNNING' FOR UPDATE",
+      pqxx::params{id, a->generation});
+
+  ExternalBegin begun;
+  std::thread begin([&] { begun = store.BeginExternal(id, a->generation, "charge-1", "req"); });
+
+  pqxx::connection probe{Dsn()};
+  bool waiting = false;
+  for (int i = 0; i < 500 && !waiting; ++i) {
+    pqxx::nontransaction q{probe};
+    waiting = q.query_value<std::int64_t>(
+                  "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
+                  "AND application_name = $1 AND wait_event_type = 'Lock'",
+                  pqxx::params{schema_->application_name()}) > 0;
+    if (!waiting) std::this_thread::sleep_for(std::chrono::milliseconds{10});
+  }
+  commit.exec(
+      "INSERT INTO checkpoints (job_id, step, generation, digest, size_bytes) "
+      "VALUES ($1, 10, $2, $3, 100)",
+      pqxx::params{id, a->generation, pqxx::binary_cast(kDigest)});
+  commit.exec("UPDATE jobs SET progress_step = 10, progress_generation = $2 WHERE job_id = $1",
+              pqxx::params{id, a->generation});
+  commit.commit();
+  begin.join();
+  ASSERT_TRUE(waiting) << "BeginExternal never blocked on the job row";
+
+  EXPECT_EQ(begun.status, CommitStatus::kAccepted);
+  EXPECT_EQ(InvariantViolations(Dsn()), std::vector<std::string>{});
+}
+
 TEST_F(PgJobStoreTest, KeepsNewestTwo) {
   MigrateDatabase(Dsn());
   PgJobStore store{Dsn()};

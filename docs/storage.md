@@ -74,7 +74,7 @@ job (`PRIMARY KEY (job_id, step)`, `FOREIGN KEY` to `job_attempts`).
 | `job_id`, `step` | The job and the step the state was saved after (>= 1) |
 | `generation` | The assignment that committed it |
 | `digest`, `size_bytes` | SHA-256 (32 bytes) and size (> 0) of the blob |
-| `created_at` | `clock_timestamp()` of the insert; the checker orders it against external intents |
+| `created_at` | `clock_timestamp()` of the insert; the checker orders it against `operations.created_at` of external intents, which `BeginExternal` also stamps with `clock_timestamp()` under its job-row lock |
 
 The store records references only; it does not read or check the blob. Rows
 survive reclaim, retries, and terminal states. Pruning rows of finished jobs is

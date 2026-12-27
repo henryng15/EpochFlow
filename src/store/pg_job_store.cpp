@@ -411,10 +411,14 @@ ExternalBegin PgJobStore::BeginExternal(JobId id, Generation generation,
       s != CommitStatus::kAccepted) {
     return {s, ExternalState::kStart, {}};
   }
+  // Stamped with clock_timestamp(), under the job-row lock, not the column
+  // default now(): a BeginExternal that waited behind a CommitCheckpoint began
+  // its transaction before that checkpoint was written (checker, I13).
   const bool created =
       !tx.exec(
-             "INSERT INTO operations (operation_id, kind, request, status, job_id, generation) "
-             "VALUES ($1, 'EXTERNAL', $2, 'STARTED', $3, $4) "
+             "INSERT INTO operations (operation_id, kind, request, status, job_id, generation, "
+             "created_at, updated_at) "
+             "VALUES ($1, 'EXTERNAL', $2, 'STARTED', $3, $4, clock_timestamp(), clock_timestamp()) "
              "ON CONFLICT (operation_id) DO NOTHING RETURNING 1",
              pqxx::params{operation_id, request, id, generation})
           .empty();

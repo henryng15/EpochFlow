@@ -130,8 +130,10 @@ violations AS (
   FROM checkpoints GROUP BY job_id HAVING count(*) > 2
 
   UNION ALL
-  -- I13: nothing was checkpointed past an intent that is still unresolved (one
-  -- attempt's calls are sequential, so the timestamps order them).
+  -- I13: nothing was checkpointed past an intent that is still unresolved. Both
+  -- timestamps are clock_timestamp() taken while holding the job-row lock
+  -- (CommitCheckpoint FOR UPDATE, BeginExternal FOR SHARE, which conflict), so
+  -- they follow the order of the two transactions.
   SELECT 'I13 checkpoint while external operation unresolved', 'job ' || c.job_id,
          format('step %s created after operation %s, still STARTED', c.step, o.operation_id)
   FROM checkpoints c JOIN operations o ON o.job_id = c.job_id
