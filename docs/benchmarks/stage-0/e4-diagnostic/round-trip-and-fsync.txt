@@ -1,0 +1,40 @@
+pgbench SELECT 1, 1 client, 5 s (2026-12-27T05:36:10-05:00)
+host via forwarded port: latency average = 0.106 ms
+inside container (unix socket): latency average = 0.044 ms
+
+2 seconds per test
+O_DIRECT supported on this platform for open_datasync and open_sync.
+
+Compare file sync methods using one 8kB write:
+(in wal_sync_method preference order, except fdatasync is Linux's default)
+        open_datasync                      3191.711 ops/sec     313 usecs/op
+        fdatasync                          3287.460 ops/sec     304 usecs/op
+        fsync                              2972.930 ops/sec     336 usecs/op
+        fsync_writethrough                              n/a
+        open_sync                          2846.911 ops/sec     351 usecs/op
+
+Compare file sync methods using two 8kB writes:
+(in wal_sync_method preference order, except fdatasync is Linux's default)
+        open_datasync                      1600.665 ops/sec     625 usecs/op
+        fdatasync                          2897.719 ops/sec     345 usecs/op
+        fsync                              2431.756 ops/sec     411 usecs/op
+        fsync_writethrough                              n/a
+        open_sync                          1294.264 ops/sec     773 usecs/op
+
+Compare open_sync with different write sizes:
+(This is designed to compare the cost of writing 16kB in different write
+open_sync sizes.)
+         1 * 16kB open_sync write          2339.326 ops/sec     427 usecs/op
+         2 *  8kB open_sync writes         1327.443 ops/sec     753 usecs/op
+         4 *  4kB open_sync writes          675.485 ops/sec    1480 usecs/op
+         8 *  2kB open_sync writes          261.757 ops/sec    3820 usecs/op
+        16 *  1kB open_sync writes          146.943 ops/sec    6805 usecs/op
+
+Test if fsync on non-write file descriptor is honored:
+(If the times are similar, fsync() can sync data written on a different
+descriptor.)
+        write, fsync, close                2647.384 ops/sec     378 usecs/op
+        write, close, fsync                2700.202 ops/sec     370 usecs/op
+
+Non-sync'ed 8kB writes:
+        write                           4419069.533 ops/sec       0 usecs/op

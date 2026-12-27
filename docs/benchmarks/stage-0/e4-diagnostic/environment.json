@@ -1,0 +1,239 @@
+{
+  "command": "scripts/bench_capacity.py run --out docs/benchmarks/stage-0/e4-diagnostic --diagnose --backlog 60000 --config rel-persistent=build-release/bin,$DSN --config rel-persistent-async=build-release/bin,$DSN --pg-options rel-persistent-async=-csynchronous_commit=off --pg-container rel-persistent=epochflow-bench-postgres-1 --pg-container rel-persistent-async=epochflow-bench-postgres-1 --tasks echo,payment --workers 1,16,64 --pool 4,16 --reps 1",
+  "git": "a6f2846 (uncommitted: docs/benchmarks/stage-0/e1-capacity/, docs/benchmarks/stage-0/e2-paired/, docs/benchmarks/stage-0/e3-ablation-memory/, docs/benchmarks/stage-0/e3-ablation/)",
+  "os": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "cpu": "Intel(R) Core(TM) Ultra 7 255H, 16 logical CPUs",
+  "memory": "20001 MiB",
+  "python": "3.13.13",
+  "started_at": "2026-12-27T09:15:30+00:00",
+  "configs": {
+    "rel-persistent": {
+      "bin": "build-release/bin",
+      "build_type": "Release",
+      "store": "postgres",
+      "server_version": "16.15 (Debian 16.15-1.pgdg13+2)",
+      "settings": {
+        "fsync": "on",
+        "full_page_writes": "on",
+        "max_wal_size": "1GB",
+        "shared_buffers": "128MB",
+        "synchronous_commit": "on",
+        "wal_sync_method": "fdatasync"
+      },
+      "pg_options": null
+    },
+    "rel-persistent-async": {
+      "bin": "build-release/bin",
+      "build_type": "Release",
+      "store": "postgres",
+      "server_version": "16.15 (Debian 16.15-1.pgdg13+2)",
+      "settings": {
+        "fsync": "on",
+        "full_page_writes": "on",
+        "max_wal_size": "1GB",
+        "shared_buffers": "128MB",
+        "synchronous_commit": "off",
+        "wal_sync_method": "fdatasync"
+      },
+      "pg_options": "-csynchronous_commit=off"
+    }
+  },
+  "parameters": {
+    "warmup_s": 2,
+    "measure_s": 8,
+    "backlog": 60000,
+    "order_seed": 1,
+    "diagnose": true,
+    "tasks": [
+      "echo",
+      "payment"
+    ],
+    "workers": [
+      1,
+      16,
+      64
+    ],
+    "pool": [
+      4,
+      16
+    ],
+    "reps": 1
+  },
+  "revisions": [
+    {
+      "at": "2026-12-27T09:15:30+00:00",
+      "command": "scripts/bench_capacity.py run --out docs/benchmarks/stage-0/e4-diagnostic --diagnose --backlog 60000 --config rel-persistent=build-release/bin,$DSN --config rel-persistent-async=build-release/bin,$DSN --pg-options rel-persistent-async=-csynchronous_commit=off --pg-container rel-persistent=epochflow-bench-postgres-1 --pg-container rel-persistent-async=epochflow-bench-postgres-1 --tasks echo,payment --workers 1,16,64 --pool 4,16 --reps 1",
+      "git": "a6f2846 (uncommitted: docs/benchmarks/stage-0/e1-capacity/, docs/benchmarks/stage-0/e2-paired/, docs/benchmarks/stage-0/e3-ablation-memory/, docs/benchmarks/stage-0/e3-ablation/)"
+    }
+  ],
+  "planned": [
+    [
+      "rel-persistent-async",
+      "echo",
+      64,
+      4,
+      1
+    ],
+    [
+      "rel-persistent",
+      "payment",
+      64,
+      16,
+      1
+    ],
+    [
+      "rel-persistent-async",
+      "payment",
+      64,
+      16,
+      1
+    ],
+    [
+      "rel-persistent-async",
+      "payment",
+      16,
+      4,
+      1
+    ],
+    [
+      "rel-persistent-async",
+      "payment",
+      64,
+      4,
+      1
+    ],
+    [
+      "rel-persistent-async",
+      "payment",
+      1,
+      4,
+      1
+    ],
+    [
+      "rel-persistent",
+      "payment",
+      16,
+      4,
+      1
+    ],
+    [
+      "rel-persistent",
+      "echo",
+      64,
+      16,
+      1
+    ],
+    [
+      "rel-persistent",
+      "payment",
+      64,
+      4,
+      1
+    ],
+    [
+      "rel-persistent",
+      "echo",
+      16,
+      16,
+      1
+    ],
+    [
+      "rel-persistent",
+      "echo",
+      1,
+      4,
+      1
+    ],
+    [
+      "rel-persistent",
+      "payment",
+      16,
+      16,
+      1
+    ],
+    [
+      "rel-persistent",
+      "payment",
+      1,
+      4,
+      1
+    ],
+    [
+      "rel-persistent-async",
+      "payment",
+      16,
+      16,
+      1
+    ],
+    [
+      "rel-persistent-async",
+      "echo",
+      16,
+      4,
+      1
+    ],
+    [
+      "rel-persistent-async",
+      "echo",
+      1,
+      4,
+      1
+    ],
+    [
+      "rel-persistent-async",
+      "echo",
+      64,
+      16,
+      1
+    ],
+    [
+      "rel-persistent-async",
+      "echo",
+      1,
+      16,
+      1
+    ],
+    [
+      "rel-persistent-async",
+      "payment",
+      1,
+      16,
+      1
+    ],
+    [
+      "rel-persistent",
+      "payment",
+      1,
+      16,
+      1
+    ],
+    [
+      "rel-persistent",
+      "echo",
+      64,
+      4,
+      1
+    ],
+    [
+      "rel-persistent",
+      "echo",
+      1,
+      16,
+      1
+    ],
+    [
+      "rel-persistent-async",
+      "echo",
+      16,
+      16,
+      1
+    ],
+    [
+      "rel-persistent",
+      "echo",
+      16,
+      4,
+      1
+    ]
+  ]
+}

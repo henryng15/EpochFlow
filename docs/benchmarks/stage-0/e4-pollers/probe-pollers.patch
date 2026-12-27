@@ -1,0 +1,30 @@
+diff --git a/src/coordinator/coordinator.cpp b/src/coordinator/coordinator.cpp
+index 466f664..b2c0b09 100644
+--- a/src/coordinator/coordinator.cpp
++++ b/src/coordinator/coordinator.cpp
+@@ -4,6 +4,7 @@
+ #include <grpcpp/server_builder.h>
+ 
+ #include <chrono>
++#include <cstdlib>
+ #include <stdexcept>
+ 
+ namespace epochflow {
+@@ -17,6 +18,17 @@ Coordinator::Coordinator(JobStore& store, CoordinatorOptions options)
+   grpc::ServerBuilder builder;
+   builder.AddListeningPort(options.listen_address, grpc::InsecureServerCredentials(), &port_);
+   builder.RegisterService(&service_);
++  // PROBE (not committed): keep handler threads alive as pollers instead of
++  // letting gRPC retire and recreate them per request.
++  if (const char* v = std::getenv("EPOCHFLOW_PROBE_MAX_POLLERS")) {
++    builder.SetSyncServerOption(grpc::ServerBuilder::SyncServerOption::MAX_POLLERS, std::atoi(v));
++  }
++  if (const char* v = std::getenv("EPOCHFLOW_PROBE_MIN_POLLERS")) {
++    builder.SetSyncServerOption(grpc::ServerBuilder::SyncServerOption::MIN_POLLERS, std::atoi(v));
++  }
++  if (const char* v = std::getenv("EPOCHFLOW_PROBE_NUM_CQS")) {
++    builder.SetSyncServerOption(grpc::ServerBuilder::SyncServerOption::NUM_CQS, std::atoi(v));
++  }
+   server_ = builder.BuildAndStart();
+   if (!server_ || port_ == 0) {
+     throw std::runtime_error("cannot listen on " + options.listen_address);
