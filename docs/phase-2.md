@@ -149,6 +149,18 @@ general performance result outside this local environment.
   violations in all 206 runs; the naive baseline duplicated effects in 97 of
   100 main-grid runs. Median paired throughput ratio was 1.00 to 1.09 per cell.
 
+**Correction (Stage 0, 2026-12-27).** These runs used a Debug build,
+PostgreSQL on tmpfs, 30 + 30 ms of simulated work per job, a 1 s lease, and
+chaos every 0.5 s. Their jobs/s are dominated by the sleep and the chaos and say
+nothing about dispatch capacity. Naive mode runs the same code path and differs
+only by a fresh operation id per attempt, so the paired ratio compares a stable
+with a fresh id. It is not the cost of EpochFlow's guarantees. "All 206 runs"
+above counts both modes; 103 of them ran EpochFlow mode.
+The correctness result was reproduced with a Release build and persistent
+PostgreSQL ([Stage 0 E5](benchmarks/stage-0/summary.md#e5-phase-2-chaos-workload-under-release-and-persistent-storage)). The correctness
+results stand under these conditions. Capacity is measured in
+[Stage 0](benchmarks/stage-0/summary.md).
+
 ### P2: deferred polish
 
 An execution decision trace should explain assignment, renewal, reclaim,

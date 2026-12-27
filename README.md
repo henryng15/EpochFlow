@@ -122,22 +122,49 @@ See [Phase 2](docs/phase-2.md) for the detailed plan and evidence.
 
 ## Results
 
-[Phase 2 benchmark matrix](docs/benchmarks/phase-2/summary.md): payments with a
-1 s lease while a random worker is killed (SIGKILL) or frozen past its lease
-(SIGSTOP) every 0.5 s. Each seed runs both modes on the same jobs and chaos
-schedule; **naive** differs only in sending a fresh operation id per attempt,
-like a client without idempotency keys.
+All numbers come from one WSL2 laptop (16 vCPU) with PostgreSQL 16 in Docker on
+the same host. They are not production numbers.
+
+### Capacity (Stage 0)
+
+Release build, persistent PostgreSQL, zero simulated work, no faults: about 360
+echo jobs/s with one worker, about 3,200 with 16 workers and a database pool of
+16, and at best about 4,000 echo / 2,800 payment jobs/s (32 workers, pool 32).
+The limit is per-job round-trip latency at low concurrency, then the database
+pool and WAL commit flushing. See the
+[Stage 0 summary](docs/benchmarks/stage-0/summary.md) and its
+[methodology](docs/benchmarks/stage-0/methodology.md).
+
+### Correctness under faults (Phase 2)
+
+[Phase 2 benchmark matrix](docs/benchmarks/phase-2/summary.md). Conditions:
+**Debug build, PostgreSQL on tmpfs (no durable flush), 30 + 30 ms simulated work
+per job, 1 s lease**, and a random worker killed (SIGKILL) or frozen past its
+lease (SIGSTOP) every 0.5 s. Each seed runs both modes on the same jobs and
+chaos schedule; **naive** differs only in sending a fresh operation id per
+attempt, like a client without idempotency keys.
 
 - **Coverage:** 5 cells x 20 seeds x 2 modes = 200 runs, plus a single-worker
   stress test (1 worker, 1000 jobs, seeds 1-3, 6 runs) reported separately.
   No run failed.
 - **Correctness:** EpochFlow had **0 duplicate effects, $0 overcharge, and 0
-  invariant violations in all 206 runs**. Naive duplicated effects in 97 of 100
-  main-grid runs (1,010 duplicate ledger entries).
-- **Cost:** the median paired throughput ratio (EpochFlow / naive, same seed)
-  is 1.00 to 1.09 per cell: no consistent throughput cost on this machine.
+  invariant violations in all 103 of its runs** (206 runs counting both modes).
+  Naive duplicated effects in 97 of 100 main-grid runs (1,010 duplicate ledger
+  entries).
+- **Throughput ratio:** the median paired ratio (EpochFlow / naive, same seed)
+  is 1.00 to 1.09 per cell. It compares a stable with a fresh operation id on
+  the same code path; it does **not** measure what EpochFlow's guarantees cost.
+  The jobs/s below are dominated by the simulated work and the chaos, not by
+  dispatch capacity.
 - **Recovery:** pooled median 1.0 s with 3 or 6 workers (about one lease);
   1.8 s with a single worker, which must itself restart or resume.
+- **Reproduced:** Stage 0 reran the 200 main-grid runs with a Release build and
+  persistent PostgreSQL ([E5](docs/benchmarks/stage-0/summary.md#e5-phase-2-chaos-workload-under-release-and-persistent-storage)):
+  EpochFlow had 0 duplicate effects, $0 overcharge, and 0 invariant violations
+  in 100 runs; naive duplicated effects in 100 of 100 (1,037 duplicate
+  entries). The median paired ratio was 1.00 in every cell.
+
+The table below is Phase 2's:
 
 | Workers x jobs (20 seeds) | Runs with duplicates, EpochFlow / naive | Naive overcharge, median (max) | Throughput median, EpochFlow / naive (jobs/s) | Paired throughput ratio, median (range) |
 | --- | --- | --- | --- | --- |
@@ -149,9 +176,8 @@ like a client without idempotency keys.
 
 In the stress test, naive duplicated 70 to 75 effects per run and EpochFlow
 none, at 3.7 to 4.3 jobs/s in both modes. A few runs in both modes end with one
-job `FAILED` after its three attempts were all interrupted. Measured on one
-WSL2 laptop (16 vCPU) with PostgreSQL 16 in Docker on the same host; these are
-not production numbers. See the summary for p95, spread, and limitations.
+job `FAILED` after its three attempts were all interrupted. See the summary for
+p95, spread, and limitations.
 
 ## Quick start
 
@@ -196,6 +222,7 @@ runbook, and the benchmark.
 - [Testing](docs/testing.md): test layers, fault-injection scenarios, invariant checks
 - [Phase 2](docs/phase-2.md): confirmation and reconciliation fixes, benchmark matrix
 - [Benchmark results](docs/benchmarks/phase-2/summary.md): Phase 2 matrix, raw runs, environment
+- [Stage 0 capacity](docs/benchmarks/stage-0/summary.md): dispatch capacity and bottleneck
 - [Decisions](docs/decisions/): ADRs
 - [Diagrams](docs/diagrams/README.md): D2 sources and how to re-render them
 
