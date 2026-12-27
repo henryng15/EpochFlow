@@ -33,13 +33,16 @@ gtest_discover_tests(epochflow_unit_tests PROPERTIES LABELS unit)
 add_executable(epochflow_integration_tests
   integration/postgres_smoke_test.cpp
   integration/pg_job_store_test.cpp
+  integration/coordinator_artifacts_test.cpp
   contract/job_store_contract.cpp
 )
 target_include_directories(epochflow_integration_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(epochflow_integration_tests PRIVATE
-  EPOCHFLOW_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+  EPOCHFLOW_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
+  EPOCHFLOW_COORDINATOR_BIN="$<TARGET_FILE:epochflow-coordinator>")
 target_link_libraries(epochflow_integration_tests PRIVATE
-  epochflow_pg GTest::gtest_main)
+  epochflow_pg epochflow_rpc GTest::gtest_main)
+add_dependencies(epochflow_integration_tests epochflow-coordinator)
 gtest_discover_tests(epochflow_integration_tests PROPERTIES LABELS db)
 
 # gRPC tests: coordinator, client, and workers over loopback. No external

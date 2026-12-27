@@ -5,6 +5,7 @@
 #include "common/flags.h"
 #include "common/log.h"
 #include "common/signals.h"
+#include "coordinator/artifact_store.h"
 #include "coordinator/coordinator.h"
 #include "store/in_memory_job_store.h"
 #include "store/migrations.h"
@@ -15,6 +16,7 @@
 #include <format>
 #include <iostream>
 #include <memory>
+#include <optional>
 
 namespace {
 
@@ -28,6 +30,10 @@ constexpr const char* kUsage = R"(usage: epochflow-coordinator [flags]
                               migrations at startup. Without it, job state is
                               in memory only and lost on exit.
   --db-pool-size=N            PostgreSQL connections (default 4)
+  --blob-dir=DIR              existing artifact directory; enables checkpoint
+                              commits. With --dsn, only one coordinator per
+                              schema may set it (advisory lock). Without
+                              --dsn, DIR must be new for every start.
   --help
 
 Prints "listening on HOST:PORT" to stdout once serving. Stops gracefully on
@@ -41,7 +47,8 @@ int main(int argc, char** argv) {
   BlockTerminationSignals();
   try {
     const Flags flags(argc, argv,
-                      {"listen", "lease-ms", "reclaim-interval-ms", "dsn", "db-pool-size", "help"});
+                      {"listen", "lease-ms", "reclaim-interval-ms", "dsn", "db-pool-size", "blob-dir",
+                       "help"});
     if (flags.Has("help") || !flags.positional().empty()) {
       std::cout << kUsage;
       return flags.Has("help") ? 0 : 2;
@@ -67,6 +74,16 @@ int main(int argc, char** argv) {
       store = std::make_unique<InMemoryJobStore>(clock);
       store_name = "memory";
       LogToStderr("warning: no --dsn; job state is in memory and will be lost on exit");
+    }
+    // Declared before the coordinator, so it outlives the RPCs that use it.
+    CoordinatorArtifacts artifacts;
+    if (flags.Has("blob-dir")) {
+      const std::string dir = flags.GetString("blob-dir", "");
+      if (dir.empty()) throw std::invalid_argument("--blob-dir needs a directory");
+      std::optional<std::string> dsn;
+      if (flags.Has("dsn")) dsn = flags.GetString("dsn", "");
+      artifacts = OpenCoordinatorArtifacts(dsn, dir, options.log);
+      options.artifacts = artifacts.access();
     }
     Coordinator coordinator(*store, options);
 

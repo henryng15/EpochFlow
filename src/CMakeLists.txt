@@ -63,9 +63,11 @@ configure_file(store/embedded_migrations.cpp.in
   ${CMAKE_CURRENT_BINARY_DIR}/embedded_migrations.cpp @ONLY)
 
 add_library(epochflow_pg STATIC
+  coordinator/artifact_store.cpp
   store/migrations.cpp
+  store/pg_artifact_lock.cpp
   store/pg_connection_pool.cpp
   store/pg_job_store.cpp
   ${CMAKE_CURRENT_BINARY_DIR}/embedded_migrations.cpp
 )
-target_link_libraries(epochflow_pg PUBLIC epochflow PkgConfig::PQXX)
+target_link_libraries(epochflow_pg PUBLIC epochflow epochflow_blob PkgConfig::PQXX)

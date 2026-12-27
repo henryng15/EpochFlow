@@ -1,0 +1,57 @@
+#pragma once
+
+#include "common/log.h"
+
+#include <pqxx/pqxx>
+
+#include <memory>
+#include <mutex>
+#include <string>
+
+namespace epochflow {
+
+// First key of the advisory lock that makes one coordinator the owner of a
+// schema's artifact directory; the second is hashtext(current_schema()). The
+// migration lock uses another class.
+inline constexpr int kArtifactLockClass = 0x45464C41;  // "EFLA"
+
+// The session advisory lock of the coordinator that owns the artifact directory
+// (I11), and the identity of the store that directory belongs to. The lock
+// lives on its own connection, outside the store's pool, and ends with it.
+//
+// A lost session is noticed by the next EnsureHeld, which reports it; the call
+// after that reconnects and tries the lock again. There is no background
+// thread.
+//
+// Thread-safe.
+class PgArtifactLock {
+ public:
+  // Connects and takes the lock. Throws std::runtime_error if another session
+  // holds it, and pqxx exceptions if the database is unreachable.
+  explicit PgArtifactLock(std::string dsn, LogFn log = {});
+
+  // What the marker of this schema's artifact directory holds: the database
+  // cluster's system_identifier, the database name, and the schema name.
+  const std::string& identity() const { return identity_; }
+
+  // True if the lock is held now, checked with a round trip to the database, so
+  // one call may wait for another. False, without throwing, if the session was
+  // just found lost, the database is unreachable, another session holds the
+  // lock, or the database now has a different identity.
+  bool EnsureHeld();
+
+ private:
+  struct Session {
+    std::unique_ptr<pqxx::connection> conn;  // null unless the lock was granted
+    std::string identity;
+  };
+  Session TryLock() const;
+
+  const std::string dsn_;
+  const LogFn log_;
+  std::string identity_;
+  std::mutex mu_;
+  std::unique_ptr<pqxx::connection> conn_;  // guarded by mu_; null once lost
+};
+
+}  // namespace epochflow
