@@ -89,6 +89,19 @@ struct ReadResult : BlobResult {
   std::vector<std::byte> data;  // empty unless ok()
 };
 
+// A file as a listing saw it. A removal compares both stamps with the file's
+// current ones, so a name that was replaced meanwhile (a re-Put renames a new
+// file over it) is left alone.
+struct StoreFile {
+  std::string name;  // without directories
+  std::uint64_t inode = 0;
+  std::int64_t mtime_ns = 0;  // since the Unix epoch
+};
+
+struct FileList : BlobResult {
+  std::vector<StoreFile> files;  // what could be listed, also on an error
+};
+
 class FsBlobStore;
 
 struct OpenResult : BlobResult {
@@ -139,6 +152,20 @@ class FsBlobStore {
   // or verifying its content (Read does that). kNotFound if there is no file,
   // kInvalid for another type (symlinks are not followed) or size.
   BlobResult Stat(const Digest& digest, std::uint64_t size) const;
+
+  // For garbage collection. Regular files only; ListBlobs returns the files
+  // named like a blob in their own shard, ListTemps everything in tmp/.
+  FileList ListBlobs() const;
+  FileList ListTemps() const;
+
+  // Unlinks a listed file if it is still the one listed (inode and mtime). kOk:
+  // removed. kNotFound: gone or changed, nothing done. The check and the unlink
+  // are two calls: for blobs the caller keeps commits out (the GC gate, I11),
+  // so a Put renaming over the name in between only costs that Put's commit an
+  // ABORTED and another Put. No directory sync: an unlink lost to a power
+  // failure leaves an orphan for a later cycle.
+  BlobResult RemoveBlob(const StoreFile& file) const;
+  BlobResult RemoveTemp(const StoreFile& file) const;
 
  private:
   FsBlobStore(std::filesystem::path root, BlobStoreOptions options)

@@ -210,6 +210,57 @@ BlobResult CheckMarker(const fs::path& root,
   return {};
 }
 
+std::int64_t MtimeNs(const struct stat& info) {
+  return static_cast<std::int64_t>(info.st_mtim.tv_sec) * 1'000'000'000 + info.st_mtim.tv_nsec;
+}
+
+// Appends the regular files of `dir` whose name `wanted` accepts. Keeps the
+// first error in `list`.
+template <typename Wanted>
+void ListDirectory(const fs::path& dir, Wanted&& wanted, FileList& list) {
+  std::error_code error;
+  for (fs::directory_iterator it(dir, error), end; !error && it != end; it.increment(error)) {
+    std::string name = it->path().filename().string();
+    if (!wanted(name)) continue;
+    struct stat info {};
+    if (::lstat(it->path().c_str(), &info) != 0) {
+      // Gone since it was listed: a temp file renamed by its Put.
+      if (errno != ENOENT && list.ok()) {
+        static_cast<BlobResult&>(list) = Failure("stat", it->path(), errno);
+      }
+      continue;
+    }
+    if (!S_ISREG(info.st_mode)) continue;
+    list.files.push_back(
+        {std::move(name), static_cast<std::uint64_t>(info.st_ino), MtimeNs(info)});
+  }
+  if (error && list.ok()) {
+    static_cast<BlobResult&>(list) = Failure("read directory", dir, error.value());
+  }
+}
+
+bool IsBlobName(const std::string& name) {
+  return name.size() == 2 * sizeof(Digest) &&
+         name.find_first_not_of("0123456789abcdef") == std::string::npos;
+}
+
+BlobResult RemoveIfUnchanged(const fs::path& path, const StoreFile& file) {
+  struct stat info {};
+  if (::lstat(path.c_str(), &info) != 0) {
+    if (errno == ENOENT) return {BlobStatus::kNotFound, "no " + path.string()};
+    return Failure("stat", path, errno);
+  }
+  if (!S_ISREG(info.st_mode) || static_cast<std::uint64_t>(info.st_ino) != file.inode ||
+      MtimeNs(info) != file.mtime_ns) {
+    return {BlobStatus::kNotFound, "changed since listed: " + path.string()};
+  }
+  if (::unlink(path.c_str()) != 0) {
+    if (errno == ENOENT) return {BlobStatus::kNotFound, "no " + path.string()};
+    return Failure("unlink", path, errno);
+  }
+  return {};
+}
+
 // Fails if a shard holds anything: blobs without a marker mean the marker was
 // lost, and adopting them would let garbage collection delete them.
 BlobResult CheckShardsEmpty(const fs::path& root) {
@@ -385,6 +436,39 @@ BlobResult FsBlobStore::Stat(const Digest& digest, std::uint64_t size) const {
     return {BlobStatus::kInvalid, "wrong type or size: " + path.string()};
   }
   return {};
+}
+
+FileList FsBlobStore::ListBlobs() const {
+  FileList list;
+  for (int shard = 0; shard < kShards; ++shard) {
+    const fs::path dir = ShardPath(root_, shard);
+    const std::string prefix = dir.filename().string();
+    ListDirectory(
+        dir,
+        [&prefix](const std::string& name) {
+          return IsBlobName(name) && name.starts_with(prefix);
+        },
+        list);
+  }
+  return list;
+}
+
+FileList FsBlobStore::ListTemps() const {
+  FileList list;
+  ListDirectory(root_ / "tmp", [](const std::string&) { return true; }, list);
+  return list;
+}
+
+BlobResult FsBlobStore::RemoveBlob(const StoreFile& file) const {
+  if (!IsBlobName(file.name)) return {BlobStatus::kInvalid, "not a blob name: " + file.name};
+  return RemoveIfUnchanged(root_ / "sha256" / file.name.substr(0, 2) / file.name, file);
+}
+
+BlobResult FsBlobStore::RemoveTemp(const StoreFile& file) const {
+  if (file.name.find('/') != std::string::npos) {
+    return {BlobStatus::kInvalid, "not a file name: " + file.name};
+  }
+  return RemoveIfUnchanged(root_ / "tmp" / file.name, file);
 }
 
 }  // namespace epochflow::blob

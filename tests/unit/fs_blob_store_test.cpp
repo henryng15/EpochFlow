@@ -1,5 +1,7 @@
 #include "blob/fs_blob_store.h"
 
+#include "support/temp_dir.h"
+
 #include <gtest/gtest.h>
 #include <signal.h>
 #include <sys/stat.h>
@@ -13,6 +15,8 @@
 #include <map>
 #include <set>
 #include <string>
+#include <span>
+#include <string_view>
 #include <vector>
 
 namespace epochflow::testing {
@@ -582,6 +586,37 @@ TEST_F(FsBlobStore, ConcurrentInitializersCannotBothSucceed) {
   EXPECT_EQ(results[winner], BlobStatus::kOk);
   EXPECT_EQ(results[1 - winner], BlobStatus::kIdentityMismatch);
   EXPECT_TRUE(Store::Open(root_, identities[winner], options_).ok());
+}
+
+// Garbage collection must not unlink a file that was replaced after it was
+// listed: a re-Put renames a new file over the name.
+TEST(FsBlobStoreListing, RemovesOnlyTheFileThatWasListed) {
+  TempDir dir;
+  ASSERT_TRUE(Store::Initialize(dir.path(), "id").ok());
+  const auto opened = Store::Open(dir.path(), "id");
+  ASSERT_TRUE(opened.ok()) << opened.error;
+  const Store& store = *opened.store;
+  const auto data = std::as_bytes(std::span(std::string_view("state")));
+  const auto put = store.Put(data);
+  ASSERT_TRUE(put.ok()) << put.error;
+
+  const auto before = store.ListBlobs();
+  ASSERT_TRUE(before.ok()) << before.error;
+  ASSERT_EQ(before.files.size(), 1u);
+  EXPECT_EQ(before.files[0].name, blob::ToHex(put.digest));
+
+  ASSERT_TRUE(store.Put(data).ok());  // same content, another file
+  EXPECT_EQ(store.RemoveBlob(before.files[0]).status, BlobStatus::kNotFound);
+  EXPECT_TRUE(store.Stat(put.digest, put.size).ok());
+
+  const auto after = store.ListBlobs();
+  ASSERT_EQ(after.files.size(), 1u);
+  EXPECT_TRUE(store.RemoveBlob(after.files[0]).ok());
+  EXPECT_EQ(store.Stat(put.digest, put.size).status, BlobStatus::kNotFound);
+  EXPECT_EQ(store.RemoveBlob(after.files[0]).status, BlobStatus::kNotFound);
+  EXPECT_EQ(store.RemoveBlob({.name = "../../epochflow-blobstore"}).status, BlobStatus::kInvalid);
+  EXPECT_EQ(store.RemoveTemp({.name = "../epochflow-blobstore"}).status, BlobStatus::kInvalid);
+  EXPECT_TRUE(store.ListTemps().files.empty());
 }
 
 }  // namespace
