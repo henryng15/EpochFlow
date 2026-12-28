@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <cerrno>
 #include <chrono>
 #include <format>
@@ -419,18 +420,28 @@ class Supervisor::Session {
           BeginExternal(message.begin_external(), *reply.mutable_begin_external());
           break;
         case v1::ChildMessage::kConfirmExternal:
-          if (!ConfirmExternal(message.confirm_external(), reply)) return;
+          if (!ConfirmExternal(message.confirm_external(), reply)) {
+            assert(!violation_.empty());
+            return;
+          }
           break;
         case v1::ChildMessage::kCommitCheckpoint:
-          if (!CommitCheckpoint(message.commit_checkpoint(), reply)) return;
+          if (!CommitCheckpoint(message.commit_checkpoint(), reply)) {
+            assert(!violation_.empty());
+            return;
+          }
           break;
         default:
-          return;  // OnMessage passes only the four requests
+          // OnMessage passes only the four requests; never leave one unanswered.
+          violation_ = "an unexpected request";
+          return;
       }
     } catch (const std::exception& e) {
       reply.set_call_failed(e.what());  // the outcome is unknown, as in thread mode
     }
     if (draining_) return;  // nobody to answer
+    // Every request of a live task gets a reply or is a violation.
+    assert(reply.body_case() != v1::SupervisorMessage::BODY_NOT_SET);
     outbox_ = ipc::EncodeFrame(reply);
     replying_ = true;
     Flush();
