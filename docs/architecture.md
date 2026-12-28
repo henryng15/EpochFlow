@@ -205,6 +205,8 @@ See [invariants.md](invariants.md).
 | --- | --- |
 | Second termination signal (`--isolation=process`) | Task cancelled; retryable failure, or `UNKNOWN` with an unconfirmed external operation; the worker exits 0 |
 | Task process crashes, exits without a result or breaks the protocol (`--isolation=process`) | Retryable failure naming how it ended, reported at once; `UNKNOWN` with an unconfirmed external operation; the worker keeps running |
+| Task timeout (`--task-timeout-ms`) | Task cancelled; retryable failure `task cancelled: timeout`, or `UNKNOWN` with an unconfirmed external operation; a success within the grace counts |
+| Allocation beyond `--task-memory-mb` | Fails inside the task: a failed result or a crash, as above. `train`: while loading checkpoints a retryable failure after the load backoff; while saving the checkpoint is skipped |
 | Handler throws | Retryable failure; re-queued while attempts remain and the stall limit is not reached (I12) |
 | Renewal rejected or errors (including RPC failure) | Handler is cancelled via its stop token; result discarded |
 | Result report fails in transport | Retried with the same generation (idempotent); if all tries fail, lease expiry recovers the job |
@@ -298,13 +300,15 @@ worker becomes the child subreaper and checks the task binary. The supervisor,
 a `JobHandler` inside the `Worker` loop, then does this per attempt:
 
 1. spawn `epochflow-task` in its own process group and open its pidfd;
-2. on a valid `Hello`, set `RLIMIT_CORE=0` and send `TaskStart`;
-3. wait on the socket, the pidfd and an eventfd (lost lease, forced shutdown);
+2. on a valid `Hello`, set `RLIMIT_CORE=0` and, with `--task-memory-mb`,
+   `RLIMIT_AS`, then send `TaskStart`;
+3. wait on the socket, the pidfd and an eventfd (lost lease, forced shutdown),
+   with `--task-timeout-ms` also until that deadline;
    a cancel sends `SIGTERM` to the group, then `SIGKILL` after the grace, or
    `SIGKILL` at once if `TaskStart` is not queued yet;
 4. `SIGKILL` the group, read what is left, and reap every member;
 5. return the task's `Result`, or a retryable failure saying how it ended. A
-   failed result of a task stopped by a shutdown names that cause instead of
+   failed result of a task stopped by a timeout or shutdown names that cause instead of
    the handler's text and keeps its `retryable` flag.
 
 A worker-local fault (no usable task process) returns a failure with
@@ -314,7 +318,7 @@ checkpoint commits) are forwarded under the assignment's job id and generation,
 and an external operation left open ends `UNKNOWN`
 ([task protocol](protocol.md#task-protocol)). A second termination signal
 cancels the running task, and one that arrives while a grace is running kills it
-at once. Not yet built: a task timeout and a memory limit.
+at once.
 
 In the diagrams, dashed borders and lines mark Phase B and were drawn before it
 was built; colour and dash conventions are in

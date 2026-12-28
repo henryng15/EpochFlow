@@ -121,6 +121,12 @@ if (( process )); then
   refused 2 --task-binary="$bin/epochflow-task"
   refused 2 --isolation=thread --task-kill-grace-ms=10
   refused 2 --task-reap-timeout-ms=1000
+  refused 2 --task-timeout-ms=1000
+  refused 2 --task-memory-mb=512
+  refused 2 --isolation=process --task-timeout-ms=-1
+  refused 2 --isolation=process --task-memory-mb=255
+  grep -q 'task-memory-mb must be 0 (no limit) or between 256 and' "$work/refused.log" ||
+    fail "the memory minimum was not named"
   refused 2 --isolation=container
   refused 2 --isolation=process --task-reap-timeout-ms=0
   refused 1 --isolation=process --task-binary="$work/missing"

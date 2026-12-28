@@ -67,6 +67,31 @@ a grace from a lost lease or a finished task is running, kills the task at once.
 `SIGSTOP` and `SIGCONT` do not disturb the wait for signals. A worker in thread
 mode ignores further signals.
 
+#### Task limits
+
+Both limits are off by default and need `--isolation=process`.
+
+- `--task-timeout-ms` starts when the task is given its job. At the deadline the
+  task gets `SIGTERM`, and `SIGKILL` after `--task-kill-grace-ms`. A success
+  that arrives within the grace still counts; otherwise the attempt is a
+  retryable failure `task cancelled: timeout` (`UNKNOWN` with an unconfirmed
+  external operation). Set it well above the longest healthy job: a timeout
+  costs an attempt.
+- `--task-memory-mb` limits the **address space**, not resident memory: the
+  binary and libraries, thread stacks, allocator arenas and data all count. An
+  allocation beyond it fails; the kernel does not kill the task. For `train`,
+  allow at least **twice the state size plus 256 MiB** (a 256 MiB state: 768);
+  a save and a resume of 64, 128 and 256 MiB states fit under that rule on the
+  dev build. Because the failure is an ordinary allocation error, it ends as
+  whatever the code does with it: a failed result (`std::bad_alloc`), `SIGABRT`
+  or `SIGSEGV`. For `train`, a failure while loading checkpoints is a retryable
+  failure after `--artifact-failure-backoff-ms`, and one while saving skips that
+  checkpoint and continues. The worker logs the limit and the peak resident
+  memory beside each task's end, without claiming the limit was the cause. The
+  limit is incompatible with sanitizer builds. Descendants of a task inherit it,
+  each with its own address space. A bound on resident memory needs cgroups,
+  which EpochFlow does not set up.
+
 ### Docker Compose
 
 `docker-compose.yml` runs PostgreSQL 16 (named volume `pgdata`), one
@@ -289,6 +314,8 @@ Results are in the [Phase A summary](benchmarks/phase-a/summary.md).
 | worker | `--task-binary` | `epochflow-task` next to the worker | Task executable. This and the other `--task-*` flags need `--isolation=process` |
 | worker | `--task-kill-grace-ms` | 1000 | `SIGTERM` (or the task's result) to `SIGKILL` of its process group |
 | worker | `--task-reap-timeout-ms` | 60000 | A killed task not reaped by then: the worker exits without reporting |
+| worker | `--task-timeout-ms` | 0 (none) | Wall clock from `TaskStart`; a task still running then is cancelled like on a second signal, and reported as `task cancelled: timeout` |
+| worker | `--task-memory-mb` | 0 (none) | `RLIMIT_AS` of each task in MiB, at least 256; see "Task limits" |
 | worker | `--work-ms` | 0 | Simulated processing time per job, before its side effect |
 | worker | `--work-after-effect-ms` | 0 | Simulated processing after a side effect, before reporting |
 | worker | `--provider-log` | none | File acting as the external provider; required for `task=external` jobs |
@@ -653,15 +680,20 @@ runs the same scenario automatically, including the SIGKILL recovery. With
   | `task killed by signal N (NAME)` | Crash (`SIGSEGV`, `SIGABRT`) or kill; `SIGKILL` from outside is also how a kernel OOM kill looks |
   | `task exited with status N without a result` | The task ended early, with any status, 0 included |
   | `task protocol violation: ...` | The task sent a frame the supervisor does not accept |
+  | `task cancelled: timeout` | `--task-timeout-ms` passed |
   | `task cancelled: worker shutdown` or `lease lost` | The supervisor stopped it; the latter is discarded, not reported |
   | anything else | The handler's own failure, as in thread mode |
 
   Without an open external intent these are retried at once, up to
   `max_attempts` and the stall limit; with one the job is `UNKNOWN` and the
   reason follows `external operation started and not confirmed:`. A task
-  stopped by a shutdown keeps its handler's `retryable` flag. The coordinator
+  stopped by a timeout or shutdown keeps its handler's `retryable` flag. The coordinator
   logs nothing for an accepted failure report, and the worker's
   `reported failure` line carries no reason.
+- **Jobs fail with `std::bad_alloc`, `SIGABRT` or `SIGSEGV` under
+  `--task-memory-mb`**: compare the logged peak with the limit and apply the
+  sizing rule under "Task limits". A limit that is too low for the binary itself
+  shows as a worker-local fault or as every job failing.
 - **`task pid=N: ... not reaped in N ms; exiting`**: a task process could not be
   reaped (typically stuck in uninterruptible I/O). The worker exits without
   reporting and lease recovery takes over.

@@ -232,7 +232,20 @@ class Supervisor::Session {
   }
 
   bool CancelRequested() const {
-    return assignment_ != nullptr && (shutdowns_ > 0 || lease_lost_.stop_requested());
+    return assignment_ != nullptr &&
+           (shutdowns_ > 0 || lease_lost_.stop_requested() || TimedOut());
+  }
+
+  bool TimedOut() const { return timeout_at_ && Steady::now() >= *timeout_at_; }
+
+  // Until the next thing that is due: the armed deadline, or the task timeout
+  // while it has not caused a cancel yet.
+  int PollTimeout() const {
+    std::optional<Steady::time_point> due = deadline_;
+    if (state_ == State::kRunning && !cancelled_ && timeout_at_) {
+      due = due ? std::min(*due, *timeout_at_) : *timeout_at_;
+    }
+    return due ? Remaining(*due) : -1;
   }
 
   // Runs the protocol until the task has exited or has to be killed.
@@ -252,6 +265,9 @@ class Supervisor::Session {
         if (state_ == State::kStarting) return;
         if (state_ == State::kRunning) {
           state_ = State::kCancelling;
+          // The first cause is the one named; a lost lease overrides it.
+          if (shutdowns == 0) cause_ = "timeout";
+          Log(std::format("task pid={}: cancelling ({}); SIGTERM", pid_, Cause()));
           api_.Kill(-pid_, SIGTERM);
           StartGrace(shutdowns);
         }
@@ -259,7 +275,7 @@ class Supervisor::Session {
       const short events = static_cast<short>((eof_ ? 0 : POLLIN) | (outbox_.empty() ? 0 : POLLOUT));
       std::array<pollfd, 3> fds{pollfd{events == 0 ? -1 : fd_, events, 0},
                                 pollfd{pidfd_, POLLIN, 0}, pollfd{wake_, POLLIN, 0}};
-      if (::poll(fds.data(), fds.size(), deadline_ ? Remaining(*deadline_) : -1) < 0) {
+      if (::poll(fds.data(), fds.size(), PollTimeout()) < 0) {
         if (errno == EINTR) continue;
         throw std::system_error(errno, std::generic_category(), "poll");
       }
@@ -380,8 +396,12 @@ class Supervisor::Session {
       return;
     }
     if (draining_) return;  // already gone: nothing to limit or to start
+    // Both in force before TaskStart, so before any task work (I19).
     const rlimit no_core{0, 0};
-    if (api_.Prlimit(pid_, RLIMIT_CORE, &no_core) != 0) {
+    const auto bytes = static_cast<rlim_t>(options_.memory_mb) << 20;
+    const rlimit address_space{bytes, bytes};
+    if (api_.Prlimit(pid_, RLIMIT_CORE, &no_core) != 0 ||
+        (options_.memory_mb > 0 && api_.Prlimit(pid_, RLIMIT_AS, &address_space) != 0)) {
       fault_ = Errno("prlimit");
       return;
     }
@@ -394,6 +414,7 @@ class Supervisor::Session {
     outbox_ = ipc::EncodeFrame(
         TaskStartFor(*assignment_, options_, std::exchange(fault_armed_, false)));
     state_ = State::kRunning;
+    if (options_.task_timeout.count() > 0) timeout_at_ = Steady::now() + options_.task_timeout;
     Log(std::format("task pid={} started job={} generation={}", pid_, assignment_->job_id,
                     assignment_->generation));
     Flush();
@@ -722,15 +743,21 @@ class Supervisor::Session {
                                  : std::holds_alternative<JobUnknown>(ended) ? "outcome unknown"
                                                                              : "succeeded";
     const auto ms = [](const timeval& t) { return t.tv_sec * 1000 + t.tv_usec / 1000; };
-    Log(std::format("task pid={} job={} generation={}: {} (peak RSS {} MiB, CPU {} ms)",
+    // The limit is named beside the outcome, never as its cause (ADR 0012).
+    const std::string limit = options_.memory_mb > 0
+                                  ? std::format(", memory limit {} MiB", options_.memory_mb)
+                                  : std::string();
+    Log(std::format("task pid={} job={} generation={}: {} (peak RSS {} MiB, CPU {} ms{})",
                     logged_pid_, assignment_->job_id, assignment_->generation, how,
-                    usage_.ru_maxrss / 1024, ms(usage_.ru_utime) + ms(usage_.ru_stime)));
+                    usage_.ru_maxrss / 1024, ms(usage_.ru_utime) + ms(usage_.ru_stime), limit));
   }
+
+  // Why the attempt was cancelled.
+  const char* Cause() const { return lease_lost_.stop_requested() ? "lease lost" : cause_; }
 
   // How the task ended, open intents aside.
   HandlerResult Ended() const {
-    const std::string cancelled = std::format(
-        "task cancelled: {}", lease_lost_.stop_requested() ? "lease lost" : "worker shutdown");
+    const std::string cancelled = std::format("task cancelled: {}", Cause());
     if (result_) {
       HandlerResult ended = ToHandlerResult(*result_);
       // A task stopped while running fails for that cause, whatever its handler
@@ -776,6 +803,8 @@ class Supervisor::Session {
   bool drained_request_ = false;  // a request was read from the dead task
   bool limited_ = false;  // Hello accepted and limits applied
   bool cancelled_ = false;
+  const char* cause_ = "worker shutdown";  // of the cancel; see Cause
+  std::optional<Steady::time_point> timeout_at_;  // set with TaskStart
   // Operations answered START in this attempt, by (operation id, request).
   struct Intent {
     bool open = true;

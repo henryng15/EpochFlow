@@ -28,6 +28,11 @@ struct SupervisorOptions {
   std::chrono::milliseconds kill_grace{1000};
   // Deadline for reaping the group; then the worker exits.
   std::chrono::milliseconds reap_timeout{60000};
+  // Wall clock from TaskStart to the cancel; 0 = no timeout.
+  std::chrono::milliseconds task_timeout{0};
+  // RLIMIT_AS of the task in MiB, set before TaskStart; 0 = no limit. An
+  // allocation beyond it fails; it is not reported as an OOM kill (ADR 0012).
+  std::int64_t memory_mb = 0;
   // --artifact-failure-backoff-ms: how long a failure from checkpoints that
   // could not be loaded, or from a worker-local fault, waits before it is
   // reported.

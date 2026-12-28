@@ -52,6 +52,10 @@ constexpr const char* kUsage = R"(usage: epochflow-worker [flags]
                               (default 1000)
   --task-reap-timeout-ms=N    exit if a killed task is not reaped in N ms
                               (default 60000)
+  --task-timeout-ms=N         cancel a task still running N ms after it was
+                              given its job (default 0: no timeout)
+  --task-memory-mb=N          address-space limit of a task in MiB (RLIMIT_AS),
+                              at least 256 (default 0: no limit)
                               The --task-* flags need --isolation=process
   --work-ms=N                 simulated processing time per job, spent before
                               its side effect (default 0)
@@ -218,7 +222,11 @@ void CheckBlobDir(const std::filesystem::path& dir,
 }
 
 constexpr const char* kTaskFlags[] = {"task-binary", "task-kill-grace-ms",
-                                      "task-reap-timeout-ms"};
+                                      "task-reap-timeout-ms", "task-timeout-ms",
+                                      "task-memory-mb"};
+
+// Below this a task cannot be relied on to start.
+constexpr std::int64_t kMinTaskMemoryMb = 256;
 
 // A duration flag in [minimum, INT_MAX] ms, so that it fits a poll timeout.
 std::chrono::milliseconds Milliseconds(const epochflow::Flags& flags, const std::string& name,
@@ -249,7 +257,7 @@ int main(int argc, char** argv) {
                        "provider-log", "fault", "work-after-effect-ms", "blob-dir",
                        "blob-reserve-bytes", "artifact-failure-backoff-ms", "fault-skip", "fault-count",
                        "log-steps", "isolation", "task-binary", "task-kill-grace-ms",
-                       "task-reap-timeout-ms", "help"});
+                       "task-reap-timeout-ms", "task-timeout-ms", "task-memory-mb", "help"});
     if (flags.Has("help") || !flags.positional().empty()) {
       std::cout << kUsage;
       return flags.Has("help") ? 0 : 2;
@@ -383,6 +391,15 @@ int main(int argc, char** argv) {
                                    "epochflow-task";
       task.kill_grace = Milliseconds(flags, "task-kill-grace-ms", 1000, 0);
       task.reap_timeout = Milliseconds(flags, "task-reap-timeout-ms", 60000, 1);
+      task.task_timeout = Milliseconds(flags, "task-timeout-ms", 0, 0);
+      task.memory_mb = flags.GetInt("task-memory-mb", 0);
+      constexpr std::int64_t kMaximumMb = std::numeric_limits<int>::max();
+      if (task.memory_mb != 0 &&
+          (task.memory_mb < kMinTaskMemoryMb || task.memory_mb > kMaximumMb)) {
+        throw std::invalid_argument(std::format(
+            "--task-memory-mb must be 0 (no limit) or between {} and {}", kMinTaskMemoryMb,
+            kMaximumMb));
+      }
       task.artifact_failure_backoff = backoff;
       task.work = task_options.work;
       task.work_after_effect = task_options.work_after_effect;

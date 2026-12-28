@@ -244,8 +244,9 @@ during startup:
 **Supervisor.** `src/worker/supervisor.*` spawns the task with its own process
 group, an empty signal mask, default dispositions, `/dev/null` on stdin, stderr
 as stdout and only fd 3 besides. Its end of the socket is non-blocking. It
-waits 5 s for `Hello`, sets `RLIMIT_CORE=0` and sends `TaskStart` with every
-`TaskConfig` field set. A missing or invalid `Hello`, another version or a
+waits 5 s for `Hello`, sets `RLIMIT_CORE=0` (and `RLIMIT_AS` with
+`--task-memory-mb`) and sends `TaskStart` with every `TaskConfig` field set. The
+task timeout (`--task-timeout-ms`) runs from then and cancels like a shutdown. A missing or invalid `Hello`, another version or a
 failed `prlimit` is a worker-local fault. A lost lease or forced shutdown before
 `TaskStart` is queued kills the group with `SIGKILL` at once, since no work has run; afterwards it sends
 `SIGTERM` to the group and `SIGKILL` after the grace (`--task-kill-grace-ms`, 1 s). The same grace

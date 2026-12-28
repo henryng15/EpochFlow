@@ -128,7 +128,7 @@ the worker, coordinator, recovery and side-effect paths. Use
 | **Done** | The job engine, PostgreSQL storage, lease recovery and fault-injection demo work. |
 | **Done** | Phase A: checkpoints, resumable execution, artifact garbage collection and the stall limit. |
 | **Done** | Uncertain external payments are held for review; an operator can record the confirmed outcome. |
-| **In progress** | [Phase B](docs/architecture.md#phase-b-process-isolation-in-progress): `--isolation=process` runs each job in its own process and kills it on lease loss; limits and measurements are not done. |
+| **In progress** | [Phase B](docs/architecture.md#phase-b-process-isolation-in-progress): `--isolation=process` runs each job in its own process and kills it on lease loss; it can also limit a task's time and memory; measurements are not done. |
 | **Deferred** | A decision trace and an AI document-processing example. |
 
 See [Phase 2](docs/phase-2.md) for the detailed plan and evidence.

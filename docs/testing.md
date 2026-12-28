@@ -124,6 +124,13 @@ ignores it along with two grandchildren, a loss during the handshake, and
 dropped renewals until the coordinator reclaims the job;
 `Client.RenewDeadlineIsClampedToThirdOfLease` checks the deadline on a real
 RPC.
+Cancellation and limits add: no new effect after a cancel (a confirmation and,
+with the lease held, a checkpoint commit still go), a provider call that outlasts
+the grace and is never repeated, a further shutdown during a grace, one case per
+row of the classification table with and without an open intent, the task
+timeout, and the memory limit (a large allocation, and `train` loading and
+saving under it). The memory-limit tests skip in sanitizer builds, whose shadow
+memory does not fit under `RLIMIT_AS`.
 
 End to end, `e2e.smoke_process` and `e2e.restart_process` run the thread-mode
 scripts with `--isolation=process`; the smoke run also checks that a task dies
@@ -131,6 +138,8 @@ with its worker, that task flags in thread mode and a failed self-check acquire
 nothing, and that a second signal cancels the running job.
 `e2e.task_binary_replaced_with_incompatible_version` replaces the task binary
 under a running process-mode worker.
+`e2e.second_signal` covers one signal, two, a third during the grace, `SIGSTOP`
+and `SIGCONT` during the wait, and thread mode ignoring further signals.
 
 ### Fault injection
 
@@ -307,7 +316,7 @@ cannot pass silently.
 | `tests/contract/` | `JobStore` contract suite and `StoreHarness` |
 | `tests/support/` | `ManualClock`, `WaitUntil`, `PgTestSchema` |
 | `tests/grpc/` | gRPC tests, binary `epochflow_grpc_tests` |
-| `tests/e2e/` | Process-level tests (`e2e.smoke`, `e2e.restart`, `e2e.checkpoint_resume`, `e2e.task_binary_replaced_with_incompatible_version`) |
+| `tests/e2e/` | Process-level tests (`e2e.smoke`, `e2e.restart`, `e2e.checkpoint_resume`, `e2e.task_binary_replaced_with_incompatible_version`, `e2e.second_signal`) |
 | `tests/faults/` | Fault-injection scenarios (`faults`) |
 | `scripts/epochflow_cluster.py` | Process control shared by the fault scenarios and the benchmark |
 | `scripts/bench.py`, `scripts/demo-docker.sh` | Benchmark (`bench.smoke`) and Docker demo |

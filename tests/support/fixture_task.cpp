@@ -9,17 +9,23 @@
 
 #include <dirent.h>
 #include <signal.h>
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
 #include <chrono>
+#include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <memory>
+#include <new>
 #include <set>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace {
 
@@ -242,7 +248,7 @@ int main(int argc, char** argv) {
   sigemptyset(&sigterm);
   sigaddset(&sigterm, SIGTERM);
   if (mode == "after-cancel" || mode == "begin-late-confirm" || mode == "apply-then-await-cancel" ||
-      mode == "fail-after-term-final") {
+      mode == "fail-after-term-final" || mode == "succeed-after-term") {
     ::sigprocmask(SIG_BLOCK, &sigterm, nullptr);
   }
   channel.Send(hello);
@@ -262,6 +268,42 @@ int main(int argc, char** argv) {
   if (mode.starts_with("begin-") || mode == "confirm-without-start") return External(channel, mode, sigterm);
   if (mode == "apply-then-await-cancel") return ApplyThenAwaitCancel(channel, sigterm);
   if (mode.starts_with("end-")) End(mode.substr(4));
+  if (mode == "succeed-after-term") {
+    int signal = 0;
+    ::sigwait(&sigterm, &signal);
+    v1::ChildMessage last;
+    last.mutable_result()->set_succeeded("finished");
+    channel.Send(last);
+    return 0;
+  }
+  if (mode == "report-limits" || mode == "allocate") {
+    v1::ChildMessage last;
+    if (mode == "report-limits") {
+      rlimit core{}, address{};
+      if (::getrlimit(RLIMIT_CORE, &core) != 0 || ::getrlimit(RLIMIT_AS, &address) != 0) return 1;
+      last.mutable_result()->set_succeeded(std::format(
+          "core={} address={}", static_cast<std::uint64_t>(core.rlim_cur),
+          static_cast<std::uint64_t>(address.rlim_cur)));
+    } else {
+      // Up to 1 GiB, written so that it is resident.
+      constexpr std::size_t kChunk = 16 << 20;
+      std::vector<std::unique_ptr<char[]>> held;
+      try {
+        for (int i = 0; i < 64; ++i) {
+          held.push_back(std::make_unique_for_overwrite<char[]>(kChunk));
+          std::memset(held.back().get(), 1, kChunk);
+        }
+        last.mutable_result()->set_succeeded("allocated 1 GiB");
+      } catch (const std::bad_alloc&) {
+        held.clear();
+        auto& failed = *last.mutable_result()->mutable_failed();
+        failed.set_reason("allocation failed");
+        failed.set_retryable(true);
+      }
+    }
+    channel.Send(last);
+    return 0;
+  }
   // A failed result that must not be retried: after the SIGTERM of a cancel, or
   // at once and then a hang.
   if (mode == "fail-after-term-final" || mode == "fail-and-hang") {

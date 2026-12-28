@@ -10,6 +10,7 @@
 #include "worker/external_provider.h"
 #include "worker/supervisor.h"
 #include "worker/tasks.h"
+#include "worker/train.h"
 
 #include "epochflow/task/v1/task.pb.h"
 
@@ -817,6 +818,21 @@ TEST(Supervisor, SigtermIgnoringTaskIsKilledAfterGrace) {
   ExpectNoChildren();
 }
 
+struct Artifacts {
+  TempDir dir;
+  Artifacts() {
+    const auto result = blob::FsBlobStore::Initialize(dir.path(), "test");
+    if (!result.ok()) throw std::runtime_error(result.error);
+  }
+};
+
+SupervisorOptions TrainOptions(const Artifacts& artifacts) {
+  SupervisorOptions options = Options();
+  options.blob_dir = artifacts.dir.path();
+  options.blob_reserve_bytes = 0;
+  return options;
+}
+
 // --- external operations -----------------------------------------------------
 
 std::size_t Lines(const std::filesystem::path& file) {
@@ -1351,21 +1367,6 @@ TEST(Supervisor, LoadFailureBacksOffInWorker) {
 }
 
 // An initialized artifact directory.
-struct Artifacts {
-  TempDir dir;
-  Artifacts() {
-    const auto result = blob::FsBlobStore::Initialize(dir.path(), "test");
-    if (!result.ok()) throw std::runtime_error(result.error);
-  }
-};
-
-SupervisorOptions TrainOptions(const Artifacts& artifacts) {
-  SupervisorOptions options = Options();
-  options.blob_dir = artifacts.dir.path();
-  options.blob_reserve_bytes = 0;
-  return options;
-}
-
 // The lines of the task's log that scripts/bench_phase_a.py reads, with its own
 // pattern.
 TEST(Supervisor, TrainLogLinesParse) {
@@ -1606,6 +1607,17 @@ TEST(Supervisor, ClassifiesEachEnding) {
 // keeps its flag and backoff; one that came before the shutdown is kept whole.
 TEST(Supervisor, CancelKeepsNonRetryable) {
   Fixture fixture;
+  {
+    SupervisorOptions options = Options(fixture.Mode("fail-after-term-final"));
+    options.task_timeout = milliseconds{100};
+    Supervisor supervisor(options, Source());
+    supervisor.SelfCheck();
+    const HandlerResult result = supervisor.Run(Job("x"), std::stop_token{});
+    const auto* failed = std::get_if<JobFailed>(&result);
+    ASSERT_NE(failed, nullptr) << Succeeded(result);
+    EXPECT_EQ(failed->reason, "task cancelled: timeout");
+    EXPECT_FALSE(failed->retryable);
+  }
   for (const bool before : {false, true}) {
     SCOPED_TRACE(before ? "result first" : "cancel first");
     SupervisorOptions options =
@@ -1631,6 +1643,163 @@ TEST(Supervisor, CancelKeepsNonRetryable) {
     EXPECT_EQ(failed->backoff, milliseconds{100});
     ExpectNoChildren();
   }
+}
+
+// --- timeout and memory limit (story 5.2) ------------------------------------
+
+// The handler answers a cancel with "lease lost"; the report says what happened.
+TEST(Supervisor, TimeoutOverridesHandlerText) {
+  Fixture fixture;
+  for (const bool ignores : {false, true}) {
+    SCOPED_TRACE(ignores ? "ignores SIGTERM" : "cooperates");
+    SupervisorOptions options =
+        ignores ? Options(fixture.Mode("ignore-sigterm")) : Options();
+    options.work = std::chrono::seconds{60};
+    options.task_timeout = milliseconds{200};
+    options.kill_grace = milliseconds{300};
+    Supervisor supervisor(options, Source());
+    supervisor.SelfCheck();
+    const auto start = std::chrono::steady_clock::now();
+    const HandlerResult result = supervisor.Run(Job("x"), std::stop_token{});
+    const auto took = std::chrono::steady_clock::now() - start;
+    EXPECT_EQ(Succeeded(result), "failed: task cancelled: timeout");
+    EXPECT_TRUE(std::get<JobFailed>(result).retryable);
+    EXPECT_GE(took, options.task_timeout);
+    // Overshoot within the grace plus 200 ms (NFR-B6).
+    EXPECT_LE(took, options.task_timeout + options.kill_grace + milliseconds{200});
+    ExpectNoChildren();
+  }
+}
+
+TEST(Supervisor, SuccessWithinTheGraceAfterTimeoutCounts) {
+  Fixture fixture;
+  SupervisorOptions options = Options(fixture.Mode("succeed-after-term"));
+  options.task_timeout = milliseconds{100};
+  Supervisor supervisor(options, Source());
+  supervisor.SelfCheck();
+  EXPECT_EQ(Succeeded(supervisor.Run(Job("x"), std::stop_token{})), "finished");
+  ExpectNoChildren();
+}
+
+TEST(Supervisor, TimeoutWithOpenIntentIsUnknown) {
+  Fixture fixture;
+  Proxied source;
+  SupervisorOptions options = Options(fixture.Mode("begin-hang"));
+  options.task_timeout = milliseconds{200};
+  const HandlerResult result = RunWith(source, source.Submit("x"), options);
+  EXPECT_EQ(Succeeded(result),
+            "unknown: external operation started and not confirmed: task cancelled: timeout");
+  ExpectNoChildren();
+}
+
+// The lease is still held: new effects are refused, a written checkpoint is not.
+TEST(Supervisor, CommitIsForwardedAfterTimeout) {
+  Fixture fixture;
+  Proxied source;
+  const Assignment a = source.Submit("x");
+  SupervisorOptions options = Options(fixture.Mode("after-cancel"));
+  options.task_timeout = milliseconds{100};
+  const HandlerResult result = RunWith(source, a, options);
+  const int stale = v1::STATUS_STALE;
+  EXPECT_EQ(Succeeded(result),
+            std::format("{} {} {}", stale, stale, static_cast<int>(v1::STATUS_ACCEPTED)));
+  EXPECT_EQ(source.calls, std::vector<std::string>{"commit job=1 generation=1 step=1"});
+  ExpectNoChildren();
+}
+
+TEST(Supervisor, LimitsAreSetBeforeTaskStart) {
+  Fixture fixture;
+  SupervisorOptions options = Options(fixture.Mode("report-limits"));
+  options.memory_mb = 300;
+  Supervisor supervisor(options, Source());
+  supervisor.SelfCheck();
+  EXPECT_EQ(Succeeded(supervisor.Run(Job("x"), std::stop_token{})),
+            std::format("core=0 address={}", 300ULL << 20));
+  ExpectNoChildren();
+}
+
+// A sanitizer's shadow memory does not fit under an address-space limit.
+#if defined(__SANITIZE_THREAD__) || defined(__SANITIZE_ADDRESS__)
+#define SKIP_UNDER_SANITIZER() GTEST_SKIP() << "RLIMIT_AS and sanitizers do not mix"
+#else
+#define SKIP_UNDER_SANITIZER()
+#endif
+
+TEST(Supervisor, MemoryLimitFailsAllocation) {
+  SKIP_UNDER_SANITIZER();
+  Fixture fixture;
+  // The fixture that allocates, and a real task whose state does not fit.
+  for (const auto& [binary, payload] :
+       {std::pair<std::filesystem::path, std::string>{fixture.Mode("allocate"), "x"},
+        {EPOCHFLOW_TASK_BIN, "task=train;steps=1;state_mib=512;seed=1"}}) {
+    SCOPED_TRACE(binary.string());
+    SupervisorOptions options = Options(binary);
+    options.memory_mb = 300;
+    std::string log;
+    options.log = [&](std::string_view line) { log += std::string(line) + "\n"; };
+    Supervisor supervisor(options, Source());
+    supervisor.SelfCheck();
+    const HandlerResult result = supervisor.Run(Job(payload), std::stop_token{});
+    ASSERT_TRUE(std::holds_alternative<JobFailed>(result)) << Succeeded(result);
+    EXPECT_TRUE(std::get<JobFailed>(result).retryable);
+    EXPECT_NE(log.find("memory limit 300 MiB"), std::string::npos) << log;
+    EXPECT_NE(log.find("peak RSS "), std::string::npos) << log;
+    ExpectNoChildren();
+  }
+}
+
+// Not enough room to read and decode a checkpoint: a retryable failure that
+// backs off, never a restart from step 0.
+TEST(Supervisor, MemoryLimitWhileLoadingBacksOff) {
+  SKIP_UNDER_SANITIZER();
+  Artifacts artifacts;
+  const std::string payload = "task=train;steps=2;state_mib=160;seed=1";
+  Proxied source;
+  {
+    std::string error;
+    TrainState state = InitTrainState(*ParseTrainConfig(ParsePayload(payload), error));
+    state.step = 1;
+    blob::BlobStoreOptions store;
+    store.reserve_bytes = 0;
+    const auto opened = blob::FsBlobStore::Open(artifacts.dir.path(), std::nullopt, store);
+    ASSERT_TRUE(opened.ok()) << opened.error;
+    const blob::PutResult put = opened.store->Put(EncodeTrainState(state));
+    ASSERT_TRUE(put.ok()) << put.error;
+    source.refs = {{1, 1, put.digest, static_cast<std::int64_t>(put.size)}};
+  }
+  SupervisorOptions options = TrainOptions(artifacts);
+  options.memory_mb = 300;
+  options.artifact_failure_backoff = milliseconds{400};
+  source.store.Submit({payload, 3});
+  const auto assignment = source.Acquire("w");  // carries the ref
+  ASSERT_TRUE(assignment);
+  const HandlerResult result = RunWith(source, *assignment, options);
+  const auto* failed = std::get_if<JobFailed>(&result);
+  ASSERT_NE(failed, nullptr) << Succeeded(result);
+  EXPECT_TRUE(failed->reason.starts_with("cannot load checkpoints: ")) << failed->reason;
+  EXPECT_TRUE(failed->retryable);
+  EXPECT_EQ(failed->backoff, milliseconds{400});
+  ExpectNoChildren();
+}
+
+// Room for the state but not for its encoded copy: the save is skipped.
+TEST(Supervisor, MemoryLimitWhileSavingSkipsTheCheckpoint) {
+  SKIP_UNDER_SANITIZER();
+  Artifacts artifacts;
+  SupervisorOptions options = TrainOptions(artifacts);
+  options.memory_mb = 300;
+  Proxied source;
+  const Assignment a =
+      source.Submit("task=train;steps=2;state_mib=160;seed=1;checkpoint_every=1");
+  Supervisor supervisor(options, source);
+  supervisor.SelfCheck();
+  ::testing::internal::CaptureStderr();
+  const HandlerResult result = supervisor.Run(a, std::stop_token{});
+  const std::string log = ::testing::internal::GetCapturedStderr();
+  EXPECT_TRUE(Succeeded(result).starts_with("train_digest=")) << Succeeded(result);
+  EXPECT_NE(log.find("skipped checkpoint step=1: "), std::string::npos) << log;
+  EXPECT_TRUE(source.commits.empty());
+  ExpectNoChildren();
 }
 
 // --- lease loss (story 3.3) --------------------------------------------------
