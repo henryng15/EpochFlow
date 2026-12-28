@@ -586,5 +586,16 @@ TEST(Supervisor, SecondSupervisorInProcessIsRefused) {
   Supervisor(Options()).SelfCheck();  // the first one is gone
 }
 
+TEST(Supervisor, PipelinedRequestIsViolation) {
+  Fixture fixture;
+  EXPECT_EQ(Succeeded(RunOnce(fixture.Mode("sequential-requests"), Job("x"))), "answered twice");
+  const HandlerResult result = RunOnce(fixture.Mode("pipelined-requests"), Job("x"));
+  EXPECT_EQ(Succeeded(result),
+            "failed: task protocol violation: bytes sent before the previous request was answered");
+  EXPECT_TRUE(std::get<JobFailed>(result).retryable);
+  EXPECT_FALSE(std::get<JobFailed>(result).exit_worker);
+  ExpectNoChildren();
+}
+
 }  // namespace
 }  // namespace epochflow::testing

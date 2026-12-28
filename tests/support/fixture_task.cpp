@@ -84,6 +84,23 @@ int main(int argc, char** argv) {
 
   v1::ChildMessage reply;
   std::string result = state;
+  if (mode == "sequential-requests" || mode == "pipelined-requests") {
+    v1::ChildMessage request;
+    request.mutable_apply_ledger()->set_operation_id("op");
+    const std::string frame = epochflow::ipc::EncodeFrame(request);
+    v1::SupervisorMessage answer;
+    if (mode == "pipelined-requests") {
+      const std::string both = frame + frame;  // one write, no wait
+      if (::send(3, both.data(), both.size(), MSG_NOSIGNAL) < 0) return 1;
+      channel.Receive(answer);
+    } else {
+      channel.Send(request);
+      channel.Receive(answer);
+      channel.Send(request);
+    }
+    channel.Receive(answer);
+    result = "answered twice";
+  }
   if (mode == "slow-reader") result = std::to_string(message.start().payload().size());
   if (mode == "hang") Sleep();
   if (mode == "exit-without-result") return 3;

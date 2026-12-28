@@ -314,17 +314,31 @@ class Supervisor::Session {
   void OnRequest() {
     if (draining_) return;
     if (!outbox_.empty()) {
-      violation_ = "a request before the previous one was answered";
+      violation_ = "bytes sent before the previous request was answered";
       return;
     }
     v1::SupervisorMessage reply;
     reply.set_call_failed("the supervisor does not proxy this call yet");
     outbox_ = ipc::EncodeFrame(reply);
+    replying_ = true;
     Flush();
+  }
+
+  // The task sends nothing between a request and its whole reply: anything it
+  // sent is here if a byte was read and not yet decoded, or waits on the socket.
+  bool SentEarly() const {
+    char byte = 0;
+    return decoder_.buffered() > 0 || ::recv(fd_, &byte, 1, MSG_PEEK | MSG_DONTWAIT) > 0;
   }
 
   void Flush() {
     while (!outbox_.empty()) {
+      // Looked at before each send: after the last one the task may answer.
+      if (replying_ && SentEarly()) {
+        violation_ = "bytes sent before the previous request was answered";
+        outbox_.clear();
+        break;
+      }
       const ssize_t n = ::send(fd_, outbox_.data(), outbox_.size(), MSG_NOSIGNAL);
       if (n >= 0) {
         outbox_.erase(0, static_cast<std::size_t>(n));
@@ -334,6 +348,7 @@ class Supervisor::Session {
         outbox_.clear();  // the task is gone; its exit says how
       }
     }
+    if (outbox_.empty()) replying_ = false;
   }
 
   // Kills the group first, so that no descendant can add to what is read.
@@ -437,6 +452,7 @@ class Supervisor::Session {
   std::optional<Steady::time_point> deadline_;
   ipc::FrameDecoder decoder_;
   std::string outbox_;
+  bool replying_ = false;  // outbox_ answers a request
   bool eof_ = false;
   bool draining_ = false;
   bool limited_ = false;  // Hello accepted and limits applied
