@@ -64,6 +64,14 @@ class Fixture {
   TempDir dir_;
 };
 
+// For the tests whose tasks make no fenced call.
+WorkSource& Source() {
+  static ManualClock clock;
+  static InMemoryJobStore store(clock);
+  static StoreWorkSource source(store, std::chrono::seconds{10});
+  return source;
+}
+
 SupervisorOptions Options(const std::filesystem::path& binary = EPOCHFLOW_TASK_BIN) {
   SupervisorOptions options;
   options.task_binary = binary;
@@ -194,20 +202,20 @@ void ExpectNoChildren() {
 
 TEST(Supervisor, SelfCheckRejectsMismatch) {
   Fixture fixture;
-  Supervisor(Options()).SelfCheck();
+  Supervisor(Options(), Source()).SelfCheck();
   ExpectNoChildren();
 
   for (const auto& binary :
        {std::filesystem::path("/nonexistent/epochflow-task"), fixture.Mode("wrong-version")}) {
     SCOPED_TRACE(binary.string());
-    EXPECT_THROW(Supervisor(Options(binary)).SelfCheck(), std::runtime_error);
+    EXPECT_THROW(Supervisor(Options(binary), Source()).SelfCheck(), std::runtime_error);
     ExpectNoChildren();
   }
   for (const char* call : {"pidfd_open", "prlimit", "subreaper"}) {
     SCOPED_TRACE(call);
     FailingApi api;
     api.fail = call;
-    EXPECT_THROW(Supervisor(Options(), api).SelfCheck(), std::runtime_error);
+    EXPECT_THROW(Supervisor(Options(), Source(), api).SelfCheck(), std::runtime_error);
     ExpectNoChildren();
   }
 }
@@ -223,7 +231,7 @@ Assignment Job(std::string payload) {
 }
 
 HandlerResult RunOnce(const std::filesystem::path& binary, const Assignment& a) {
-  Supervisor supervisor(Options(binary));
+  Supervisor supervisor(Options(binary), Source());
   supervisor.SelfCheck();
   return supervisor.Run(a, std::stop_token{});
 }
@@ -276,7 +284,7 @@ TEST(Supervisor, LargeAssignmentDoesNotBlockLoop) {
   EXPECT_EQ(Succeeded(RunOnce(EPOCHFLOW_TASK_BIN, large)), "processed:" + large.payload);
 
   // A task that never reads it must not keep a cancel from being seen.
-  Supervisor supervisor(Options(fixture.Mode("never-read")));
+  Supervisor supervisor(Options(fixture.Mode("never-read")), Source());
   supervisor.SelfCheck();
   std::jthread cancel([&supervisor] {
     std::this_thread::sleep_for(milliseconds{200});
@@ -293,7 +301,7 @@ TEST(Supervisor, HangAfterResultIsKilled) {
   Fixture fixture;
   SupervisorOptions options = Options(fixture.Mode("hang-after-result"));
   options.kill_grace = milliseconds{200};
-  Supervisor supervisor(options);
+  Supervisor supervisor(options, Source());
   supervisor.SelfCheck();
   const auto start = std::chrono::steady_clock::now();
   const HandlerResult result = supervisor.Run(Job("x"), std::stop_token{});
@@ -307,7 +315,7 @@ bool Gone(pid_t pid) { return ::kill(pid, 0) == -1 && errno == ESRCH; }
 
 TEST(Supervisor, GrandchildIsKilledAndReaped) {
   Fixture fixture;
-  Supervisor supervisor(Options(fixture.Mode("grandchild")));
+  Supervisor supervisor(Options(fixture.Mode("grandchild")), Source());
   supervisor.SelfCheck();
   const HandlerResult result = supervisor.Run(Job("x"), std::stop_token{});
   ASSERT_TRUE(std::holds_alternative<JobSucceeded>(result)) << Succeeded(result);
@@ -339,7 +347,7 @@ TEST(Supervisor, SignalsGroupBeforeReapingLeader) {
     RecordingApi api;
     SupervisorOptions options = Options(fixture.Mode(mode));
     options.kill_grace = milliseconds{100};
-    Supervisor supervisor(options, api);
+    Supervisor supervisor(options, Source(), api);
     supervisor.SelfCheck();
     api.calls.clear();
     supervisor.Run(Job("x"), std::stop_token{});
@@ -365,7 +373,7 @@ TEST(Supervisor, LogsEscapedDescendant) {
   options.log = [&lines](std::string_view line) { lines.emplace_back(line); };
   HandlerResult result;
   {
-    Supervisor supervisor(options);
+    Supervisor supervisor(options, Source());
     supervisor.SelfCheck();
     result = supervisor.Run(Job("x"), std::stop_token{});
   }
@@ -381,7 +389,7 @@ TEST(Supervisor, LogsEscapedDescendant) {
   lines.clear();
   options.task_binary = EPOCHFLOW_TASK_BIN;
   {
-    Supervisor supervisor(options);
+    Supervisor supervisor(options, Source());
     supervisor.SelfCheck();
     supervisor.Run(Job("x"), std::stop_token{});
   }
@@ -428,7 +436,7 @@ TEST(Supervisor, ReapDeadlineExitsWorker) {
           api.member = member;
           SupervisorOptions options = Options();
           options.reap_timeout = milliseconds{200};
-          Supervisor supervisor(options, api);
+          Supervisor supervisor(options, Source(), api);
           supervisor.SelfCheck();
           api.armed = true;
           supervisor.Run(Job("x"), std::stop_token{});
@@ -443,7 +451,7 @@ std::size_t OpenDescriptors() {
 }
 
 TEST(Supervisor, NoLeakOver1000Tasks) {
-  Supervisor supervisor(Options());
+  Supervisor supervisor(Options(), Source());
   supervisor.SelfCheck();
   const std::size_t before = OpenDescriptors();
   for (int i = 0; i < 1000; ++i) {
@@ -465,7 +473,7 @@ TEST(Supervisor, ExceptionInSupervisorStillReapsBeforeReturn) {
     task = std::stoi(std::string(line.substr(at + 9)));
     throw std::runtime_error("injected");
   };
-  Supervisor supervisor(options);
+  Supervisor supervisor(options, Source());
   supervisor.SelfCheck();
   EXPECT_THROW(supervisor.Run(Job("x"), std::stop_token{}), std::runtime_error);
   ASSERT_GT(task, 0);
@@ -501,7 +509,7 @@ TEST(Supervisor, WorkerFaultsAreOneRetryableFailure) {
     SupervisorOptions options = Options(fixture.Good(mode.empty() ? c.name : mode));
     options.handshake_timeout = milliseconds{500};
     options.artifact_failure_backoff = milliseconds{1234};
-    Supervisor supervisor(options, api);
+    Supervisor supervisor(options, Source(), api);
     supervisor.SelfCheck();
     // Only now does it break.
     api.fail = c.call;
@@ -524,7 +532,7 @@ TEST(Supervisor, CancelDuringHandshakeIsNotAFault) {
   Fixture fixture;
   for (const bool shutdown : {false, true}) {
     SCOPED_TRACE(shutdown ? "shutdown" : "lease lost");
-    Supervisor supervisor(Options(fixture.Good("no-hello-hang")));
+    Supervisor supervisor(Options(fixture.Good("no-hello-hang")), Source());
     supervisor.SelfCheck();
     fixture.Replace("no-hello-hang");
     std::stop_source lease;
@@ -559,7 +567,7 @@ struct CountingApi : ProcessApi {
 TEST(Supervisor, RunRequiresSelfCheck) {
   CountingApi api;
   const auto refused = [&] {
-    Supervisor supervisor(Options(), api);
+    Supervisor supervisor(Options(), Source(), api);
     const HandlerResult result = supervisor.Run(Job("x"), std::stop_token{});
     const auto* failed = std::get_if<JobFailed>(&result);
     return failed != nullptr && failed->exit_worker &&
@@ -571,7 +579,7 @@ TEST(Supervisor, RunRequiresSelfCheck) {
   FailingApi broken;
   broken.fail = "prlimit";
   {
-    Supervisor failing(Options(), broken);
+    Supervisor failing(Options(), Source(), broken);
     EXPECT_THROW(failing.SelfCheck(), std::runtime_error);
     const HandlerResult result = failing.Run(Job("x"), std::stop_token{});
     EXPECT_TRUE(std::get<JobFailed>(result).exit_worker);
@@ -581,11 +589,11 @@ TEST(Supervisor, RunRequiresSelfCheck) {
 // Reaping leftovers waits for any child of the process.
 TEST(Supervisor, SecondSupervisorInProcessIsRefused) {
   {
-    const Supervisor first(Options());
-    EXPECT_THROW(Supervisor{Options()}, std::logic_error);
-    EXPECT_THROW(Supervisor{Options()}, std::logic_error);  // the refusal holds
+    const Supervisor first(Options(), Source());
+    EXPECT_THROW(Supervisor(Options(), Source()), std::logic_error);
+    EXPECT_THROW(Supervisor(Options(), Source()), std::logic_error);  // the refusal holds
   }
-  Supervisor(Options()).SelfCheck();  // the first one is gone
+  Supervisor(Options(), Source()).SelfCheck();  // the first one is gone
 }
 
 TEST(Supervisor, PipelinedRequestIsViolation) {
@@ -601,7 +609,7 @@ TEST(Supervisor, PipelinedRequestIsViolation) {
 
 TEST(Supervisor, ForcedShutdownSpawnsNoMoreTasks) {
   CountingApi api;
-  Supervisor supervisor(Options(), api);
+  Supervisor supervisor(Options(), Source(), api);
   supervisor.SelfCheck();
   supervisor.ForceShutdown();
   api.spawns = 0;
@@ -627,7 +635,7 @@ TEST(Supervisor, SigtermIgnoringTaskIsKilledAfterGrace) {
     task = std::stoi(std::string(line.substr(at + 9)));
     lease.request_stop();
   };
-  Supervisor supervisor(options, api);
+  Supervisor supervisor(options, Source(), api);
   supervisor.SelfCheck();
   api.calls.clear();
   api.killed.clear();

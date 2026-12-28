@@ -8,6 +8,7 @@
 #include "common/log.h"
 #include "core/job.h"
 #include "worker/task_spawn.h"
+#include "worker/work_source.h"
 #include "worker/worker.h"
 
 #include <atomic>
@@ -55,8 +56,10 @@ struct SupervisorOptions {
 // second live Supervisor is refused; other spawning cannot be detected.
 class Supervisor {
  public:
-  // Throws std::logic_error while another Supervisor exists in this process.
-  explicit Supervisor(SupervisorOptions options, ProcessApi& api = SystemProcessApi());
+  // Proxies the task's fenced operations to `source`, the one the Worker
+  // reports to; it must outlive this object. Throws std::logic_error while
+  // another Supervisor exists in this process.
+  Supervisor(SupervisorOptions options, WorkSource& source, ProcessApi& api = SystemProcessApi());
   ~Supervisor();
   Supervisor(const Supervisor&) = delete;
 
@@ -85,6 +88,7 @@ class Supervisor {
 
   Claim claim_;  // first: released if the constructor fails later
   SupervisorOptions options_;
+  WorkSource& source_;
   ProcessApi& api_;
   std::atomic<bool> shutdown_{false};
   std::atomic<bool> ready_{false};  // SelfCheck succeeded

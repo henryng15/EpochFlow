@@ -474,8 +474,8 @@ Supervisor::Claim::Claim() {
 
 Supervisor::Claim::~Claim() { supervisor_exists = false; }
 
-Supervisor::Supervisor(SupervisorOptions options, ProcessApi& api)
-    : options_(std::move(options)), api_(api), wake_(::eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK)) {
+Supervisor::Supervisor(SupervisorOptions options, WorkSource& source, ProcessApi& api)
+    : options_(std::move(options)), source_(source), api_(api), wake_(::eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK)) {
   if (wake_ < 0) throw std::system_error(errno, std::generic_category(), "eventfd");
 }
 
