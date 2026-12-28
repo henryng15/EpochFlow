@@ -204,8 +204,21 @@ as having other CPU load on the host.
   (`e077807`) had a median paired ratio of 1.006 with 1 worker and 0.995 with 16
   (5 repetitions each; 10 of 20 runs flagged, including every 16-worker run;
   [E-A0](docs/benchmarks/phase-a/e-a0/summary.md)).
-- **Checkpoint overhead, recovery and goodput** (E-A1 to E-A3): results are
-  recorded in the [Phase A summary](docs/benchmarks/phase-a/summary.md).
+- **Overhead:** a 64 MiB state saved every 5 s made a 60 s job 3.2% slower
+  (median; target <= 10%). At 256 MiB every 1 s it was 50% slower, with
+  serialization the largest part of a save
+  ([E-A1](docs/benchmarks/phase-a/e-a1/summary.md)).
+- **Recovery:** after a kill, at most one save interval of steps was recomputed
+  (at most `K`). Resume still took about 9 s, nearly all of it lease-expiry
+  detection; loading a 64 MiB checkpoint took 107 ms
+  ([E-A2](docs/benchmarks/phase-a/e-a2/summary.md)).
+- **Goodput under repeated kills:** with a kill every 10 s, 0.91 with
+  checkpoints and 0.22 without. With a kill every 3 s, 0.61 with and 0.00
+  without; there, one job per run never finished even with checkpoints
+  ([E-A3](docs/benchmarks/phase-a/e-a3/summary.md)).
+- All acceptance criteria were met; AC-A9 only after correcting how artifact
+  bytes were measured. Hypotheses, negative results and run events are in the
+  [Phase A report](docs/benchmarks/phase-a/report.md).
 
 ## Quick start
 
@@ -255,6 +268,7 @@ runbook, and the benchmark.
 - [Benchmark results](docs/benchmarks/phase-2/summary.md): Phase 2 matrix, raw runs, environment
 - [Stage 0 capacity](docs/benchmarks/stage-0/summary.md): dispatch capacity and bottleneck
 - [Phase A results](docs/benchmarks/phase-a/summary.md): acceptance criteria, faults, capacity
+- [Phase A report](docs/benchmarks/phase-a/report.md): hypotheses, negative results, run events
 - [Decisions](docs/decisions/): ADRs
 - [Diagrams](docs/diagrams/README.md): D2 sources and how to re-render them
 

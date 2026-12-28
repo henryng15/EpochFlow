@@ -254,8 +254,10 @@ See [invariants.md](invariants.md).
 Workers save content-addressed checkpoints to a shared directory and commit them
 under the generation fence, so a later attempt resumes instead of restarting.
 The fault experiment passed all of its 300 runs
-([E-A4](benchmarks/phase-a/e-a4/summary.md)); the other measurements are
-recorded in the [Phase A summary](benchmarks/phase-a/summary.md). Decisions:
+([E-A4](benchmarks/phase-a/e-a4/summary.md)). Recovery time is still dominated
+by lease-expiry detection, not by loading
+([report](benchmarks/phase-a/report.md)); all measurements are in the
+[Phase A summary](benchmarks/phase-a/summary.md). Decisions:
 ADR [0007](decisions/0007-content-addressed-artifact-store.md),
 [0008](decisions/0008-generation-fenced-checkpoints.md),
 [0009](decisions/0009-progress-aware-bounded-retries.md).
