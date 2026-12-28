@@ -117,6 +117,13 @@ int RunTask(epochflow::ipc::Channel& channel, std::stop_token stop) {
   const v1::TaskStart& start = message.start();
   const v1::TaskConfig& config = start.config();
   const Assignment assignment = ToAssignment(start);
+  // The other faults are not wired into the task: refuse, never ignore.
+  if ((!config.fault().empty() && config.fault() != "external-timeout") ||
+      config.fault_skip() != 0 || config.fault_count() != 0) {
+    throw std::runtime_error(std::format("unsupported fault settings: fault={} skip={} count={}",
+                                         config.fault(), config.fault_skip(),
+                                         config.fault_count()));
+  }
 
   std::unique_ptr<FileProvider> provider;
   if (!config.provider_log().empty()) {

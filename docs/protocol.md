@@ -205,7 +205,9 @@ with status 0. `SIGTERM` stops the handler through its stop token and the task
 still sends its `TaskResult` (a task stopped during simulated work reports the
 retryable failure `lease lost`). A handler exception becomes a retryable failed
 result, as in thread mode. The exit status is 0 after a result and non-zero
-otherwise. Of the `--fault` names, the task acts only on `external-timeout`.
+otherwise. Of the fault settings, the task implements only `fault =
+external-timeout`; any other name, or a non-zero `fault_skip` or `fault_count`,
+ends it with status 1 and no result.
 
 ## Related documents
 

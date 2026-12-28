@@ -28,6 +28,7 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace epochflow::testing {
 namespace {
@@ -242,6 +243,25 @@ TEST(TaskBinary, FrameRightAfterTaskStartIsFatal) {
   task.SendRaw(ipc::EncodeFrame(Start("x")) + ipc::EncodeFrame(extra));
   EXPECT_TRUE(task.ClosedSilently());
   EXPECT_EQ(task.Wait(), 1);
+}
+
+// True if the task exits 1 on this TaskStart without sending anything.
+bool Refuses(const v1::SupervisorMessage& start) {
+  Task task;
+  EXPECT_TRUE(task.Receive().has_hello());
+  task.Send(start);
+  return task.ClosedSilently() && task.Wait() == 1;
+}
+
+TEST(TaskBinary, RejectsUnimplementedFaultSettings) {
+  std::vector<v1::SupervisorMessage> starts(3, Start("x"));
+  starts[0].mutable_start()->mutable_config()->set_fault("crash-after-effect");
+  starts[1].mutable_start()->mutable_config()->set_fault_skip(1);
+  starts[2].mutable_start()->mutable_config()->set_fault_count(1);
+  for (const auto& start : starts) {
+    SCOPED_TRACE(start.start().config().DebugString());
+    EXPECT_TRUE(Refuses(start));
+  }
 }
 
 // The flags an exec or a fault would reveal are checked in a forked child.
