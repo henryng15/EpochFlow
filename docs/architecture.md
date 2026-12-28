@@ -236,7 +236,8 @@ See [invariants.md](invariants.md).
 | `src/runner/local_runner.*` | In-process workers and reclaimer |
 | `proto/epochflow/task/v1/`, `src/ipc/frame.*`, `src/ipc/channel.*` | Task protocol messages (protobuf only) and framing |
 | `src/ipc/ipc_work_source.*`, `src/ipc/task_process.*` | `WorkSource` and process hardening inside a task process |
-| `apps/task_main.cpp` | `epochflow-task`: one attempt over fd 3. Built and tested; no worker spawns it yet |
+| `apps/task_main.cpp` | `epochflow-task`: one attempt over fd 3 |
+| `src/worker/task_spawn.*`, `src/worker/supervisor.*` | Spawn, handshake, watch, kill and reap one task process; reachable from tests only until `--isolation=process` exists |
 | `scripts/check-invariants.sql` | SQL invariant checker |
 | `apps/` | `epochflow-coordinator`, `epochflow-worker`, `epochflow-task`, `epochflowctl` |
 | `Dockerfile`, `docker-compose.yml` | Image and demo deployment |
@@ -275,9 +276,22 @@ point, with the limitations Phases A and B address, is
 
 ## Planned evolution: Phase B (proposed, not implemented)
 
-Only the task's side exists: the `epochflow-task` binary and the [task
-protocol](protocol.md#task-protocol). The supervisor that would spawn it does
-not, so every job still runs on a worker thread. In the diagrams, dashed borders
+The `epochflow-task` binary, the [task protocol](protocol.md#task-protocol)
+and a supervisor that runs one attempt in a task process exist, but no shipped
+worker uses them, so every job still runs on a worker thread. Today the
+supervisor, a `JobHandler` inside the `Worker` loop, does this per attempt:
+
+1. spawn `epochflow-task` in its own process group and open its pidfd;
+2. on a valid `Hello`, set `RLIMIT_CORE=0` and send `TaskStart`;
+3. wait on the socket, the pidfd and an eventfd (lost lease, forced shutdown);
+   a cancel sends `SIGTERM` to the group, then `SIGKILL` after the grace;
+4. `SIGKILL` the group, read what is left, and reap every member;
+5. return the task's `Result`, or a retryable failure saying how it ended.
+
+A worker-local fault (no usable task process) returns a failure with
+`exit_worker`: `Worker` reports it after the backoff, stops acquiring, and the
+process is meant to exit non-zero. Fenced requests are not forwarded yet, and
+there is no timeout or memory limit. In the diagrams, dashed borders
 and lines mark Phase B; colour and dash conventions are in
 [diagrams/README.md](diagrams/README.md).
 
@@ -315,4 +329,4 @@ phases. Solid parts exist; dashed parts are proposed.
 - [ADR 0007: content-addressed artifact store](decisions/0007-content-addressed-artifact-store.md) (Phase A, accepted and implemented)
 - [ADR 0008: generation-fenced checkpoints](decisions/0008-generation-fenced-checkpoints.md) (Phase A, accepted and implemented)
 - [ADR 0009: progress-aware bounded retries](decisions/0009-progress-aware-bounded-retries.md) (Phase A, accepted and implemented: migration `0006_stall_limit.sql`, `--stall-limit`)
-- [ADR 0010](decisions/0010-process-per-task-supervisor.md), [0011](decisions/0011-task-ipc-and-fenced-proxy.md), [0012](decisions/0012-task-cancellation-and-classification.md): Phase B, accepted, not yet implemented
+- [ADR 0010](decisions/0010-process-per-task-supervisor.md), [0011](decisions/0011-task-ipc-and-fenced-proxy.md), [0012](decisions/0012-task-cancellation-and-classification.md): Phase B, accepted, partly implemented

@@ -229,6 +229,20 @@ during startup:
   action, before `Hello`. The supervisor must check its own cancel cause first
   and not classify this death as a worker-local fault.
 
+**Supervisor.** `src/worker/supervisor.*` spawns the task with its own process
+group, an empty signal mask, default dispositions, `/dev/null` on stdin, stderr
+as stdout and only fd 3 besides. Its end of the socket is non-blocking. It
+waits 5 s for `Hello`, sets `RLIMIT_CORE=0` and sends `TaskStart` with every
+`TaskConfig` field set. A missing or invalid `Hello`, another version or a
+failed `prlimit` is a worker-local fault. A lost lease or forced shutdown before
+`TaskStart` kills the group at once, since no work has run; afterwards it sends
+`SIGTERM` to the group and `SIGKILL` after the grace (1 s). The same grace
+bounds the exit after a result or after the channel closed. The process group is
+killed and reaped on every path (I14). The four fenced requests are not proxied
+yet: each is answered `call_failed`, so payment and external tasks and
+checkpoint commits do not work through it. No shipped binary uses the
+supervisor yet.
+
 ## Related documents
 
 - [Architecture](architecture.md)

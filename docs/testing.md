@@ -105,6 +105,19 @@ through two workers, stops them with SIGTERM (must exit 0), then kills a slow
 worker with SIGKILL mid-job and expects another worker to finish the job with
 `attempts=2` and `generation=2`.
 
+### Task supervisor
+
+`tests/unit/supervisor_test.cpp` runs the supervisor against the real
+`epochflow-task`, and against `epochflow_fixture_task`
+(`tests/support/fixture_task.cpp`), a stand-in that misbehaves according to the
+name it is started as (no `Hello`, wrong version, a grandchild that ignores
+`SIGTERM`, a descendant that leaves the group, and so on). System calls that
+cannot be made to fail for real (`pidfd_open`, `prlimit`, a process that cannot
+be reaped) are failed through `ProcessApi` (`src/worker/task_spawn.h`).
+`e2e.task_binary_replaced_with_incompatible_version` uses
+`epochflow_supervisor_worker`, a test worker that runs tasks through the
+supervisor, because `epochflow-worker` has no process mode yet.
+
 ### Fault injection
 
 `tests/faults/test_faults.py` (Python standard library `unittest`, no
@@ -269,7 +282,7 @@ cannot pass silently.
 | `tests/contract/` | `JobStore` contract suite and `StoreHarness` |
 | `tests/support/` | `ManualClock`, `WaitUntil`, `PgTestSchema` |
 | `tests/grpc/` | gRPC tests, binary `epochflow_grpc_tests` |
-| `tests/e2e/` | Process-level tests (`e2e.smoke`, `e2e.restart`, `e2e.checkpoint_resume`) |
+| `tests/e2e/` | Process-level tests (`e2e.smoke`, `e2e.restart`, `e2e.checkpoint_resume`, `e2e.task_binary_replaced_with_incompatible_version`) |
 | `tests/faults/` | Fault-injection scenarios (`faults`) |
 | `scripts/epochflow_cluster.py` | Process control shared by the fault scenarios and the benchmark |
 | `scripts/bench.py`, `scripts/demo-docker.sh` | Benchmark (`bench.smoke`) and Docker demo |

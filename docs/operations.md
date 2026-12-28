@@ -272,7 +272,7 @@ Results are in the [Phase A summary](benchmarks/phase-a/summary.md).
 | worker | `--fault-count` | 1 | Test only: length of the `disk-full` and `reserve-reached` window, in saves |
 | worker | `--blob-dir` | none | Artifact directory shared with the coordinator; `task=train` saves and loads checkpoints there; checked at startup. Without it nothing is saved, and a job that has checkpoints fails |
 | worker | `--blob-reserve-bytes` | 1073741824 | Free space a checkpoint write must leave on that filesystem |
-| worker | `--artifact-failure-backoff-ms` | 5000 | Pause after checkpoints could not be loaded, before reporting and again before the next job |
+| worker | `--artifact-failure-backoff-ms` | 5000 | Pause after checkpoints could not be loaded, before reporting and again before the next job. The same wait precedes the report of a worker-local fault under process isolation (not yet selectable), after which the worker exits |
 | worker | `--rpc-timeout-ms` | 5000 | Deadline per RPC |
 | worker | `--idle-backoff-ms` | 200 | Wait when no job is available |
 | epochflowctl | `--coordinator` | `127.0.0.1:50051` | Coordinator address |
@@ -592,6 +592,23 @@ runs the same scenario automatically, including the SIGKILL recovery. With
 - **`blob store ... belongs to ...`**: the directory was initialized for another
   database or schema, or by a coordinator without `--dsn`. Use its own
   directory, or empty it to discard its checkpoints.
+- **Process isolation (not yet selectable in `epochflow-worker`): a worker logs
+  `cannot run tasks, stopping: worker-local fault: ...` and exits non-zero**:
+  it could not spawn the task, got no valid `Hello` within 5 s, the task speaks
+  another protocol version, or `prlimit` failed. The job lost one attempt,
+  reported after `--artifact-failure-backoff-ms`. Check that the task binary
+  exists, is executable and comes from the same build as the worker, and that
+  the host has free descriptors and process slots; then restart the worker.
+- **`task self-check: ...` at startup** (same scope): as above, found before
+  any job was acquired, so no attempt was spent. `pidfd_open`, `prlimit` or
+  `PR_SET_CHILD_SUBREAPER` being refused points at the kernel or a container
+  seccomp profile.
+- **`task pid=N: ... not reaped in N ms; exiting`**: a task process could not be
+  reaped (typically stuck in uninterruptible I/O). The worker exits without
+  reporting and lease recovery takes over.
+- **`a leftover process still running outside its group`**: a task started a
+  process that left its process group. It is not killed; the worker reaps it
+  after it exits.
 - **`cannot listen on ...`**: the port is taken; choose another or use port 0.
 - **Worker logs `acquire failed: rpc failed (14)`**: coordinator unreachable;
   the worker keeps retrying every idle backoff.
