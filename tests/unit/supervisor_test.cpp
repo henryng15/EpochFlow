@@ -21,11 +21,13 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <atomic>
 #include <cerrno>
 #include <chrono>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <mutex>
 #include <regex>
 #include <sstream>
 #include <stdexcept>
@@ -767,8 +769,10 @@ TEST(Supervisor, ForcedShutdownSpawnsNoMoreTasks) {
 
 TEST(Supervisor, SigtermIgnoringTaskIsKilledAfterGrace) {
   Fixture fixture;
+  TempDir dir;
+  const std::filesystem::path pids = dir.path() / "grandchildren";
   RecordingApi api;
-  SupervisorOptions options = Options(fixture.Mode("ignore-sigterm"));
+  SupervisorOptions options = Options(fixture.Mode("ignore-sigterm-grandchildren"));
   options.kill_grace = milliseconds{300};
   std::stop_source lease;
   pid_t task = 0;
@@ -777,15 +781,25 @@ TEST(Supervisor, SigtermIgnoringTaskIsKilledAfterGrace) {
     const auto at = line.find("task pid=");
     if (at == std::string_view::npos || line.find(" started ") == std::string_view::npos) return;
     task = std::stoi(std::string(line.substr(at + 9)));
-    lease.request_stop();
   };
   Supervisor supervisor(options, Source(), api);
   supervisor.SelfCheck();
   api.calls.clear();
   api.killed.clear();
 
+  // The lease is lost once both grandchildren are running.
+  pid_t first = 0;
+  pid_t second = 0;
+  std::jthread lose([&] {
+    WaitUntil([&] {
+      std::ifstream in(pids);
+      return static_cast<bool>(in >> first >> second);
+    });
+    lease.request_stop();
+  });
   const auto start = std::chrono::steady_clock::now();
-  const HandlerResult result = supervisor.Run(Job("x"), lease.get_token());
+  const HandlerResult result = supervisor.Run(Job(pids.string()), lease.get_token());
+  lose.join();
   EXPECT_LT(std::chrono::steady_clock::now() - start, std::chrono::seconds{5});
   EXPECT_EQ(Succeeded(result), "failed: task cancelled: lease lost");
 
@@ -796,6 +810,10 @@ TEST(Supervisor, SigtermIgnoringTaskIsKilledAfterGrace) {
   EXPECT_GE(api.killed[1] - api.killed[0], options.kill_grace);
   EXPECT_EQ(api.calls.back(), std::format("reaped {}", task));
   EXPECT_TRUE(Gone(task));
+  ASSERT_GT(first, 0);
+  ASSERT_GT(second, 0);
+  EXPECT_TRUE(Gone(first));
+  EXPECT_TRUE(Gone(second));
   ExpectNoChildren();
 }
 
@@ -1375,6 +1393,150 @@ TEST(Supervisor, PauseFaultStopsWorkerAndTask) {
   EXPECT_EQ(Lines(charges), 0u);
   ::kill(worker, SIGKILL);  // the task dies with it
   ::waitpid(worker, &status, 0);
+}
+
+// --- lease loss (story 3.3) --------------------------------------------------
+
+// A store on the real clock whose renewals stop reaching it, or are refused.
+struct LosingSource : WorkSource {
+  SystemClock clock;
+  InMemoryJobStore store{clock};
+  milliseconds lease{900};
+  StoreWorkSource inner{store, lease};
+  std::atomic<bool> refuse{false};  // Renew answers stale from now on
+  bool drop_renewals = false;  // every Renew waits out its deadline and throws
+  std::atomic<int> reports{0};
+
+  std::optional<Assignment> Acquire(const WorkerId& w) override { return inner.Acquire(w); }
+  CommitStatus Renew(JobId id, Generation g) override {
+    if (drop_renewals) {
+      std::this_thread::sleep_for(lease / 3);  // the clamped deadline
+      throw std::runtime_error("renewal dropped");
+    }
+    return refuse ? CommitStatus::kStale : inner.Renew(id, g);
+  }
+  CommitStatus Complete(JobId id, Generation g, const std::string& r) override {
+    ++reports;
+    return inner.Complete(id, g, r);
+  }
+  CommitStatus Fail(JobId id, Generation g, const std::string& r, bool retry) override {
+    ++reports;
+    return inner.Fail(id, g, r, retry);
+  }
+  CommitStatus MarkUnknown(JobId id, Generation g, const std::string& r) override {
+    ++reports;
+    return inner.MarkUnknown(id, g, r);
+  }
+  OperationOutcome ApplyLedger(JobId id, Generation g, const std::string& op,
+                               const LedgerEntry& e) override {
+    const auto outcome = inner.ApplyLedger(id, g, op, e);
+    refuse = true;  // lost right after the effect
+    return outcome;
+  }
+  ExternalBegin BeginExternal(JobId id, Generation g, const std::string& op,
+                              const std::string& request) override {
+    return inner.BeginExternal(id, g, op, request);
+  }
+  CommitStatus ConfirmExternal(const std::string& op, const std::string& request,
+                               const std::string& confirmation) override {
+    return inner.ConfirmExternal(op, request, confirmation);
+  }
+  CheckpointStatus CommitCheckpoint(JobId id, Generation g, std::int64_t step,
+                                    const CheckpointDigest& digest, std::int64_t size) override {
+    return inner.CommitCheckpoint(id, g, step, digest, size);
+  }
+};
+
+// Lost mid-effect: the ledger entry is in, the task is still working.
+TEST(Supervisor, CooperativeTaskStopsOnLeaseLossAndNothingIsReported) {
+  LosingSource source;
+  source.store.Submit({kPayment, 3});
+  SupervisorOptions options = Options();
+  options.work_after_effect = std::chrono::seconds{60};
+  options.kill_grace = std::chrono::seconds{30};  // only SIGTERM can end it in time
+  std::string log;
+  std::mutex mu;
+  options.log = [&](std::string_view line) {
+    const std::lock_guard lock(mu);
+    log += std::string(line) + "\n";
+  };
+  Supervisor supervisor(options, source);
+  supervisor.SelfCheck();
+  WorkerOptions worker_options;
+  worker_options.log = options.log;
+  Worker worker(source, MakeProcessHandler(supervisor), "w", worker_options);
+
+  const auto start = std::chrono::steady_clock::now();
+  EXPECT_TRUE(worker.RunOnce());
+  EXPECT_LT(std::chrono::steady_clock::now() - start, std::chrono::seconds{10});
+  EXPECT_EQ(source.reports, 0);
+  EXPECT_NE(log.find("result discarded"), std::string::npos) << log;
+  ExpectNoChildren();
+}
+
+TEST(Supervisor, LostLeaseDuringStartupCancels) {
+  Fixture fixture;
+  RecordingApi api;
+  SupervisorOptions options = Options(fixture.Good("startup"));
+  bool started = false;
+  options.log = [&](std::string_view line) {
+    if (line.find(" started job=") != std::string_view::npos) started = true;
+  };
+  Supervisor supervisor(options, Source(), api);
+  supervisor.SelfCheck();
+  fixture.Replace("startup");  // behaves as a task that is slow to say Hello
+  api.calls.clear();
+  std::stop_source lease;
+  std::jthread lose([&] {
+    std::this_thread::sleep_for(milliseconds{100});
+    lease.request_stop();
+  });
+  const HandlerResult result = supervisor.Run(Job("x"), lease.get_token());
+  EXPECT_EQ(Succeeded(result), "failed: task cancelled: lease lost");
+  EXPECT_FALSE(started);  // no TaskStart, so no work
+  ASSERT_FALSE(api.calls.empty());
+  EXPECT_TRUE(api.calls.front().ends_with(std::format(" {}", SIGKILL))) << api.calls.front();
+  ExpectNoChildren();
+}
+
+// Renewals are dropped and the coordinator reclaims the job: the old group,
+// which ignores SIGTERM, is gone within the grace of that (I16).
+TEST(Supervisor, GroupDeadBeforeReassignmentPlusGrace) {
+  Fixture fixture;
+  LosingSource source;
+  source.drop_renewals = true;
+  source.store.Submit({"x", 3});
+  SupervisorOptions options = Options(fixture.Mode("ignore-sigterm"));
+  options.kill_grace = milliseconds{300};
+  Supervisor supervisor(options, source);
+  supervisor.SelfCheck();
+  std::chrono::steady_clock::time_point dead;
+  Worker worker(source,
+                [&](const Assignment& a, std::stop_token lost) {
+                  HandlerResult result = supervisor.Run(a, lost);
+                  dead = std::chrono::steady_clock::now();
+                  return result;
+                },
+                "w", {});
+  std::chrono::steady_clock::time_point reassigned;
+  std::jthread coordinator([&](std::stop_token stop) {
+    bool taken = false;  // by the worker under test
+    while (!stop.stop_requested()) {
+      const auto job = source.store.Get(1);
+      taken = taken || job->state == JobState::kRunning;
+      if (taken && source.store.ReclaimExpired() > 0) {
+        reassigned = std::chrono::steady_clock::now();
+        return;
+      }
+      std::this_thread::sleep_for(milliseconds{5});
+    }
+  });
+  EXPECT_TRUE(worker.RunOnce());
+  ASSERT_TRUE(WaitUntil([&] { return source.store.Get(1)->state == JobState::kPending; }));
+  coordinator.join();
+  EXPECT_LE(dead - reassigned, options.kill_grace + milliseconds{200});
+  EXPECT_EQ(source.reports, 0);
+  ExpectNoChildren();
 }
 
 }  // namespace

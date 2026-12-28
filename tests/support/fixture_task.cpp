@@ -181,13 +181,13 @@ int main(int argc, char** argv) {
   epochflow::ipc::Channel channel(3);
 
   if (mode == "no-hello-exit") return 3;
-  if (mode == "no-hello-hang") Sleep();
+  if (mode == "no-hello-hang" || mode == "startup") Sleep();
   v1::ChildMessage hello;
   hello.mutable_hello()->set_protocol_version(epochflow::ipc::kTaskProtocolVersion +
                                               (mode == "wrong-version" ? 1 : 0));
   if (mode == "bad-hello") hello.mutable_result()->set_succeeded("early");
   // Before TaskStart can arrive, so that no SIGTERM races it.
-  if (mode == "ignore-sigterm") ::signal(SIGTERM, SIG_IGN);
+  if (mode.starts_with("ignore-sigterm")) ::signal(SIGTERM, SIG_IGN);
   sigset_t sigterm;
   sigemptyset(&sigterm);
   sigaddset(&sigterm, SIGTERM);
@@ -228,6 +228,18 @@ int main(int argc, char** argv) {
     result = "answered twice";
   }
   if (mode == "slow-reader") result = std::to_string(message.start().payload().size());
+  // Two grandchildren that inherit the ignored SIGTERM; the payload names the
+  // file that gets their pids.
+  if (mode == "ignore-sigterm-grandchildren") {
+    pid_t grandchildren[2];
+    for (pid_t& child : grandchildren) {
+      child = ::fork();
+      if (child == 0) Sleep();
+    }
+    std::ofstream(message.start().payload())
+        << grandchildren[0] << ' ' << grandchildren[1] << '\n';
+    Sleep();
+  }
   if (mode == "hang" || mode == "ignore-sigterm") Sleep();
   if (mode == "exit-without-result") return 3;
   if (mode == "grandchild" || mode == "setsid") {
