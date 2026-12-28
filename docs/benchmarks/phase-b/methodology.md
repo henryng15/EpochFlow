@@ -218,3 +218,9 @@ unit-tested and smoke-tested before measured runs.
   resume step; rows added for `disk-full`/`reserve-reached`,
   `checkpoint-over-charge` and the stale commit; harness note on `crash()`.
 - AC-B6: "RPC timeout" defined. No threshold changed.
+
+2026-12-28, amendment 1 (made before any Phase B run): misbehaving and limit
+fixtures, including the E-B5 memory and spin fixtures, are a separate test
+binary, `epochflow_fixture_task`, selected through the task-binary path
+(`--task-binary`), not a mode of `epochflow-task`. Where this document names the
+worker flag `--test-only-fixtures`, this applies instead. No threshold changed.

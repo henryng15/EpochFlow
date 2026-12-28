@@ -498,9 +498,11 @@ and a fault its first task never reaches does not fire.
 | new `lose-lease` | `Renew` answers stale after a delay; the time is logged |
 | new `drop-renewals` | Renewals never reach the coordinator, so it really reclaims the job |
 
-Task behaviours needed by tests (ignore `SIGTERM`, fork descendants, allocate,
-spin, `SIGSEGV`, write a bad frame) are payloads `task=fixture;...`, honoured
-only with `--test-only-fixtures`.
+Task behaviours needed by tests and by the limit experiments (ignore `SIGTERM`,
+fork descendants, allocate, spin, `SIGSEGV`, write a bad frame) live in a
+separate test binary, `epochflow_fixture_task`, never in `epochflow-task`. A run
+selects it through the task-binary path (`--task-binary`), and the name it is
+run as selects the behaviour (amended 2026-12-28).
 
 ### Configuration
 
@@ -512,7 +514,6 @@ only with `--test-only-fixtures`.
 | `--task-timeout-ms` | 0 (none) | Wall clock from `TaskStart` |
 | `--task-reap-timeout-ms` | 60000 | Deadline for reaping; then the worker exits |
 | `--task-memory-mb` | 0 (none) | `RLIMIT_AS`; minimum 256 if set |
-| `--test-only-fixtures` | off | Enables `task=fixture` |
 
 Fixed constants: handshake 5 s, maximum frame 8 MiB,
 `RLIMIT_CORE=0`. Task flags are rejected with `--isolation=thread`.
@@ -588,7 +589,8 @@ with an unresolved external operation.
 
 Stories and first failing tests are in [epics.md](epics.md); measurements in the
 [methodology](../../../docs/benchmarks/phase-b/methodology.md). Supervisor unit
-tests use the real task binary with fixtures; frame and `IpcWorkSource` tests
+tests use the real task binary, and `epochflow_fixture_task` where the task has
+to misbehave; frame and `IpcWorkSource` tests
 use an in-process socketpair. Run the TSan preset for the eventfd and signal
 paths (limit tests excluded).
 
