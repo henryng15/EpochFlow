@@ -256,16 +256,138 @@ TEST(Supervisor, EchoMatchesThreadHandler) {
   ExpectNoChildren();
 }
 
-// Refused until the supervisor proxies them (E3); the task must not hang.
-TEST(Supervisor, FencedRequestsAreRefusedForNow) {
-  const HandlerResult result =
-      RunOnce(EPOCHFLOW_TASK_BIN, Job("task=payment;account=a;amount_cents=1"));
-  const auto* failed = std::get_if<JobFailed>(&result);
-  ASSERT_NE(failed, nullptr);
-  EXPECT_EQ(failed->reason,
-            "handler threw: proxied call failed: the supervisor does not proxy this call yet");
-  EXPECT_TRUE(failed->retryable);
-  EXPECT_FALSE(failed->exit_worker);
+// A store-backed source that records the proxied calls and can fail them.
+struct Proxied : WorkSource {
+  ManualClock clock;
+  InMemoryJobStore store{clock};
+  StoreWorkSource inner{store, std::chrono::seconds{10}};
+  std::vector<std::string> calls;
+  bool ledger_throws = false;
+
+  Assignment Submit(const std::string& payload) {
+    store.Submit({payload, 3});
+    return Take();
+  }
+  Assignment Take() {
+    auto a = inner.Acquire("w");
+    if (!a) throw std::logic_error("no job to acquire");
+    return *a;
+  }
+
+  std::optional<Assignment> Acquire(const WorkerId& w) override { return inner.Acquire(w); }
+  CommitStatus Renew(JobId id, Generation g) override { return inner.Renew(id, g); }
+  CommitStatus Complete(JobId id, Generation g, const std::string& r) override {
+    return inner.Complete(id, g, r);
+  }
+  CommitStatus Fail(JobId id, Generation g, const std::string& r, bool retry) override {
+    return inner.Fail(id, g, r, retry);
+  }
+  CommitStatus MarkUnknown(JobId id, Generation g, const std::string& r) override {
+    return inner.MarkUnknown(id, g, r);
+  }
+  OperationOutcome ApplyLedger(JobId id, Generation g, const std::string& op,
+                               const LedgerEntry& e) override {
+    calls.push_back(std::format("apply job={} generation={} op={}", id, g, op));
+    if (ledger_throws) throw std::runtime_error("ledger unreachable");
+    return inner.ApplyLedger(id, g, op, e);
+  }
+  ExternalBegin BeginExternal(JobId id, Generation g, const std::string& op,
+                              const std::string& request) override {
+    calls.push_back(std::format("begin job={} generation={} op={}", id, g, op));
+    return inner.BeginExternal(id, g, op, request);
+  }
+  CommitStatus ConfirmExternal(const std::string& op, const std::string& request,
+                               const std::string& confirmation) override {
+    calls.push_back("confirm op=" + op);
+    return inner.ConfirmExternal(op, request, confirmation);
+  }
+  CheckpointStatus CommitCheckpoint(JobId id, Generation g, std::int64_t step,
+                                    const CheckpointDigest& digest, std::int64_t size) override {
+    calls.push_back(std::format("commit job={} generation={} step={}", id, g, step));
+    return inner.CommitCheckpoint(id, g, step, digest, size);
+  }
+};
+
+HandlerResult RunWith(Proxied& source, const Assignment& a,
+                      const SupervisorOptions& options = Options()) {
+  Supervisor supervisor(options, source);
+  supervisor.SelfCheck();
+  return supervisor.Run(a, std::stop_token{});
+}
+
+// What the thread-mode handler answers for `payload` on a fresh store.
+std::string ThreadResult(const std::string& payload, bool ledger_throws = false) {
+  Proxied source;
+  source.ledger_throws = ledger_throws;
+  const Assignment a = source.Submit(payload);
+  return Succeeded(InvokeHandler(MakeTaskHandler(source, {}), a, std::stop_token{}));
+}
+
+constexpr const char* kPayment = "task=payment;account=a;amount_cents=5";
+
+TEST(Supervisor, ChildRequestCarriesAssignmentGeneration) {
+  Proxied source;
+  source.store.Submit({kPayment, 3});
+  const Assignment first = source.Take();
+  ASSERT_EQ(source.Fail(first.job_id, first.generation, "again", true), CommitStatus::kAccepted);
+  const Assignment second = source.Take();
+  ASSERT_EQ(second.generation, 2);
+
+  const HandlerResult result = RunWith(source, second);
+  EXPECT_EQ(Succeeded(result), ThreadResult(kPayment));
+  EXPECT_EQ(source.calls, (std::vector<std::string>{std::format(
+                              "apply job={} generation=2 op=job-{}", second.job_id,
+                              second.job_id)}));
+}
+
+TEST(Supervisor, StaleGenerationThroughProxyIsRejected) {
+  Proxied source;
+  const Assignment old = source.Submit(kPayment);
+  source.clock.Advance(std::chrono::seconds{11});
+  ASSERT_EQ(source.store.ReclaimExpired(), 1u);
+  const Assignment current = source.Take();  // reassigned
+
+  Supervisor supervisor(Options(), source);
+  supervisor.SelfCheck();
+  EXPECT_EQ(Succeeded(supervisor.Run(old, std::stop_token{})),
+            "failed: assignment no longer current (STALE)");
+  EXPECT_EQ(source.calls.size(), 1u);
+  // The first entry, and not a duplicate: the stale attempt added none.
+  EXPECT_EQ(Succeeded(supervisor.Run(current, std::stop_token{})), "ledger_entry=1");
+}
+
+TEST(Supervisor, SameOperationFromTwoAttemptsMakesOneEntry) {
+  Proxied source;
+  const Assignment first = source.Submit(kPayment);
+  Supervisor supervisor(Options(), source);
+  supervisor.SelfCheck();
+  const std::string applied = Succeeded(supervisor.Run(first, std::stop_token{}));
+  ASSERT_EQ(source.Fail(first.job_id, first.generation, "lost", true), CommitStatus::kAccepted);
+  const Assignment second = source.Take();
+  EXPECT_EQ(applied, "ledger_entry=1");
+  EXPECT_EQ(Succeeded(supervisor.Run(second, std::stop_token{})), applied + ";deduplicated=true");
+}
+
+TEST(Supervisor, SecondOutstandingRequestIsViolation) {
+  Fixture fixture;
+  Proxied source;
+  const Assignment a = source.Submit("x");
+  const HandlerResult result = RunWith(source, a, Options(fixture.Mode("pipelined-requests")));
+  EXPECT_EQ(Succeeded(result),
+            "failed: task protocol violation: bytes sent before the previous request was answered");
+  EXPECT_LE(source.calls.size(), 1u);  // the duplicate is never forwarded
+  ExpectNoChildren();
+}
+
+TEST(Supervisor, ThrowingCallReachesTheTaskAsCallFailed) {
+  Proxied source;
+  source.ledger_throws = true;
+  const Assignment a = source.Submit(kPayment);
+  const HandlerResult result = RunWith(source, a);
+  EXPECT_EQ(Succeeded(result),
+            "failed: handler threw: proxied call failed: ledger unreachable");
+  EXPECT_TRUE(std::get<JobFailed>(result).retryable);
+  EXPECT_EQ(ThreadResult(kPayment, true), "failed: handler threw: ledger unreachable");
 }
 
 TEST(Supervisor, EndWithoutResultIsRetryableFailure) {

@@ -77,6 +77,20 @@ v1::SupervisorMessage TaskStartFor(const Assignment& a, const SupervisorOptions&
   return message;
 }
 
+v1::Status ToProto(CommitStatus status) {
+  switch (status) {
+    case CommitStatus::kAccepted:
+      return v1::STATUS_ACCEPTED;
+    case CommitStatus::kNotFound:
+      return v1::STATUS_NOT_FOUND;
+    case CommitStatus::kStale:
+      return v1::STATUS_STALE;
+    case CommitStatus::kConflict:
+      return v1::STATUS_CONFLICT;
+  }
+  return v1::STATUS_UNSPECIFIED;
+}
+
 HandlerResult ToHandlerResult(const v1::TaskResult& result) {
   switch (result.outcome_case()) {
     case v1::TaskResult::kSucceeded:
@@ -112,8 +126,8 @@ JobFailed WorkerFault(const SupervisorOptions& options, const std::string& why) 
 class Supervisor::Session {
  public:
   explicit Session(Supervisor& owner)
-      : options_(owner.options_), api_(owner.api_), shutdown_(owner.shutdown_),
-        wake_(owner.wake_) {}
+      : options_(owner.options_), source_(owner.source_), api_(owner.api_),
+        shutdown_(owner.shutdown_), wake_(owner.wake_) {}
   // Kills and reaps whatever is left, on every path out (I14).
   ~Session() { Reap(); }
   Session(const Session&) = delete;
@@ -272,7 +286,7 @@ class Supervisor::Session {
       case v1::ChildMessage::kBeginExternal:
       case v1::ChildMessage::kConfirmExternal:
       case v1::ChildMessage::kCommitCheckpoint:
-        OnRequest();
+        OnRequest(message);
         return;
       case v1::ChildMessage::kHello:
         violation_ = "a second Hello";
@@ -310,18 +324,55 @@ class Supervisor::Session {
     Flush();
   }
 
-  // Fenced operations are not proxied yet: the task gets a failed call.
-  void OnRequest() {
-    if (draining_) return;
+  // Forwards one fenced request under the assignment's job id and generation
+  // (I15) and queues the reply. After cancellation the request is refused as
+  // stale instead. From a task that has exited nothing of this kind is
+  // forwarded (I16).
+  void OnRequest(const v1::ChildMessage& message) {
     if (!outbox_.empty()) {
       violation_ = "bytes sent before the previous request was answered";
       return;
     }
     v1::SupervisorMessage reply;
-    reply.set_call_failed("the supervisor does not proxy this call yet");
+    try {
+      switch (message.body_case()) {
+        case v1::ChildMessage::kApplyLedger:
+          if (draining_) return;
+          ApplyLedger(message.apply_ledger(), *reply.mutable_apply_ledger());
+          break;
+        default:
+          if (draining_) return;
+          reply.set_call_failed("the supervisor does not proxy this call yet");
+          break;
+      }
+    } catch (const std::exception& e) {
+      reply.set_call_failed(e.what());  // the outcome is unknown, as in thread mode
+    }
+    if (draining_) return;  // nobody to answer
     outbox_ = ipc::EncodeFrame(reply);
     replying_ = true;
     Flush();
+  }
+
+  // True, and logged, if a new operation must not be forwarded any more. The
+  // cause is read live: it may have appeared during the previous call.
+  bool Refused(const char* call) const {
+    if (!cancelled_ && !CancelRequested()) return false;
+    Log(std::format("task pid={}: {} not forwarded after cancellation", pid_, call));
+    return true;
+  }
+
+  void ApplyLedger(const v1::ApplyLedger& request, v1::OperationReply& reply) {
+    if (Refused("ApplyLedger")) {
+      reply.set_status(v1::STATUS_STALE);
+      return;
+    }
+    const OperationOutcome outcome = source_.ApplyLedger(
+        assignment_->job_id, assignment_->generation, request.operation_id(),
+        LedgerEntry{request.account(), request.amount_cents()});
+    reply.set_status(ToProto(outcome.status));
+    reply.set_entry_id(outcome.result);
+    reply.set_deduplicated(outcome.deduplicated);
   }
 
   // The task sends nothing between a request and its whole reply: anything it
@@ -437,6 +488,7 @@ class Supervisor::Session {
   }
 
   const SupervisorOptions& options_;
+  WorkSource& source_;
   ProcessApi& api_;
   const std::atomic<bool>& shutdown_;
   const int wake_;
