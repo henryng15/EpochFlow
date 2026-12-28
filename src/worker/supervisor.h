@@ -1,0 +1,81 @@
+#pragma once
+
+// The worker-side JobHandler of process isolation (ADRs 0010-0012,
+// docs/protocol.md "Task protocol"): runs one attempt in an epochflow-task
+// process and returns only once that process's group is gone (I14).
+
+#include "blob/fs_blob_store.h"
+#include "common/log.h"
+#include "core/job.h"
+#include "worker/task_spawn.h"
+#include "worker/worker.h"
+
+#include <atomic>
+#include <chrono>
+#include <cstdint>
+#include <filesystem>
+#include <stop_token>
+#include <string>
+
+namespace epochflow {
+
+struct SupervisorOptions {
+  std::filesystem::path task_binary;
+  // Spawn to Hello. Fixed at 5 s outside tests.
+  std::chrono::milliseconds handshake_timeout{5000};
+  // SIGTERM (or a Result) to SIGKILL of the group.
+  std::chrono::milliseconds kill_grace{1000};
+  // Deadline for reaping the group; then the worker exits.
+  std::chrono::milliseconds reap_timeout{60000};
+  // --artifact-failure-backoff-ms: how long a failure from checkpoints that
+  // could not be loaded, or from a worker-local fault, waits before it is
+  // reported.
+  std::chrono::milliseconds artifact_failure_backoff{5000};
+
+  // Sent to the task in TaskConfig; see TaskOptions and CheckpointOptions.
+  std::chrono::milliseconds work{0};
+  std::chrono::milliseconds work_after_effect{0};
+  std::string provider_log;
+  std::string blob_dir;
+  std::int64_t blob_reserve_bytes = static_cast<std::int64_t>(blob::kDefaultReserveBytes);
+  std::string worker_id;
+  bool log_steps = false;
+  int commit_attempts = 3;
+  std::chrono::milliseconds commit_backoff{100};
+
+  LogFn log;
+};
+
+// Run is called by one thread at a time; ForceShutdown by any thread. The
+// spawning thread must stay alive while Run runs (PR_SET_PDEATHSIG).
+class Supervisor {
+ public:
+  explicit Supervisor(SupervisorOptions options, ProcessApi& api = SystemProcessApi());
+  ~Supervisor();
+  Supervisor(const Supervisor&) = delete;
+
+  // Run before the first acquire. Makes this process the child subreaper with
+  // SIGCHLD at its default, then spawns the task binary once and checks its
+  // Hello. Throws std::runtime_error.
+  void SelfCheck();
+
+  // One attempt. A worker-local fault is a retryable JobFailed with
+  // exit_worker set.
+  HandlerResult Run(const Assignment& assignment, std::stop_token lease_lost);
+
+  // Cancels the running attempt and every later one.
+  void ForceShutdown();
+
+ private:
+  class Session;
+
+  SupervisorOptions options_;
+  ProcessApi& api_;
+  std::atomic<bool> shutdown_{false};
+  int wake_ = -1;  // eventfd: a cancel cause may have appeared
+};
+
+// `supervisor` must outlive the handler.
+JobHandler MakeProcessHandler(Supervisor& supervisor);
+
+}  // namespace epochflow

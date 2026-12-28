@@ -20,6 +20,7 @@ add_executable(epochflow_unit_tests
   unit/local_runner_test.cpp
   unit/reclaimer_test.cpp
   unit/sha256_test.cpp
+  unit/supervisor_test.cpp
   unit/task_binary_test.cpp
   unit/tasks_test.cpp
   unit/train_checkpoint_test.cpp
@@ -31,14 +32,19 @@ target_include_directories(epochflow_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_D
 target_compile_definitions(epochflow_unit_tests PRIVATE
   EPOCHFLOW_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
   EPOCHFLOW_TASK_BIN="$<TARGET_FILE:epochflow-task>"
-  EPOCHFLOW_KEEP_DUMPABLE_LIB="$<TARGET_FILE:epochflow_keep_dumpable>")
+  EPOCHFLOW_KEEP_DUMPABLE_LIB="$<TARGET_FILE:epochflow_keep_dumpable>"
+  EPOCHFLOW_FIXTURE_TASK_BIN="$<TARGET_FILE:epochflow_fixture_task>")
+# Stands in for epochflow-task where a supervisor test needs it to misbehave.
+add_executable(epochflow_fixture_task support/fixture_task.cpp)
+target_link_libraries(epochflow_fixture_task PRIVATE epochflow_ipc)
 # Preloaded into epochflow-task by one test. Not instrumented under TSan.
 add_library(epochflow_keep_dumpable MODULE support/keep_dumpable.cpp)
 target_compile_options(epochflow_keep_dumpable PRIVATE -fno-sanitize=all)
 target_link_libraries(epochflow_keep_dumpable PRIVATE ${CMAKE_DL_LIBS})
-add_dependencies(epochflow_unit_tests epochflow-task epochflow_keep_dumpable)
+add_dependencies(epochflow_unit_tests epochflow-task epochflow_keep_dumpable
+  epochflow_fixture_task)
 target_link_libraries(epochflow_unit_tests PRIVATE
-  epochflow epochflow_blob epochflow_ipc gRPC::grpc++ protobuf::libprotobuf PkgConfig::PQXX GTest::gtest_main)
+  epochflow epochflow_blob epochflow_ipc epochflow_supervisor gRPC::grpc++ protobuf::libprotobuf PkgConfig::PQXX GTest::gtest_main)
 gtest_discover_tests(epochflow_unit_tests PROPERTIES LABELS unit)
 
 # epochflow-task must not load any gRPC library (ADR 0011).

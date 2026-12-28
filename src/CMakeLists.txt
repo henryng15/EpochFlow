@@ -41,6 +41,13 @@ add_library(epochflow_ipc STATIC
 )
 target_link_libraries(epochflow_ipc PUBLIC epochflow epochflow_task_proto)
 
+# Process isolation (ADR 0010): the worker's side of a task process. No gRPC.
+add_library(epochflow_supervisor STATIC
+  worker/supervisor.cpp
+  worker/task_spawn.cpp
+)
+target_link_libraries(epochflow_supervisor PUBLIC epochflow epochflow_blob epochflow_ipc)
+
 # gRPC layer: coordinator server, client, and protocol conversion. Kept apart
 # from the core library so core code and its unit tests do not depend on gRPC.
 add_library(epochflow_rpc STATIC
