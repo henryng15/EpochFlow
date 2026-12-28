@@ -342,5 +342,20 @@ TEST(FileProvider, AppendsOneLinePerChargeAndCanTimeOutAfterCharging) {
   std::filesystem::remove(path);
 }
 
+// A process per job makes pids come round again; the confirmations of two
+// processes with the same pid must still differ.
+TEST(FileProvider, ConfirmationsAreUniqueAcrossProcesses) {
+  const auto path = std::filesystem::temp_directory_path() /
+                    ("epochflow-provider-pids-" + std::to_string(::getpid()));
+  std::filesystem::remove(path);
+  FileProvider first(path, false, 42);
+  FileProvider second(path, false, 42);
+  const std::string one = first.Charge("job-1", "r");
+  const std::string two = second.Charge("job-2", "r");
+  EXPECT_NE(one, two);
+  EXPECT_TRUE(one.starts_with("ch_42_")) << one;
+  std::filesystem::remove(path);
+}
+
 }  // namespace
 }  // namespace epochflow::testing

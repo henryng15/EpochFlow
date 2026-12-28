@@ -1,5 +1,8 @@
 #pragma once
 
+#include <sys/types.h>
+#include <unistd.h>
+
 #include <atomic>
 #include <stdexcept>
 #include <string>
@@ -28,12 +31,16 @@ class ExternalProvider {
 // each charge appends "reference<TAB>request<TAB>confirmation\n" with a single
 // write(2) on an O_APPEND descriptor, so lines from concurrent processes never
 // interleave. The file is the provider's own record, which an operator (or a
-// test) reads to reconcile UNKNOWN jobs. With time_out_after_charge, every call
+// test) reads to reconcile UNKNOWN jobs. A confirmation is
+// "ch_<pid>_<nonce>_<counter>"; the nonce, drawn per instance, keeps processes
+// that reuse a pid apart. With time_out_after_charge, every call
 // records the charge and then throws ProviderTimeout, modeling a response lost
 // after the provider acted.
 class FileProvider final : public ExternalProvider {
  public:
-  explicit FileProvider(std::string path, bool time_out_after_charge = false);
+  // `pid` is this process's, except in tests.
+  explicit FileProvider(std::string path, bool time_out_after_charge = false,
+                        pid_t pid = ::getpid());
 
   // Throws std::runtime_error if the file cannot be written.
   std::string Charge(const std::string& reference, const std::string& request) override;
@@ -41,6 +48,8 @@ class FileProvider final : public ExternalProvider {
  private:
   std::string path_;
   bool time_out_after_charge_;
+  pid_t pid_;
+  unsigned nonce_;
   std::atomic<long> counter_{0};
 };
 
