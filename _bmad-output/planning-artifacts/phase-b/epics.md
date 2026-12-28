@@ -16,14 +16,17 @@ per AGENTS.md), leaves the build and existing tests green, and leaves
 `--isolation=thread` behaving as before. The `--isolation` flag appears only in
 story 3.4, after cancellation on lease loss (3.3), when process mode can run
 every built-in task safely; before that the supervisor is reachable from tests
-only. Write the listed tests first and see them fail. Test names are proposals.
+only. Story 3.2b comes before 3.4 because `train` with checkpoints is a built-in
+task, so process mode cannot be enabled without commit forwarding. The I5 fix and
+Phase A are already on `main` (story 0.3). Write the listed tests first and see
+them fail. Test names are proposals.
 
 | Safety case | Story |
 | --- | --- |
 | Lease loss mid-effect | 3.3, 4.1, 7.1 |
 | Worker-local fault | 2.4, 7.1 |
 | Exception in the supervisor | 2.3 |
-| Stale generation via the proxy | 3.1, 7.1 |
+| Stale generation via the proxy | 3.1, 3.2b, 7.1 |
 | Child crash with an open intent | 3.2, 5.1, 7.1 |
 | Duplicate request | 1.2, 3.1, 3.2 |
 | Worker crash leaving a child | 2.1, 7.1 |
@@ -58,11 +61,11 @@ Covers: G5, NFR-B1..B9. Depends on: 0.1.
 
 ### Story 0.3: Prerequisites on main
 
-Covers: FR-B7, FR-B11. Depends on: none.
+Covers: FR-B7, FR-B11. Depends on: none. **Status: done.**
 
-1. **Given** the I5 fix and Phase A, **when** Phase B code starts, **then** the
-   I5 fix is merged; Phase A story 4.4 (`JobFailed::backoff`) is merged before
-   story 2.4, and all of Phase A before E6.
+1. **Given** the I5 fix and Phase A, **when** Phase B code starts, **then** both
+   are merged: the I5 fix is commit `ab6fea7`, and Phase A (including
+   `JobFailed::backoff`) is on `main`.
 
 **Failing tests first:** delivered by those changes.
 
@@ -186,7 +189,7 @@ Covers: FR-B4, I14. Depends on: 2.2.
 
 ### Story 2.4: A worker-local fault costs one attempt, then the worker stops
 
-Covers: FR-B15. Depends on: 2.3, Phase A story 4.4.
+Covers: FR-B15. Depends on: 2.3.
 
 1. **Given** each of: spawn or exec failure, `EMFILE`/`EAGAIN`, no `Hello`
    (exit or 5 s), a bad `Hello`, a wrong version, a `prlimit` failure, **when**
@@ -200,6 +203,10 @@ Covers: FR-B15. Depends on: 2.3, Phase A story 4.4.
    worker still exits.
 4. **Given** a lease loss or shutdown during the handshake, **then** it is a
    cancel, not a fault.
+5. **Given** the backoff before that report is
+   `--artifact-failure-backoff-ms`, **then** the one flag's help text and
+   operations.md describe both uses (checkpoints that could not be loaded, and a
+   worker-local fault).
 
 **Failing tests first:** `Supervisor.WorkerFaultsAreOneRetryableFailure`,
 `Worker.StopsAfterWorkerFault`,
@@ -258,9 +265,39 @@ Covers: FR-B7, I17, I5, I8. Depends on: 3.1.
 `FileProvider.ConfirmationsAreUniqueAcrossProcesses`.
 **Docs:** invariants.md I17; ADR 0005 note.
 
+### Story 3.2b: Proxy checkpoint commits
+
+Covers: FR-B11, FR-B14, I9, I10, I15. Depends on: 3.2.
+
+1. **Given** a `CommitCheckpoint` from the task, **then** the forwarded call has
+   the assignment's job id and generation, and each `CheckpointStatus` of
+   `src/core/job.h` (`kAccepted`, `kNotFound`, `kStale`, `kConflict`,
+   `kBlobMissing`, `kUnsupported`) reaches the task unchanged.
+2. **Given** a `train` assignment, **then** `TaskStart` carries its refs, and
+   `TaskConfig` the blob directory, reserve, load-failure backoff, `log_steps`,
+   commit attempts and commit backoff.
+3. **Given** an unusable blob directory at load, **then** a retryable failure
+   whose `backoff` crosses the IPC and is applied by `Worker`.
+4. **Given** a child `backoff_ms` above `--artifact-failure-backoff-ms`, **then**
+   it is clamped to that value; **given** a negative one, a protocol violation.
+5. **Given** a `train` task, **then** its log lines keep the `worker=<id>` prefix
+   and the `saved step=`, `resumed from step=` and `step=` formats that
+   `parse_line` in `scripts/bench_phase_a.py` reads.
+6. **Given** a `--fault` with `--fault-skip` and `--fault-count`, **then** only
+   the first `TaskStart` of the worker is armed, skip and count apply inside that
+   task, and the next task runs unfaulted. The hooks live in
+   `src/worker/faults.*`, shared by both binaries; thread mode is unchanged.
+
+**Failing tests first:** `Supervisor.CommitStatusesReachTheTask`,
+`Supervisor.LoadFailureBacksOffInWorker`, `Supervisor.ChildBackoffIsClamped`,
+`Supervisor.TrainLogLinesParse`, `Supervisor.FaultIsArmedOnce`.
+**Docs:** protocol.md; invariants.md I9/I10 wording (the supervisor commits with
+the assignment's generation; the task process writes and syncs the blob before
+sending the commit).
+
 ### Story 3.3: Escalate on lease loss
 
-Covers: FR-B5, I16, NFR-B5. Depends on: 3.2.
+Covers: FR-B5, I16, NFR-B5. Depends on: 3.2b.
 
 1. **Given** a cooperating task, **when** the lease is lost, **then** it exits
    on `SIGTERM` and nothing is reported.
@@ -286,13 +323,15 @@ Covers: FR-B1, FR-B12, FR-B14. Depends on: 3.3.
 1. **Given** no flag or `--isolation=thread`, **then** behaviour and all existing
    tests are unchanged.
 2. **Given** `--isolation=process`, **then** the e2e smoke and restart tests pass.
-3. **Given** process mode and each existing fault, the Phase A ones included
-   when merged, **then** the faults that live in the handler act in the task
+3. **Given** process mode and each existing fault, the Phase A ones included,
+   **then** the faults that live in the handler act in the task
    (table in architecture.md) and the invariant checker reports 0 rows.
 5. **Given** `pause-before-effect`, **when** the child is resumed first and then
    the worker, **then** the stale rejection is logged and no effect is applied.
 4. **Given** a task flag with thread mode, or a failed self-check, **then** exit
    non-zero and 0 jobs acquired.
+6. **Given** a process-mode worker with a `--fault`, **when** it runs further
+   jobs after the fault fired in a task, **then** it does not fire again.
 
 **Failing tests first:** `e2e.smoke_process`, `e2e.restart_process`,
 `test_faults.py` process-mode variants.
@@ -306,8 +345,10 @@ Covers: FR-B1, FR-B12, FR-B14. Depends on: 3.3.
 
 Covers: FR-B5, I16. Depends on: 3.4.
 
-1. **Given** cancellation, **when** the task sends a ledger, begin, or
-   checkpoint request, **then** it gets `STALE`, nothing is forwarded.
+1. **Given** cancellation, **when** the task sends a ledger or begin request,
+   **then** it gets `STALE` and nothing is forwarded. A checkpoint commit gets
+   the same after lease loss; under timeout or shutdown (lease still held) it is
+   forwarded and the coordinator fences it.
 2. **Given** a provider call in progress when the lease is lost and finishing
    within the grace, **then** the confirmation is recorded.
 3. **Given** the same taking longer than the grace, **then** the intent stays
@@ -319,6 +360,7 @@ Covers: FR-B5, I16. Depends on: 3.4.
 
 **Failing tests first:** `Supervisor.NoNewEffectAfterLeaseLost`,
 `Supervisor.ConfirmIsForwardedAfterLeaseLost`,
+`Supervisor.CommitIsForwardedAfterTimeout`,
 `Supervisor.LeaseLostMidRequestCancelsAfterReply`.
 **Docs:** invariants.md I16.
 
@@ -365,7 +407,11 @@ Covers: FR-B8, I19, NFR-B6. Depends on: 5.1.
    reason "timeout", not the handler's text.
 2. **Given** a success within the grace after the timeout, **then** success.
 3. **Given** an allocating task above `--task-memory-mb`, **then** a failed
-   result or signal, never a success, and the log shows limit and peak RSS.
+   result or signal, never a success, and the log shows limit and peak RSS. For
+   `train`, two cases differ: `bad_alloc` while loading checkpoints is a
+   retryable failure with the load backoff (5 s default), not reported at once;
+   while saving, the checkpoint is skipped and the task continues (and may then
+   succeed).
 4. **Given** any task, **then** `RLIMIT_CORE` is 0 and limits are readable in the
    child when `TaskStart` arrives.
 5. **Given** a memory limit below 256 MiB, **then** startup fails.
@@ -376,24 +422,21 @@ Covers: FR-B8, I19, NFR-B6. Depends on: 5.1.
 
 ## E6: Checkpoints work under isolation
 
-### Story 6.1: Proxy checkpoint commits and load in the child
+### Story 6.1: Checkpoint recovery under isolation
 
-Covers: FR-B11, I9-I13. Depends on: 5.1, Phase A merged.
+Covers: FR-B11, I9-I13. Depends on: 5.1, 3.2b.
 
 1. **Given** a `train` job in process mode, **then** the digest equals the
    thread-mode reference.
-2. **Given** the task is killed after a commit, **then** the next attempt resumes
-   from it.
+2. **Given** the task is killed after a commit, **then** the attempt is
+   `REQUEUED` (not `LEASE_EXPIRED`) and the next one resumes from that commit.
 3. **Given** a commit after reassignment, **then** stale, no row, task stops.
 4. **Given** kill during `Put`, between `Put` and commit, and with a commit
    buffered at exit, **then** 0 dangling references.
-5. **Given** an unusable blob directory at load, **then** retryable failure
-   whose `backoff` crosses the IPC and is applied by `Worker`.
-6. **Given** progress and then a crash, **then** `stalled_attempts` resets.
+5. **Given** progress and then a crash, **then** `stalled_attempts` resets.
 
 **Failing tests first:** `Supervisor.TrainMatchesThreadDigest`,
-`test_task_crash_resumes_from_checkpoint`,
-`Supervisor.LoadFailureBacksOffInWorker`.
+`test_task_crash_resumes_from_checkpoint`.
 **Docs:** architecture.md, protocol.md.
 
 ## E7: Faults, measurements, and documentation
