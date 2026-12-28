@@ -10,6 +10,7 @@ add_executable(epochflow_unit_tests
   unit/dependency_smoke_test.cpp
   unit/faults_test.cpp
   unit/flags_test.cpp
+  unit/frame_test.cpp
   unit/fs_blob_store_test.cpp
   unit/job_state_test.cpp
   unit/in_memory_job_store_test.cpp
@@ -27,7 +28,7 @@ target_include_directories(epochflow_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_D
 target_compile_definitions(epochflow_unit_tests PRIVATE
   EPOCHFLOW_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 target_link_libraries(epochflow_unit_tests PRIVATE
-  epochflow epochflow_blob gRPC::grpc++ protobuf::libprotobuf PkgConfig::PQXX GTest::gtest_main)
+  epochflow epochflow_blob epochflow_ipc gRPC::grpc++ protobuf::libprotobuf PkgConfig::PQXX GTest::gtest_main)
 gtest_discover_tests(epochflow_unit_tests PROPERTIES LABELS unit)
 
 # Integration tests: need PostgreSQL via EPOCHFLOW_DSN, skipped otherwise.

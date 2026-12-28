@@ -148,6 +148,46 @@ loopback connection; `tests/grpc/distributed_test.cpp` and
   handful of workers; a long-poll or stream would be needed for many.
 - Timestamps on the wire are Unix milliseconds (`int64`), for display only.
 
+## Task protocol
+
+The private channel between a worker's supervisor and the `epochflow-task`
+process it spawned for one attempt ([ADR
+0011](decisions/0011-task-ipc-and-fenced-proxy.md)). It is not a public API:
+both ends come from one build. Schema:
+[`proto/epochflow/task/v1/task.proto`](../proto/epochflow/task/v1/task.proto).
+
+**Framing.** A `socketpair` inherited by the task as fd 3. Each frame is a
+4-byte big-endian length followed by one serialized message. The length is 1 to
+8 MiB and is checked when the header arrives, before anything of that size is
+allocated. The task sends `ChildMessage`, the supervisor `SupervisorMessage`.
+One request is outstanding at a time, so messages carry no sequence number.
+
+**Messages.**
+
+| From the task | Answered with | Meaning |
+| --- | --- | --- |
+| `Hello{protocol_version}` | `TaskStart` | First message; the task does nothing until `TaskStart` |
+| `ApplyLedger` | `OperationReply` | `ApplyLedgerOperation` |
+| `BeginExternal` | `ExternalReply` | `BeginExternalOperation` |
+| `ConfirmExternal` | `StatusReply` | `ConfirmExternalOperation` |
+| `CommitCheckpoint` | `CheckpointReply` | `CommitCheckpoint` |
+| `TaskResult` | nothing | Success, failure or unknown; the last message |
+
+Requests carry no job id or generation; the supervisor supplies those of the
+current assignment. `call_failed` answers a request whose proxied call threw:
+its outcome is unknown. Free-form text is `bytes`, because proto3 `string`
+rejects the non-UTF-8 that payloads may hold.
+
+**Version.** `Hello` carries `protocol_version` (currently 1). A supervisor
+refuses any other value.
+
+**Violations.** A length of 0 or above 8 MiB, an unparseable message, a message
+without a body, anything out of the order above, a confirmation of an operation
+that was not answered `START`, a missing enum value or a negative failure
+backoff is a protocol violation, and the supervisor kills the task's process
+group. The task treats a reply of the wrong kind, or one it cannot read, as
+fatal: it sends nothing further and exits.
+
 ## Related documents
 
 - [Architecture](architecture.md)

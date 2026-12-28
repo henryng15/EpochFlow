@@ -32,6 +32,12 @@ add_library(epochflow_blob STATIC
 target_include_directories(epochflow_blob PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(epochflow_blob PUBLIC OpenSSL::Crypto)
 
+# Task IPC (ADR 0011): framing and the task's side of the channel. No gRPC.
+add_library(epochflow_ipc STATIC
+  ipc/frame.cpp
+)
+target_link_libraries(epochflow_ipc PUBLIC epochflow epochflow_task_proto)
+
 # gRPC layer: coordinator server, client, and protocol conversion. Kept apart
 # from the core library so core code and its unit tests do not depend on gRPC.
 add_library(epochflow_rpc STATIC

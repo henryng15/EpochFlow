@@ -1,0 +1,142 @@
+// Private protocol between an epochflow-worker supervisor and the
+// epochflow-task process it spawned (ADR 0011). Both ends come from one build;
+// Hello carries a version that must match. Semantics: docs/protocol.md
+// ("Task protocol").
+//
+// Transport: a socketpair inherited by the task as fd 3. Each frame is a
+// 4-byte big-endian length (1 to 8 MiB) followed by one serialized message.
+// The task sends ChildMessage, the supervisor SupervisorMessage. One request
+// is outstanding at a time, so messages carry no sequence number.
+//
+// Free-form text is `bytes`: proto3 `string` rejects non-UTF-8, and payloads,
+// operation ids and error texts come from user payloads.
+
+syntax = "proto3";
+
+package epochflow.task.v1;
+
+message ChildMessage {
+  oneof body {
+    Hello hello = 1;
+    ApplyLedger apply_ledger = 2;
+    BeginExternal begin_external = 3;
+    ConfirmExternal confirm_external = 4;
+    CommitCheckpoint commit_checkpoint = 5;
+    TaskResult result = 6;
+  }
+}
+
+message SupervisorMessage {
+  oneof body {
+    TaskStart start = 1;
+    OperationReply apply_ledger = 2;
+    ExternalReply begin_external = 3;
+    StatusReply confirm_external = 4;
+    CheckpointReply commit_checkpoint = 5;
+    bytes call_failed = 6;  // the proxied call threw; outcome unknown
+  }
+}
+
+// First message of the task, sent before anything else.
+message Hello { uint32 protocol_version = 1; }
+
+// The assignment to run; sent once, after the supervisor applied the limits.
+message TaskStart {
+  int64 job_id = 1;
+  int64 generation = 2;
+  int32 attempt = 3;
+  int64 lease_ms = 4;
+  bytes payload = 5;
+  repeated CheckpointRef checkpoints = 6;  // Phase A, newest first, <= 2
+  TaskConfig config = 7;
+}
+
+// The worker's task settings, mirrored from its flags.
+message TaskConfig {
+  int64 work_ms = 1;
+  int64 work_after_effect_ms = 2;
+  bytes provider_log = 3;
+  bytes blob_dir = 4;
+  int64 blob_reserve_bytes = 5;
+  bytes worker_id = 6;   // log prefix
+  string fault = 7;      // fault injection inside the task process
+  int64 load_failure_backoff_ms = 8;  // --artifact-failure-backoff-ms
+  bool log_steps = 9;                 // --log-steps
+  int32 commit_attempts = 10;         // WorkerOptions::report_attempts
+  int64 commit_backoff_ms = 11;       // WorkerOptions::report_backoff
+  int64 fault_skip = 12;              // --fault-skip
+  int64 fault_count = 13;             // --fault-count
+}
+
+message CheckpointRef {
+  int64 step = 1;
+  int64 generation = 2;
+  bytes digest = 3;
+  int64 size_bytes = 4;
+}
+
+// Requests carry no job id or generation: the supervisor supplies those of the
+// current assignment (invariant I15).
+message ApplyLedger {
+  bytes operation_id = 1;
+  bytes account = 2;
+  int64 amount_cents = 3;
+}
+message BeginExternal {
+  bytes operation_id = 1;
+  bytes request = 2;
+}
+message ConfirmExternal {
+  bytes operation_id = 1;
+  bytes request = 2;
+  bytes confirmation = 3;
+}
+message CommitCheckpoint {
+  int64 step = 1;
+  bytes digest = 2;
+  int64 size_bytes = 3;
+}
+
+enum Status {
+  STATUS_UNSPECIFIED = 0;
+  STATUS_ACCEPTED = 1;
+  STATUS_NOT_FOUND = 2;
+  STATUS_STALE = 3;
+  STATUS_CONFLICT = 4;
+  STATUS_BLOB_MISSING = 5;  // checkpoint only
+  STATUS_UNSUPPORTED = 6;   // checkpoint only
+}
+enum ExternalState {
+  EXTERNAL_STATE_UNSPECIFIED = 0;
+  EXTERNAL_STATE_START = 1;
+  EXTERNAL_STATE_IN_DOUBT = 2;
+  EXTERNAL_STATE_CONFIRMED = 3;
+  EXTERNAL_STATE_FAILED = 4;
+}
+
+message StatusReply { Status status = 1; }
+message CheckpointReply { Status status = 1; }
+message OperationReply {
+  Status status = 1;
+  bytes entry_id = 2;
+  bool deduplicated = 3;
+}
+message ExternalReply {
+  Status status = 1;
+  ExternalState state = 2;
+  bytes result = 3;
+}
+
+// The handler's outcome; the last message of the task.
+message TaskResult {
+  oneof outcome {
+    bytes succeeded = 1;
+    Failed failed = 2;
+    bytes unknown = 3;
+  }
+}
+message Failed {
+  bytes reason = 1;
+  bool retryable = 2;
+  int64 backoff_ms = 3;  // Phase A JobFailed::backoff; Worker does the waiting
+}
