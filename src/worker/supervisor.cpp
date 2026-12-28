@@ -370,8 +370,8 @@ class Supervisor::Session {
     milliseconds pause{1};
     const auto wait = [&](const char* what) {
       if (Steady::now() >= deadline) {
-        SafeLog(std::format("task pid={}: {} not reaped in {} ms; exiting", pid_, what,
-                            options_.reap_timeout.count()));
+        SafeLog("task pid={}: {} not reaped in {} ms; exiting", pid_, what,
+                options_.reap_timeout.count());
         api_.ExitWorker();
       }
       std::this_thread::sleep_for(pause);
@@ -408,20 +408,20 @@ class Supervisor::Session {
       siginfo_t info{};  // si_pid stays 0 if no child has exited
       if (api_.WaitId(P_ALL, 0, &info, WEXITED | WNOHANG | WNOWAIT) != 0) return;
       if (info.si_pid == 0) {
-        SafeLog(std::format("task pid={}: a leftover process still running outside its group",
-                            pid_));
+        SafeLog("task pid={}: a leftover process still running outside its group", pid_);
         return;
       }
       const pid_t leftover = info.si_pid;
       if (api_.WaitId(P_PID, static_cast<id_t>(leftover), &info, WEXITED | WNOHANG) != 0) return;
-      SafeLog(std::format("reaped leftover process pid={}", leftover));
+      SafeLog("reaped leftover process pid={}", leftover);
     }
   }
 
-  // For the paths that must not throw.
-  void SafeLog(const std::string& line) const noexcept {
+  // For the paths that must not throw: formatting allocates, so it is inside.
+  template <typename... Args>
+  void SafeLog(std::format_string<Args...> format, Args&&... args) const noexcept {
     try {
-      Log(line);
+      Log(std::format(format, std::forward<Args>(args)...));
     } catch (...) {
     }
   }
