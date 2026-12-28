@@ -241,10 +241,19 @@ failed `prlimit` is a worker-local fault. A lost lease or forced shutdown before
 `TaskStart` is queued kills the group with `SIGKILL` at once, since no work has run; afterwards it sends
 `SIGTERM` to the group and `SIGKILL` after the grace (1 s). The same grace
 bounds the exit after a result or after the channel closed. The process group is
-killed and reaped on every path (I14). The four fenced requests are not proxied
-yet: each is answered `call_failed`, so payment and external tasks and
-checkpoint commits do not work through it. No shipped binary uses the
-supervisor yet.
+killed and reaped on every path (I14). No shipped binary uses the supervisor
+yet.
+
+**Proxied calls.** The supervisor makes each call on the worker's `WorkSource`
+under the job id and generation of the assignment it runs (I15) and answers with
+the outcome; a call that throws is answered `call_failed`. The call blocks the
+supervisor's loop, so a cancel is acted on when it returns. Once the attempt is
+cancelled, `ApplyLedger` and `BeginExternal` are answered `STATUS_STALE`,
+logged and not forwarded; so is `CommitCheckpoint` when the cause is lease loss.
+From a task that has exited, only `ConfirmExternal` and `CommitCheckpoint` (not
+after lease loss) are forwarded. `ConfirmExternal` and `CommitCheckpoint` are
+not proxied yet, nor is `BeginExternal`: each is answered `call_failed`, so
+external tasks and checkpoint commits do not work through the supervisor.
 
 ## Related documents
 
