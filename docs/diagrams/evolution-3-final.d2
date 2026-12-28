@@ -39,7 +39,9 @@ provider: "Provider simulator\nfile log, no idempotency key" {class: existing}
 
 cli -> coord.svc: "gRPC (HTTP/2, protobuf)\nSubmit, Get, Reconcile" {class: call}
 worker -> coord.svc: "gRPC (HTTP/2, protobuf)\nAcquire, Renew, commits, reports" {class: call-mod}
-worker.sup -> task.handler: "socketpair, fd 3\nframed protobuf" {class: call-new-p}
+# Ends at the process border: the socketpair joins the processes, and an edge
+# to the handler inside would cross the container title.
+worker.sup -> task: "socketpair, fd 3\nframed protobuf" {class: call-new-p}
 task.blob -> vol: "filesystem\nwrite, fsync, rename, read" {class: call-new}
 task.handler -> provider: "charge" {class: call}
 coord.gc -> vol: "filesystem\ndelete unreferenced" {class: call-new}
