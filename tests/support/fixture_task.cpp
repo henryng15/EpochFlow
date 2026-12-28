@@ -71,6 +71,23 @@ v1::ChildMessage Confirm(const std::string& operation) {
   return message;
 }
 
+// Ends the process badly, without a result, by `kind`.
+[[noreturn]] void End(const std::string& kind) {
+  const auto die = [](int signal) {
+    ::signal(signal, SIG_DFL);  // a sanitizer may have its own handler
+    ::raise(signal);
+  };
+  if (kind == "segv") die(SIGSEGV);
+  if (kind == "abrt") die(SIGABRT);
+  if (kind == "kill") die(SIGKILL);
+  if (kind == "exit0") ::_exit(0);
+  if (kind == "exit3") ::_exit(3);
+  // A frame whose body is not a message.
+  const char garbage[] = {0, 0, 0, 4, '\xff', '\xff', '\xff', '\xff'};
+  if (::send(3, garbage, sizeof(garbage), MSG_NOSIGNAL) < 0) ::_exit(1);
+  Sleep();
+}
+
 // Starts "job-1", records the provider charge in `charges` and never confirms.
 int ChargeAndHang(epochflow::ipc::Channel& channel, const std::string& charges) {
   v1::ChildMessage request = Begin("job-1");
@@ -110,6 +127,7 @@ int External(epochflow::ipc::Channel& channel, const std::string& mode, const si
   }
   channel.Send(Begin("op"));
   channel.Receive(answer);
+  if (mode.starts_with("begin-end-")) End(mode.substr(10));
   if (mode == "begin-then-die") return 3;
   if (mode == "begin-hang") Sleep();
   if (mode == "begin-late-confirm") {
@@ -223,7 +241,8 @@ int main(int argc, char** argv) {
   sigset_t sigterm;
   sigemptyset(&sigterm);
   sigaddset(&sigterm, SIGTERM);
-  if (mode == "after-cancel" || mode == "begin-late-confirm" || mode == "apply-then-await-cancel") {
+  if (mode == "after-cancel" || mode == "begin-late-confirm" || mode == "apply-then-await-cancel" ||
+      mode == "fail-after-term-final") {
     ::sigprocmask(SIG_BLOCK, &sigterm, nullptr);
   }
   channel.Send(hello);
@@ -242,6 +261,22 @@ int main(int argc, char** argv) {
   }
   if (mode.starts_with("begin-") || mode == "confirm-without-start") return External(channel, mode, sigterm);
   if (mode == "apply-then-await-cancel") return ApplyThenAwaitCancel(channel, sigterm);
+  if (mode.starts_with("end-")) End(mode.substr(4));
+  // A failed result that must not be retried: after the SIGTERM of a cancel, or
+  // at once and then a hang.
+  if (mode == "fail-after-term-final" || mode == "fail-and-hang") {
+    if (mode == "fail-after-term-final") {
+      int signal = 0;
+      ::sigwait(&sigterm, &signal);
+    }
+    v1::ChildMessage last;
+    auto& failed = *last.mutable_result()->mutable_failed();
+    failed.set_reason("gave up");
+    failed.set_backoff_ms(100);
+    channel.Send(last);
+    if (mode == "fail-and-hang") Sleep();
+    return 0;
+  }
 
   if (mode.starts_with("commit")) return Commit(channel, mode);
   if (mode == "after-cancel") return AfterCancel(channel, sigterm);

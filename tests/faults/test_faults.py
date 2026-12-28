@@ -325,6 +325,35 @@ class ProcessFaultScenarios(ProcessIsolation, FaultScenarios):
         self.assertEqual(len(c.provider_charges("charge-2")), 1)
 
 
+    def misbehaving_task(self, c, mode):
+        """Worker arguments that run the fixture task with behaviour `mode`."""
+        link = os.path.join(c.dir, mode)
+        os.symlink(os.environ["EPOCHFLOW_FIXTURE_TASK"], link)
+        return (f"--task-binary={link}",)
+
+    @with_cluster
+    def test_task_crash_is_retried_and_bounded(self, c):
+        c.start_coordinator()
+        [job] = [int(c.ctl("submit", "--payload=x", "--max-attempts=3").stdout)]
+        worker = c.start_worker("w1", extra_args=self.misbehaving_task(c, "end-segv"))
+        c.wait_states([job], {"FAILED"})
+        self.assertIsNone(worker.poll())
+        self.assertIn("task killed by signal 11 (SIGSEGV)", c.job(job)["error"])
+        self.assertEqual(c.trace(job),
+                         ["1|w1|REQUEUED", "2|w1|REQUEUED", "3|w1|FAILED"])
+
+    @with_cluster
+    def test_task_crash_with_open_intent_is_unknown(self, c):
+        c.start_coordinator()
+        [job] = c.submit(external("charge-3"))
+        worker = c.start_worker("w1", extra_args=self.misbehaving_task(c, "begin-end-abrt"))
+        c.wait_states([job], {"UNKNOWN"})
+        self.assertIsNone(worker.poll())
+        j = c.job(job)
+        self.assertEqual((j["attempts"], j["generation"]), ("1", "1"))
+        self.assertIn("started and not confirmed: task killed by signal 6", j["error"])
+
+
 # --- checkpointed train jobs (task=train, --blob-dir) ------------------------
 
 # 2 MiB, so a blob takes more than one write; saves at steps 10, 20, ..., 50.

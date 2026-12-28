@@ -141,7 +141,7 @@ add_test(NAME faults.process COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/faults/
   ProcessFaultScenarios ProcessCheckpointFaultScenarios)
 set_tests_properties(faults faults.process PROPERTIES
   LABELS "faults;db" TIMEOUT 300 SKIP_RETURN_CODE 77
-  ENVIRONMENT "EPOCHFLOW_BIN=${PROJECT_BINARY_DIR}/bin")
+  ENVIRONMENT "EPOCHFLOW_BIN=${PROJECT_BINARY_DIR}/bin;EPOCHFLOW_FIXTURE_TASK=$<TARGET_FILE:epochflow_fixture_task>")
 
 # Small chaos benchmark in both modes; fails unless the EpochFlow run completes
 # every job with no duplicate effect and no invariant violation. Skipped

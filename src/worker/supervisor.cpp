@@ -243,6 +243,7 @@ class Supervisor::Session {
       const int shutdowns = shutdowns_;
       if (assignment_ != nullptr && state_ != State::kStarting && deadline_ &&
           shutdowns > grace_shutdowns_) {
+        Log(std::format("task pid={}: shutdown requested again; SIGKILL", pid_));
         return;
       }
       if (CancelRequested() && !cancelled_) {
@@ -276,7 +277,11 @@ class Supervisor::Session {
       if (assignment_ == nullptr && limited_) return;
       if (fds[1].revents != 0) return;  // exited
       if (deadline_ && Steady::now() >= *deadline_) {
-        if (state_ == State::kStarting) fault_ = "the task sent no Hello in time";
+        if (state_ == State::kStarting) {
+          fault_ = "the task sent no Hello in time";
+        } else {
+          Log(std::format("task pid={}: still running after the grace; SIGKILL", pid_));
+        }
         return;
       }
     }
@@ -648,7 +653,7 @@ class Supervisor::Session {
       // status.
       pollfd exited{pidfd_, POLLIN, 0};
       if (pidfd_ >= 0) ::poll(&exited, 1, Remaining(deadline));
-      const pid_t reaped = api_.Wait4(pid_, &status_, WNOHANG);
+      const pid_t reaped = api_.Wait4(pid_, &status_, WNOHANG, &usage_);
       if (reaped == pid_ || (reaped < 0 && errno != EINTR)) break;
       wait("leader");
     }
@@ -697,11 +702,7 @@ class Supervisor::Session {
   // charge (I8).
   HandlerResult Classify() const {
     HandlerResult ended = Ended();
-    // The report carries no reason into any log, so say it here.
-    if (const auto* failed = std::get_if<JobFailed>(&ended); failed != nullptr && !result_) {
-      Log(std::format("task pid={} job={} generation={}: {}", logged_pid_, assignment_->job_id,
-                      assignment_->generation, failed->reason));
-    }
+    LogEnd(ended);
     if (!IntentOpen() || lease_lost_.stop_requested() ||
         std::holds_alternative<JobUnknown>(ended)) {
       return ended;
@@ -712,11 +713,35 @@ class Supervisor::Session {
     return OpenIntentUnknown("the task reported success");
   }
 
+  // The report carries no reason into any log, so say here how the task ended
+  // and what it used (FR-B13). The peak includes what the leader shared with the
+  // worker before exec.
+  void LogEnd(const HandlerResult& ended) const {
+    const auto* failed = std::get_if<JobFailed>(&ended);
+    const std::string_view how = failed != nullptr ? std::string_view(failed->reason)
+                                 : std::holds_alternative<JobUnknown>(ended) ? "outcome unknown"
+                                                                             : "succeeded";
+    const auto ms = [](const timeval& t) { return t.tv_sec * 1000 + t.tv_usec / 1000; };
+    Log(std::format("task pid={} job={} generation={}: {} (peak RSS {} MiB, CPU {} ms)",
+                    logged_pid_, assignment_->job_id, assignment_->generation, how,
+                    usage_.ru_maxrss / 1024, ms(usage_.ru_utime) + ms(usage_.ru_stime)));
+  }
+
   // How the task ended, open intents aside.
   HandlerResult Ended() const {
-    const char* cause = lease_lost_.stop_requested() ? "lease lost" : "worker shutdown";
-    if (result_) return ToHandlerResult(*result_);
-    if (cancelled_) return JobFailed{std::format("task cancelled: {}", cause)};
+    const std::string cancelled = std::format(
+        "task cancelled: {}", lease_lost_.stop_requested() ? "lease lost" : "worker shutdown");
+    if (result_) {
+      HandlerResult ended = ToHandlerResult(*result_);
+      // A task stopped while running fails for that cause, whatever its handler
+      // says; its retryable flag and backoff stay (ADR 0012).
+      if (auto* failed = std::get_if<JobFailed>(&ended);
+          failed != nullptr && state_ == State::kCancelling) {
+        failed->reason = cancelled;
+      }
+      return ended;
+    }
+    if (cancelled_) return JobFailed{cancelled};
     if (!fault_.empty()) return WorkerFault(options_, fault_);
     if (!violation_.empty()) return JobFailed{"task protocol violation: " + violation_};
     if (!limited_) return WorkerFault(options_, "the task ended before TaskStart");
@@ -735,6 +760,7 @@ class Supervisor::Session {
   int pidfd_ = -1;
   int fd_ = -1;
   int status_ = 0;
+  rusage usage_{};  // of the leader, once reaped
 
   const Assignment* assignment_ = nullptr;  // null in a self-check
   std::stop_token lease_lost_;

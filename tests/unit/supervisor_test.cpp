@@ -478,8 +478,8 @@ struct RecordingApi : ProcessApi {
     calls.push_back(std::format("kill {} {}", pid, signal));
     return ProcessApi::Kill(pid, signal);
   }
-  pid_t Wait4(pid_t pid, int* status, int options) override {
-    const pid_t reaped = ProcessApi::Wait4(pid, status, options);
+  pid_t Wait4(pid_t pid, int* status, int options, rusage* usage) override {
+    const pid_t reaped = ProcessApi::Wait4(pid, status, options, usage);
     if (reaped == pid) calls.push_back(std::format("reaped {}", pid));
     return reaped;
   }
@@ -554,10 +554,10 @@ struct StuckApi : ProcessApi {
     ++waits;
     blocking = blocking || (options & WNOHANG) == 0;
   }
-  pid_t Wait4(pid_t pid, int* status, int options) override {
-    if (!armed) return ProcessApi::Wait4(pid, status, options);
+  pid_t Wait4(pid_t pid, int* status, int options, rusage* usage) override {
+    if (!armed) return ProcessApi::Wait4(pid, status, options, usage);
     Count(options);
-    return member ? ProcessApi::Wait4(pid, status, options) : 0;
+    return member ? ProcessApi::Wait4(pid, status, options, usage) : 0;
   }
   int WaitId(idtype_t type, id_t id, siginfo_t* info, int options) override {
     if (!armed) return ProcessApi::WaitId(type, id, info, options);
@@ -1551,6 +1551,84 @@ TEST(Supervisor, ShutdownDuringAGraceKillsAtOnce) {
     const auto start = std::chrono::steady_clock::now();
     supervisor.Run(Job("x"), lease.get_token());
     EXPECT_LT(std::chrono::steady_clock::now() - start, std::chrono::seconds{5});
+    ExpectNoChildren();
+  }
+}
+
+// The classification table (ADR 0012): every end without a result is a
+// retryable failure naming it, and UNKNOWN with an open intent.
+TEST(Supervisor, ClassifiesEachEnding) {
+  Fixture fixture;
+  struct Case {
+    const char* kind;
+    const char* reason;
+  };
+  const std::vector<Case> cases = {
+      {"segv", "task killed by signal 11 (SIGSEGV)"},
+      {"abrt", "task killed by signal 6 (SIGABRT)"},
+      {"kill", "task killed by signal 9 (SIGKILL)"},
+      {"exit0", "task exited with status 0 without a result"},
+      {"exit3", "task exited with status 3 without a result"},
+      {"garbage", "task protocol violation: "},
+  };
+  for (const Case& c : cases) {
+    for (const bool intent : {false, true}) {
+      SCOPED_TRACE(std::string(c.kind) + (intent ? " with an open intent" : ""));
+      Proxied source;
+      SupervisorOptions options =
+          Options(fixture.Mode(std::string(intent ? "begin-end-" : "end-") + c.kind));
+      std::string log;
+      options.log = [&](std::string_view line) { log += std::string(line) + "\n"; };
+      const HandlerResult result = RunWith(source, source.Submit("x"), options);
+      if (intent) {
+        ASSERT_TRUE(std::holds_alternative<JobUnknown>(result)) << Succeeded(result);
+        EXPECT_TRUE(Succeeded(result).starts_with(std::format(
+            "unknown: external operation started and not confirmed: {}", c.reason)))
+            << Succeeded(result);
+      } else {
+        const auto* failed = std::get_if<JobFailed>(&result);
+        ASSERT_NE(failed, nullptr) << Succeeded(result);
+        EXPECT_TRUE(failed->reason.starts_with(c.reason)) << failed->reason;
+        EXPECT_TRUE(failed->retryable);
+        EXPECT_FALSE(failed->exit_worker);
+        EXPECT_EQ(failed->backoff, milliseconds{0});  // reported at once
+      }
+      // How it ended, and what it used.
+      EXPECT_NE(log.find(std::format("job=1 generation=1: {}", c.reason)), std::string::npos)
+          << log;
+      EXPECT_NE(log.find("(peak RSS "), std::string::npos) << log;
+      ExpectNoChildren();
+    }
+  }
+}
+
+// After a forced shutdown a failed result takes the cause as its reason and
+// keeps its flag and backoff; one that came before the shutdown is kept whole.
+TEST(Supervisor, CancelKeepsNonRetryable) {
+  Fixture fixture;
+  for (const bool before : {false, true}) {
+    SCOPED_TRACE(before ? "result first" : "cancel first");
+    SupervisorOptions options =
+        Options(fixture.Mode(before ? "fail-and-hang" : "fail-after-term-final"));
+    Supervisor* running = nullptr;
+    std::jthread later;
+    options.log = [&](std::string_view line) {
+      if (line.find(" started job=") == std::string_view::npos) return;
+      if (!before) return running->ForceShutdown();
+      later = std::jthread([&running] {
+        std::this_thread::sleep_for(milliseconds{300});
+        running->ForceShutdown();
+      });
+    };
+    Supervisor supervisor(options, Source());
+    running = &supervisor;
+    supervisor.SelfCheck();
+    const HandlerResult result = supervisor.Run(Job("x"), std::stop_token{});
+    const auto* failed = std::get_if<JobFailed>(&result);
+    ASSERT_NE(failed, nullptr) << Succeeded(result);
+    EXPECT_EQ(failed->reason, before ? "gave up" : "task cancelled: worker shutdown");
+    EXPECT_FALSE(failed->retryable);
+    EXPECT_EQ(failed->backoff, milliseconds{100});
     ExpectNoChildren();
   }
 }

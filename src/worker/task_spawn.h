@@ -27,7 +27,7 @@ class ProcessApi {
   virtual int SetSubreaper();  // prctl(PR_SET_CHILD_SUBREAPER, 1)
   virtual int Prlimit(pid_t pid, __rlimit_resource resource, const rlimit* limit);
   virtual int Kill(pid_t pid, int signal);
-  virtual pid_t Wait4(pid_t pid, int* status, int options);
+  virtual pid_t Wait4(pid_t pid, int* status, int options, rusage* usage);
   virtual int WaitId(idtype_t type, id_t id, siginfo_t* info, int options);
   // Ends the worker: a task could not be reaped in time (I14).
   [[noreturn]] virtual void ExitWorker();

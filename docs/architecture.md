@@ -204,6 +204,7 @@ See [invariants.md](invariants.md).
 | Failure | Behavior |
 | --- | --- |
 | Second termination signal (`--isolation=process`) | Task cancelled; retryable failure, or `UNKNOWN` with an unconfirmed external operation; the worker exits 0 |
+| Task process crashes, exits without a result or breaks the protocol (`--isolation=process`) | Retryable failure naming how it ended, reported at once; `UNKNOWN` with an unconfirmed external operation; the worker keeps running |
 | Handler throws | Retryable failure; re-queued while attempts remain and the stall limit is not reached (I12) |
 | Renewal rejected or errors (including RPC failure) | Handler is cancelled via its stop token; result discarded |
 | Result report fails in transport | Retried with the same generation (idempotent); if all tries fail, lease expiry recovers the job |
@@ -302,7 +303,9 @@ a `JobHandler` inside the `Worker` loop, then does this per attempt:
    a cancel sends `SIGTERM` to the group, then `SIGKILL` after the grace, or
    `SIGKILL` at once if `TaskStart` is not queued yet;
 4. `SIGKILL` the group, read what is left, and reap every member;
-5. return the task's `Result`, or a retryable failure saying how it ended.
+5. return the task's `Result`, or a retryable failure saying how it ended. A
+   failed result of a task stopped by a shutdown names that cause instead of
+   the handler's text and keeps its `retryable` flag.
 
 A worker-local fault (no usable task process) returns a failure with
 `exit_worker`: `Worker` reports it after the backoff, stops acquiring, and the

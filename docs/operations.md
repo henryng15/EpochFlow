@@ -640,12 +640,28 @@ runs the same scenario automatically, including the SIGKILL recovery. With
 - **`--task-... needs --isolation=process` at startup**: a task flag was given
   to a thread-mode worker; nothing was acquired.
 - **A job re-runs with a failed attempt while the worker stayed up**: its task
-  process ended without a result (crash, kill, out of memory, broken protocol).
-  The worker takes the next job as usual and logs how it ended:
-  `task pid=N job=J generation=G: task killed by signal 9 (SIGKILL)`. The job's
-  `error=` in `epochflowctl get <id>` holds the same text. The coordinator logs
-  nothing for an accepted failure report, and the worker's `reported failure`
-  line carries no reason.
+  process ended without a result, or was cancelled. The worker takes the next
+  job as usual and logs how every task ended, with its peak resident memory and
+  CPU time:
+  `task pid=N job=J generation=G: task killed by signal 9 (SIGKILL) (peak RSS 41 MiB, CPU 12 ms)`.
+  The peak is an upper bound: it includes what the new process shared with the
+  worker before `exec`. The job's `error=` in `epochflowctl get <id>` holds the
+  reason:
+
+  | Reason | Meaning |
+  | --- | --- |
+  | `task killed by signal N (NAME)` | Crash (`SIGSEGV`, `SIGABRT`) or kill; `SIGKILL` from outside is also how a kernel OOM kill looks |
+  | `task exited with status N without a result` | The task ended early, with any status, 0 included |
+  | `task protocol violation: ...` | The task sent a frame the supervisor does not accept |
+  | `task cancelled: worker shutdown` or `lease lost` | The supervisor stopped it; the latter is discarded, not reported |
+  | anything else | The handler's own failure, as in thread mode |
+
+  Without an open external intent these are retried at once, up to
+  `max_attempts` and the stall limit; with one the job is `UNKNOWN` and the
+  reason follows `external operation started and not confirmed:`. A task
+  stopped by a shutdown keeps its handler's `retryable` flag. The coordinator
+  logs nothing for an accepted failure report, and the worker's
+  `reported failure` line carries no reason.
 - **`task pid=N: ... not reaped in N ms; exiting`**: a task process could not be
   reaped (typically stuck in uninterruptible I/O). The worker exits without
   reporting and lease recovery takes over.

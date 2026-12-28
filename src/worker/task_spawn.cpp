@@ -27,8 +27,8 @@ int ProcessApi::Prlimit(pid_t pid, __rlimit_resource resource, const rlimit* lim
   return ::prlimit(pid, resource, limit, nullptr);
 }
 int ProcessApi::Kill(pid_t pid, int signal) { return ::kill(pid, signal); }
-pid_t ProcessApi::Wait4(pid_t pid, int* status, int options) {
-  return ::wait4(pid, status, options, nullptr);
+pid_t ProcessApi::Wait4(pid_t pid, int* status, int options, rusage* usage) {
+  return ::wait4(pid, status, options, usage);
 }
 int ProcessApi::WaitId(idtype_t type, id_t id, siginfo_t* info, int options) {
   return ::waitid(type, id, info, options);
