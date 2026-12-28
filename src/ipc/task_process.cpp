@@ -3,6 +3,7 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <sys/prctl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include <cerrno>
@@ -23,7 +24,16 @@ bool HardenTaskProcess(pid_t parent, int channel_fd) {
   if (::getppid() != parent) return false;
   // Set here, after exec, which resets it.
   Check(::prctl(PR_SET_DUMPABLE, 0), "PR_SET_DUMPABLE");
+  struct stat info {};
+  Check(::fstat(channel_fd, &info), "no task channel");
+  if (!S_ISSOCK(info.st_mode)) {
+    throw std::system_error(ENOTSOCK, std::generic_category(), "task channel");
+  }
   Check(::fcntl(channel_fd, F_SETFD, FD_CLOEXEC), "cannot set the task channel close-on-exec");
+  // The task reads and writes the channel blocking.
+  const int flags = ::fcntl(channel_fd, F_GETFL);
+  Check(flags, "cannot read the task channel flags");
+  Check(::fcntl(channel_fd, F_SETFL, flags & ~O_NONBLOCK), "cannot make the task channel blocking");
   return true;
 }
 

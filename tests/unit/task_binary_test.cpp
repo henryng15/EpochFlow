@@ -27,6 +27,7 @@
 #include <format>
 #include <memory>
 #include <string>
+#include <system_error>
 #include <thread>
 #include <vector>
 
@@ -281,13 +282,48 @@ TEST(TaskProcess, HardeningIsApplied) {
   const pid_t child = ::fork();
   ASSERT_GE(child, 0);
   if (child == 0) {
-    const int fd = ::open("/dev/null", O_RDONLY);
+    int fds[2];
+    if (::socketpair(AF_UNIX, SOCK_STREAM, 0, fds) != 0) ::_exit(2);
+    const int fd = fds[0];
     int signal = 0;
     const bool ok = ipc::HardenTaskProcess(parent, fd) && ::prctl(PR_GET_DUMPABLE) == 0 &&
                     ::prctl(PR_GET_PDEATHSIG, &signal) == 0 && signal == SIGKILL &&
                     (::fcntl(fd, F_GETFD) & FD_CLOEXEC) != 0 &&
                     !ipc::HardenTaskProcess(parent + 1, fd);
     ::_exit(ok ? 0 : 1);
+  }
+  int status = 0;
+  ASSERT_EQ(::waitpid(child, &status, 0), child);
+  EXPECT_TRUE(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+}
+
+TEST(TaskProcess, ChannelIsMadeBlocking) {
+  const pid_t parent = ::getpid();
+  const pid_t child = ::fork();
+  ASSERT_GE(child, 0);
+  if (child == 0) {
+    int fds[2];
+    if (::socketpair(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK, 0, fds) != 0) ::_exit(2);
+    const bool ok = ipc::HardenTaskProcess(parent, fds[0]) &&
+                    (::fcntl(fds[0], F_GETFL) & O_NONBLOCK) == 0;
+    ::_exit(ok ? 0 : 1);
+  }
+  int status = 0;
+  ASSERT_EQ(::waitpid(child, &status, 0), child);
+  EXPECT_TRUE(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+}
+
+TEST(TaskProcess, RejectsANonSocketChannel) {
+  const pid_t parent = ::getpid();
+  const pid_t child = ::fork();
+  ASSERT_GE(child, 0);
+  if (child == 0) {
+    try {
+      ipc::HardenTaskProcess(parent, ::open("/dev/null", O_RDONLY));
+    } catch (const std::system_error&) {
+      ::_exit(0);
+    }
+    ::_exit(1);
   }
   int status = 0;
   ASSERT_EQ(::waitpid(child, &status, 0), child);
