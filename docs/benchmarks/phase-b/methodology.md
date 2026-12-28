@@ -46,15 +46,21 @@ experiment sets them.
 
 | ID | Question | Configurations | Repetitions |
 | --- | --- | --- | --- |
-| E-B0 | Does thread mode cost more than before Phase B? | Stage 0 capacity run, echo and payment, W 1 and 16, P 16; last pre-Phase-B commit vs Phase B thread, paired | 5 |
+| E-B0 | Does thread mode cost more than before Phase B? | Stage 0 capacity run, echo and payment, W 1 and 16, P 16; baseline (the main commit at which Phase B implementation starts, recorded in `environment.json`) vs Phase B thread, paired | 5 |
 | E-B1 | Crash recovery latency | 2 workers, one job of long simulated work; `SIGKILL`, `SIGSEGV`, `SIGABRT` at a seeded random time; process mode kills the task, thread mode the worker (restarted at once); lease 1 s and 10 s (reclaim 100 ms and 1 s); idle backoff 20 ms | 20 kills per cell |
 | E-B2a | Per-job cost, worst case | Capacity run, zero work, echo and payment, W 1 and 16, P 16; thread vs process paired | 5 |
 | E-B2b | Cost with real work | As E-B2a with 100 ms simulated work | 5 |
-| E-B2c | Cost for `train` | One worker; `state_mib` 16, checkpointing off and about 5 s interval; a short job (about 1 s of compute) and a long one (about 60 s), backlog for short jobs; paired | 5 |
+| E-B2c | Cost for `train` | One worker; `state_mib` 16, checkpointing off and on with an interval below the job length (`job_s`/4); a short job (about 1 s of compute) and a long one (about 60 s), backlog for short jobs; paired | 5 |
 | E-B3 | Resource use and leaks | 10,000 echo jobs on one worker, each mode; sample worker fds, RSS, child processes and zombies; task peak RSS and CPU from the worker log | 3 |
 | E-B4 | Cancellation latency | Lease loss by `--fault=lose-lease`, and by `--fault=drop-renewals` (a real reclaim; lease 1 s); tasks: cooperating; ignoring `SIGTERM`; ignoring with 3 grandchildren also ignoring; a proxied call in flight (coordinator stopped) | 20 per cell |
 | E-B5 | Limit enforcement | Fixtures: allocate past `--task-memory-mb` (256, 1024); spin past `--task-timeout-ms`; a success just after the timeout | 20 per fixture |
 | E-B6 | Correctness under faults | Fault matrix below, and the Phase 2 chaos matrix (`bench_matrix.py`, same cells and seeds 1-20) in both modes, process mode with task kills added to worker kills and pauses (pause as defined above); reclaim-to-reaped recorded for every reclaimed process-mode attempt | 20 seeds |
+
+E-B2c sizes its jobs with `calibrate`, `sizing` and `train_payload` from
+`scripts/bench_phase_a.py`. Per Phase A E-A1, checkpoint cost is paid inside the
+task (serialize, hash, put; serialization dominates at large states) and the
+commit is about 3.5 ms. So E-B2c measures process startup plus one IPC hop per
+commit against that commit.
 
 E-B1 compares different failures by necessity: today a task crash **is** a
 worker crash. Both are reported; the comparison says so.
@@ -72,8 +78,14 @@ E-B6 fault matrix:
 | Task ignoring `SIGTERM` with grandchildren | All killed |
 | Coordinator `SIGKILL` during proxied calls | Jobs finish or `UNKNOWN` |
 | Garbage or oversize frame | Task killed; retryable |
-| Task crash during checkpoint save (Phase A fault points) | No dangling reference; resume |
+| Task crash at `crash-mid-put`, `crash-before-commit` or `crash-after-commit` | Attempt `REQUEUED`, not `LEASE_EXPIRED`; the same worker resumes from step skip x every (`(skip + 1)` x every after the commit); 0 dangling references |
+| `disk-full`, `reserve-reached` | Saves in the window skipped; job completes; one attempt, unchanged |
+| `checkpoint-over-charge` | I13: commit refused; `UNKNOWN`; one charge |
+| Stale commit (`pause-before-commit`; harness resumes the task before the worker) | Either the coordinator logs `STALE` or the supervisor refuses; no row from the stale attempt |
 | Task binary replaced by an incompatible one mid-run | One attempt lost per running worker; workers exit |
+
+The Phase A harness helper `crash()` cannot be reused for the task-crash rows:
+it waits for the worker to exit.
 
 ### Metrics
 
@@ -128,7 +140,7 @@ Thresholds are pre-registered criteria, not predictions.
 | AC-B3 | Process / thread throughput at 100 ms work, paired median >= 0.95 in each cell | NFR-B2 | E-B2b | no | yes |
 | AC-B4 | Added time per job at W = 1, zero work, <= 10 ms (echo and payment) | NFR-B3 | E-B2a | no | yes |
 | AC-B5 | Process-mode recovery latency p95 <= 250 ms in every cell; thread mode reported beside it | NFR-B4 | E-B1 | no | yes |
-| AC-B6 | Cancellation, no call in flight: cooperating p95 <= 200 ms; ignoring maximum <= grace + 200 ms; reclaim-to-reaped maximum <= grace + 200 ms. With one call in flight: maximum <= RPC timeout + grace + 200 ms | NFR-B5 | E-B4, E-B6 | no | yes |
+| AC-B6 | Cancellation, no call in flight: cooperating p95 <= 200 ms; ignoring maximum <= grace + 200 ms; reclaim-to-reaped maximum <= grace + 200 ms. With one call in flight: maximum <= RPC timeout + grace + 200 ms, where RPC timeout is the harness value min(5000, lease/2) ms | NFR-B5 | E-B4, E-B6 | no | yes |
 | AC-B7 | Every fixture stopped and classified as specified; timeout overshoot <= grace + 200 ms | NFR-B6 | E-B5 | no | yes |
 | AC-B8 | Over 10,000 jobs: no fd growth trend; final count within 4 of the count after job 1; process-mode change equals thread-mode change within 4; 0 zombies or leftovers; worker RSS growth <= 20 MiB | NFR-B7 | E-B3 | no | yes |
 | AC-B9 | 0 duplicate effects, invariant violations, or wrong results | NFR-B8 | E-B1 to E-B6 | yes | yes |
@@ -195,4 +207,14 @@ unit-tested and smoke-tested before measured runs.
 
 ## Amendments
 
-None.
+2026-12-27, pre-freeze revision (no Phase B run exists; edited in place):
+
+- E-B0: the baseline is defined as the main commit at which Phase B
+  implementation starts, recorded in `environment.json`.
+- E-B2c: the checkpoint interval is below the job length (`job_s`/4) instead of
+  about 5 s, which a 1 s job never reaches; sizing reuses the Phase A helpers;
+  what the experiment measures is stated.
+- E-B6: the checkpoint-crash row now states the expected attempt outcome and
+  resume step; rows added for `disk-full`/`reserve-reached`,
+  `checkpoint-over-charge` and the stale commit; harness note on `crash()`.
+- AC-B6: "RPC timeout" defined. No threshold changed.
