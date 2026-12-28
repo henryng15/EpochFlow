@@ -10,8 +10,6 @@
 #include <utility>
 
 namespace epochflow {
-namespace {
-
 HandlerResult InvokeHandler(const JobHandler& handler, const Assignment& assignment,
                             std::stop_token lease_lost) {
   try {
@@ -22,6 +20,8 @@ HandlerResult InvokeHandler(const JobHandler& handler, const Assignment& assignm
     return JobFailed{"handler threw a non-standard exception", true};
   }
 }
+
+namespace {
 
 // Renew three times per lease so that one or two slow renewals still land
 // before the deadline.

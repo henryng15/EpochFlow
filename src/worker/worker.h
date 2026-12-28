@@ -40,6 +40,10 @@ using HandlerResult = std::variant<JobSucceeded, JobFailed, JobUnknown>;
 // result is discarded. An exception counts as a retryable failure.
 using JobHandler = std::function<HandlerResult(const Assignment&, std::stop_token lease_lost)>;
 
+// Runs `handler`, turning an exception into the retryable failure above.
+HandlerResult InvokeHandler(const JobHandler& handler, const Assignment& assignment,
+                            std::stop_token lease_lost);
+
 struct WorkerOptions {
   // Wait after finding no PENDING job or failing to reach the source.
   Duration idle_backoff = std::chrono::milliseconds{100};
