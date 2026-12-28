@@ -30,6 +30,9 @@ of its own. The worker is multithreaded (gRPC, lease keeper).
 - A crash, leak, or hang is contained in one process and reported at once.
 - Every job pays process startup.
 - A second binary must be deployed from the same build.
+- The task binary links libcrypto (checkpoints are hashed in the task), which
+  adds to its startup cost.
+- Fault-injection hooks move from the worker binary to code shared by both.
 - Containment covers the process group, not descendants that leave it, and is
   not a security sandbox.
 

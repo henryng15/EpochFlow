@@ -23,9 +23,14 @@ open to apply I5 when the task dies.
 4. The supervisor tracks the open external intent, and accepts a confirmation
    only for an operation it saw answered with `START`. After the task dies it
    kills the group, then forwards from the buffer only such confirmations (and
-   checkpoint commits of an uncancelled attempt), never `BeginExternal`, and
-   retries a failed confirmation itself.
-5. The task calls the provider and reads and writes checkpoint blobs itself.
+   checkpoint commits of an attempt that has not lost its lease), never
+   `BeginExternal`, and retries a failed confirmation itself. A negative failure
+   backoff from the task is a violation; a larger one than
+   `--artifact-failure-backoff-ms` is clamped to it, since the worker renews the
+   lease while it waits.
+5. The task calls the provider and reads and writes checkpoint blobs itself, so
+   it needs write access to the blob directory's `tmp/`. A killed task's temp
+   files and orphan blobs are collected by the coordinator's GC (I10, I11).
 6. The protocol is private: both ends come from one build and check a version.
 
 ## Consequences
@@ -53,3 +58,4 @@ open to apply I5 when the task dies.
 
 - [Phase B architecture](../../_bmad-output/planning-artifacts/phase-b/architecture.md)
 - [ADR 0005](0005-idempotent-operations-and-unknown-outcomes.md), [ADR 0006](0006-operation-level-reconciliation.md)
+- [ADR 0007](0007-content-addressed-artifact-store.md), [ADR 0008](0008-generation-fenced-checkpoints.md)
