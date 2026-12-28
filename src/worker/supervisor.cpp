@@ -21,6 +21,7 @@
 #include <stdexcept>
 #include <string>
 #include <system_error>
+#include <thread>
 #include <utility>
 
 namespace epochflow {
@@ -337,14 +338,70 @@ class Supervisor::Session {
     }
   }
 
+  // Kills the group and reaps every member (I14), under one deadline after
+  // which the worker exits. No wait call here blocks. The signal comes first:
+  // an unreaped leader keeps its pid, so the group id cannot be another's.
   void Reap() noexcept {
     if (pid_ <= 0) return;
     api_.Kill(-pid_, SIGKILL);
-    while (api_.Wait4(pid_, &status_, 0) < 0 && errno == EINTR) {
+    const auto deadline = Steady::now() + options_.reap_timeout;
+    milliseconds pause{1};
+    const auto wait = [&](const char* what) {
+      if (Steady::now() >= deadline) {
+        SafeLog(std::format("task pid={}: {} not reaped in {} ms; exiting", pid_, what,
+                            options_.reap_timeout.count()));
+        api_.ExitWorker();
+      }
+      std::this_thread::sleep_for(pause);
+      pause = std::min(pause * 2, milliseconds{20});
+    };
+    while (true) {
+      // Readable once the leader has exited; without a pidfd, only poll the
+      // status.
+      pollfd exited{pidfd_, POLLIN, 0};
+      if (pidfd_ >= 0) ::poll(&exited, 1, Remaining(deadline));
+      const pid_t reaped = api_.Wait4(pid_, &status_, WNOHANG);
+      if (reaped == pid_ || (reaped < 0 && errno != EINTR)) break;
+      wait("leader");
     }
+    // As the subreaper this process is now the parent of every member left.
+    while (true) {
+      siginfo_t info{};
+      const int result =
+          api_.WaitId(P_PGID, static_cast<id_t>(pid_), &info, WEXITED | WNOHANG);
+      if (result < 0 && errno != EINTR) break;  // ECHILD: the group is empty
+      if (result == 0 && info.si_pid != 0) continue;
+      wait("group member");
+    }
+    ReapLeftovers();
     pid_ = -1;
     Close(pidfd_);
     Close(fd_);
+  }
+
+  // Descendants that left the group are detected, not contained. No task is
+  // running, so any exited child may be reaped.
+  void ReapLeftovers() noexcept {
+    while (true) {
+      siginfo_t info{};  // si_pid stays 0 if no child has exited
+      if (api_.WaitId(P_ALL, 0, &info, WEXITED | WNOHANG | WNOWAIT) != 0) return;
+      if (info.si_pid == 0) {
+        SafeLog(std::format("task pid={}: a leftover process still running outside its group",
+                            pid_));
+        return;
+      }
+      const pid_t leftover = info.si_pid;
+      if (api_.WaitId(P_PID, static_cast<id_t>(leftover), &info, WEXITED | WNOHANG) != 0) return;
+      SafeLog(std::format("reaped leftover process pid={}", leftover));
+    }
+  }
+
+  // For the paths that must not throw.
+  void SafeLog(const std::string& line) const noexcept {
+    try {
+      Log(line);
+    } catch (...) {
+    }
   }
 
   HandlerResult Classify() const {

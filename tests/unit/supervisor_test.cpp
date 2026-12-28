@@ -26,6 +26,7 @@
 #include <fstream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 #include <system_error>
 #include <thread>
 
@@ -283,6 +284,156 @@ TEST(Supervisor, HangAfterResultIsKilled) {
   EXPECT_GE(std::chrono::steady_clock::now() - start, options.kill_grace);
   EXPECT_LT(std::chrono::steady_clock::now() - start, std::chrono::seconds{5});
   EXPECT_TRUE(std::holds_alternative<JobSucceeded>(result)) << Succeeded(result);
+  ExpectNoChildren();
+}
+
+bool Gone(pid_t pid) { return ::kill(pid, 0) == -1 && errno == ESRCH; }
+
+TEST(Supervisor, GrandchildIsKilledAndReaped) {
+  Fixture fixture;
+  Supervisor supervisor(Options(fixture.Mode("grandchild")));
+  Supervisor(Options()).SelfCheck();  // makes this process the subreaper
+  const HandlerResult result = supervisor.Run(Job("x"), std::stop_token{});
+  ASSERT_TRUE(std::holds_alternative<JobSucceeded>(result)) << Succeeded(result);
+  EXPECT_TRUE(Gone(std::stoi(Succeeded(result))));
+  ExpectNoChildren();
+}
+
+// Records group signals and reaps in order.
+struct RecordingApi : ProcessApi {
+  std::vector<std::string> calls;
+  int Kill(pid_t pid, int signal) override {
+    calls.push_back(std::format("kill {} {}", pid, signal));
+    return ProcessApi::Kill(pid, signal);
+  }
+  pid_t Wait4(pid_t pid, int* status, int options) override {
+    const pid_t reaped = ProcessApi::Wait4(pid, status, options);
+    if (reaped == pid) calls.push_back(std::format("reaped {}", pid));
+    return reaped;
+  }
+};
+
+// An unreaped leader keeps its pid, so its group id cannot be another's.
+TEST(Supervisor, SignalsGroupBeforeReapingLeader) {
+  Fixture fixture;
+  for (const char* mode : {"grandchild", "exit-without-result", "hang-after-result"}) {
+    SCOPED_TRACE(mode);
+    RecordingApi api;
+    SupervisorOptions options = Options(fixture.Mode(mode));
+    options.kill_grace = milliseconds{100};
+    Supervisor(options, api).Run(Job("x"), std::stop_token{});
+    ASSERT_GE(api.calls.size(), 2u);
+    // Every signal to the group first, then the one reap, then nothing.
+    const std::string& last = api.calls.back();
+    ASSERT_TRUE(last.starts_with("reaped ")) << last;
+    const std::string group = "kill -" + last.substr(7) + " 9";
+    for (std::size_t i = 0; i + 1 < api.calls.size(); ++i) EXPECT_EQ(api.calls[i], group);
+  }
+}
+
+TEST(Supervisor, LogsEscapedDescendant) {
+  Fixture fixture;
+  std::vector<std::string> lines;
+  const auto logged = [&lines](const char* text) {
+    for (const auto& line : lines) {
+      if (line.find(text) != std::string::npos) return true;
+    }
+    return false;
+  };
+  SupervisorOptions options = Options(fixture.Mode("setsid"));
+  options.log = [&lines](std::string_view line) { lines.emplace_back(line); };
+  Supervisor(Options()).SelfCheck();
+  const HandlerResult result = Supervisor(options).Run(Job("x"), std::stop_token{});
+  ASSERT_TRUE(std::holds_alternative<JobSucceeded>(result)) << Succeeded(result);
+  const pid_t escaped = std::stoi(Succeeded(result));
+  EXPECT_FALSE(Gone(escaped));  // detected, not contained
+  EXPECT_TRUE(logged("a leftover process still running")) << lines.size();
+
+  // Once it has exited, a later task's reaping takes it: no zombie stays.
+  ASSERT_EQ(::kill(escaped, SIGKILL), 0);
+  siginfo_t info{};
+  ASSERT_EQ(::waitid(P_PID, static_cast<id_t>(escaped), &info, WEXITED | WNOWAIT), 0);
+  lines.clear();
+  options.task_binary = EPOCHFLOW_TASK_BIN;
+  Supervisor(options).Run(Job("x"), std::stop_token{});
+  EXPECT_TRUE(logged(std::format("reaped leftover process pid={}", escaped).c_str()));
+  EXPECT_TRUE(Gone(escaped));
+  ExpectNoChildren();
+}
+
+// Never lets the leader, or a group member, be reaped.
+struct StuckApi : ProcessApi {
+  bool member = false;  // else the leader
+  int waits = 0;
+  bool blocking = false;
+  void Count(int options) {
+    ++waits;
+    blocking = blocking || (options & WNOHANG) == 0;
+  }
+  pid_t Wait4(pid_t pid, int* status, int options) override {
+    Count(options);
+    return member ? ProcessApi::Wait4(pid, status, options) : 0;
+  }
+  int WaitId(idtype_t type, id_t id, siginfo_t* info, int options) override {
+    Count(options);
+    if (!member || type != P_PGID) return ProcessApi::WaitId(type, id, info, options);
+    info->si_pid = 0;
+    return 0;
+  }
+  [[noreturn]] void ExitWorker() override {
+    // 42: no wait call blocked and the loop did not spin.
+    ::_exit(!blocking && waits > 0 && waits < 1000 ? 42 : 43);
+  }
+};
+
+TEST(Supervisor, ReapDeadlineExitsWorker) {
+  GTEST_FLAG_SET(death_test_style, "threadsafe");
+  for (const bool member : {false, true}) {
+    SCOPED_TRACE(member ? "member" : "leader");
+    EXPECT_EXIT(
+        {
+          StuckApi api;
+          api.member = member;
+          SupervisorOptions options = Options();
+          options.reap_timeout = milliseconds{200};
+          Supervisor(options, api).Run(Job("x"), std::stop_token{});
+        },
+        ::testing::ExitedWithCode(42), "");
+  }
+}
+
+std::size_t OpenDescriptors() {
+  return static_cast<std::size_t>(std::distance(std::filesystem::directory_iterator("/proc/self/fd"),
+                                                std::filesystem::directory_iterator{}));
+}
+
+TEST(Supervisor, NoLeakOver1000Tasks) {
+  Supervisor supervisor(Options());
+  supervisor.SelfCheck();
+  const std::size_t before = OpenDescriptors();
+  for (int i = 0; i < 1000; ++i) {
+    const HandlerResult result = supervisor.Run(Job("x"), std::stop_token{});
+    ASSERT_EQ(Succeeded(result), "processed:x") << "task " << i;
+  }
+  EXPECT_EQ(OpenDescriptors(), before);
+  ExpectNoChildren();
+}
+
+TEST(Supervisor, ExceptionInSupervisorStillReapsBeforeReturn) {
+  Fixture fixture;
+  pid_t task = 0;
+  SupervisorOptions options = Options(fixture.Mode("hang"));
+  // Thrown once the task is running.
+  options.log = [&task](std::string_view line) {
+    const auto at = line.find("task pid=");
+    if (at == std::string_view::npos) return;
+    task = std::stoi(std::string(line.substr(at + 9)));
+    throw std::runtime_error("injected");
+  };
+  Supervisor supervisor(options);
+  EXPECT_THROW(supervisor.Run(Job("x"), std::stop_token{}), std::runtime_error);
+  ASSERT_GT(task, 0);
+  EXPECT_TRUE(Gone(task));
   ExpectNoChildren();
 }
 
