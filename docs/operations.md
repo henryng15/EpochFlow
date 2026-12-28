@@ -45,6 +45,25 @@ job, `kill -9` it, and start another worker: within one lease plus one reclaim
 interval the coordinator logs `reclaimed 1 expired lease(s)` and the job runs
 again with `generation=2`.
 
+### Process isolation
+
+```bash
+build/bin/epochflow-worker --worker-id=w1 --isolation=process
+```
+
+Each job then runs in its own `epochflow-task` process, which the worker kills
+when the lease is lost. It contains crashes, leaks and hangs; it is not a
+sandbox. Deploy `epochflow-worker` and `epochflow-task` from the same build, in
+the same directory (or set `--task-binary`); the image ships both. No migration
+and no coordinator change are needed, and both kinds of worker can run side by
+side. Upgrade: install both binaries, then restart the worker. Roll back with
+`--isolation=thread`.
+
+A first `SIGINT` or `SIGTERM` lets the running job finish; a second cancels its
+task (`SIGTERM`, then `SIGKILL` after the grace), and the attempt is reported as
+a retryable failure, or `UNKNOWN` with an unconfirmed external operation. A
+worker in thread mode ignores further signals.
+
 ### Docker Compose
 
 `docker-compose.yml` runs PostgreSQL 16 (named volume `pgdata`), one
@@ -263,6 +282,10 @@ Results are in the [Phase A summary](benchmarks/phase-a/summary.md).
 | coordinator | `--test-only-allow-short-gc-grace` | off | Permits a shorter grace, for race tests; unsafe otherwise |
 | worker | `--coordinator` | `127.0.0.1:50051` | Coordinator address |
 | worker | `--worker-id` | `HOST-PID` | Identity in job records and logs |
+| worker | `--isolation` | `thread` | `thread` runs tasks in the worker; `process` runs each in an `epochflow-task` process (see "Process isolation") |
+| worker | `--task-binary` | `epochflow-task` next to the worker | Task executable. This and the other `--task-*` flags need `--isolation=process` |
+| worker | `--task-kill-grace-ms` | 1000 | `SIGTERM` (or the task's result) to `SIGKILL` of its process group |
+| worker | `--task-reap-timeout-ms` | 60000 | A killed task not reaped by then: the worker exits without reporting |
 | worker | `--work-ms` | 0 | Simulated processing time per job, before its side effect |
 | worker | `--work-after-effect-ms` | 0 | Simulated processing after a side effect, before reporting |
 | worker | `--provider-log` | none | File acting as the external provider; required for `task=external` jobs |
@@ -272,12 +295,20 @@ Results are in the [Phase A summary](benchmarks/phase-a/summary.md).
 | worker | `--fault-count` | 1 | Test only: length of the `disk-full` and `reserve-reached` window, in saves |
 | worker | `--blob-dir` | none | Artifact directory shared with the coordinator; `task=train` saves and loads checkpoints there; checked at startup. Without it nothing is saved, and a job that has checkpoints fails |
 | worker | `--blob-reserve-bytes` | 1073741824 | Free space a checkpoint write must leave on that filesystem |
-| worker | `--artifact-failure-backoff-ms` | 5000 | Pause after checkpoints could not be loaded, before reporting and again before the next job. The same wait precedes the report of a worker-local fault under process isolation (not yet selectable), after which the worker exits; there it also caps the failure backoff a task asks for |
-| worker | `--rpc-timeout-ms` | 5000 | Deadline per RPC |
+| worker | `--artifact-failure-backoff-ms` | 5000 | Pause after checkpoints could not be loaded, before reporting and again before the next job. With `--isolation=process` the same wait precedes the report of a worker-local fault, after which the worker exits; there it also caps the failure backoff a task asks for |
+| worker | `--rpc-timeout-ms` | 5000 | Deadline per RPC. With `--isolation=process` `RenewLease` gets at most a third of the lease, and a slower renewal counts as lost |
 | worker | `--idle-backoff-ms` | 200 | Wait when no job is available |
 | epochflowctl | `--coordinator` | `127.0.0.1:50051` | Coordinator address |
 | `epochflowctl submit` | `--max-attempts` | 0 | Attempts allowed; 0 = coordinator default (3) |
 | `epochflowctl submit` | `--stall-limit` | 0 | Attempts in a row that may end without new checkpoint progress; 0 = `max_attempts` |
+
+With `--isolation=process` the faults around a task's effect, save or commit
+(`crash-after-effect`, `pause-before-effect`, `external-timeout`,
+`crash-mid-put`, `crash-before-commit`, `crash-after-commit`,
+`pause-before-commit`, `disk-full`, `reserve-reached`) act in the task process:
+a crash kills the task, not the worker, and a pause stops both (resume the task
+first). Only the worker's first task carries the fault, so `--fault-skip` and
+`--fault-count` count within it. The other faults act in the worker as before.
 
 Checkpoint faults of the worker (test and benchmark only). All need
 `--blob-dir`; the worker refuses to start without it. Saves and commits are
@@ -592,17 +623,22 @@ runs the same scenario automatically, including the SIGKILL recovery. With
 - **`blob store ... belongs to ...`**: the directory was initialized for another
   database or schema, or by a coordinator without `--dsn`. Use its own
   directory, or empty it to discard its checkpoints.
-- **Process isolation (not yet selectable in `epochflow-worker`): a worker logs
+- **With `--isolation=process`, a worker logs
   `cannot run tasks, stopping: worker-local fault: ...` and exits non-zero**:
   it could not spawn the task, got no valid `Hello` within 5 s, the task speaks
   another protocol version, or `prlimit` failed. The job lost one attempt,
   reported after `--artifact-failure-backoff-ms`. Check that the task binary
   exists, is executable and comes from the same build as the worker, and that
   the host has free descriptors and process slots; then restart the worker.
-- **`task self-check: ...` at startup** (same scope): as above, found before
+- **`task self-check: ...` at startup**: as above, found before
   any job was acquired, so no attempt was spent. `pidfd_open`, `prlimit` or
   `PR_SET_CHILD_SUBREAPER` being refused points at the kernel or a container
   seccomp profile.
+- **`--task-... needs --isolation=process` at startup**: a task flag was given
+  to a thread-mode worker; nothing was acquired.
+- **A job re-runs with a failed attempt while the worker stayed up**: its task
+  process died (crash, kill, out of memory). The coordinator log and the job's
+  error say how it ended; the worker takes the next job as usual.
 - **`task pid=N: ... not reaped in N ms; exiting`**: a task process could not be
   reaped (typically stuck in uninterruptible I/O). The worker exits without
   reporting and lease recovery takes over.

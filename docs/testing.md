@@ -119,9 +119,18 @@ safety cases are a stale generation, a second request before the reply, a task
 that dies with an external intent open or a confirmation still buffered, and a
 pause fault that stops both processes. The train log lines of the task are
 matched with the pattern read from `scripts/bench_phase_a.py`.
-`e2e.task_binary_replaced_with_incompatible_version` uses
-`epochflow_supervisor_worker`, a test worker that runs tasks through the
-supervisor, because `epochflow-worker` has no process mode yet.
+The lease-loss cases cover a task that stops on `SIGTERM` mid-effect, one that
+ignores it along with two grandchildren, a loss during the handshake, and
+dropped renewals until the coordinator reclaims the job;
+`Client.RenewDeadlineIsClampedToThirdOfLease` checks the deadline on a real
+RPC.
+
+End to end, `e2e.smoke_process` and `e2e.restart_process` run the thread-mode
+scripts with `--isolation=process`; the smoke run also checks that a task dies
+with its worker, that task flags in thread mode and a failed self-check acquire
+nothing, and that a second signal cancels the running job.
+`e2e.task_binary_replaced_with_incompatible_version` replaces the task binary
+under a running process-mode worker.
 
 ### Fault injection
 
@@ -174,6 +183,17 @@ Every scenario, and every PostgreSQL contract test (through
 `StoreHarness::VerifyInvariants`), ends by running
 `scripts/check-invariants.sql`; any reported row fails the test. On failure the
 harness prints every process log.
+
+`faults.process` (the `Process*` classes) runs every scenario again with
+`--isolation=process`. Where the fault acts in the task, the outcome differs:
+
+| Scenario | Expected outcome in process mode |
+| --- | --- |
+| Crash right after the ledger effect | The task dies; the same worker retries and deduplicates (`REQUEUED`, `COMPLETED`); its next job is not faulted |
+| Crash after the provider charged | `UNKNOWN` at once, on attempt 1; charged once |
+| `crash-mid-put`, `crash-before-commit`, `crash-after-commit` | The task dies; the attempt is re-queued and the same worker resumes from the same step |
+| Pause before an effect or commit | Task and worker stop; the task is resumed first. The coordinator, or the supervisor after the lease loss, rejects the stale request |
+| Corrupt or missing blobs | The worker is frozen before its third commit and then killed |
 
 Repeated runs of the Phase A faults by the benchmark harness passed 300 of 300
 ([E-A4 results](benchmarks/phase-a/e-a4/summary.md)).

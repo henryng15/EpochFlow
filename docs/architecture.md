@@ -37,7 +37,7 @@ gate that commits hold shared
 bounds attempts that make no checkpoint progress (I12). The Compose deployment
 shares the directory as a named volume
 ([operations](operations.md#docker-compose)). Phase B (process isolation) is
-[proposed](#planned-evolution-phase-b-proposed-not-implemented).
+[in progress](#phase-b-process-isolation-in-progress).
 
 ### Diagram walkthrough
 
@@ -93,7 +93,9 @@ separate thread in the coordinator process.
 
 ![Worker polling, execution, lease renewal, and reporting](diagrams/worker-flow.svg)
 
-Each worker runs one job at a time. While its handler runs, a separate
+Each worker runs one job at a time, on a worker thread by default or, with
+`--isolation=process`, in an `epochflow-task` process per job
+([Phase B](#phase-b-process-isolation-in-progress)). While its handler runs, a separate
 `LeaseKeeper` thread renews the lease. An empty poll is followed by backoff;
 after reporting or discarding a result, the worker polls again. Failed reports
 are retried with the same generation; exhausted retries leave recovery to lease
@@ -116,6 +118,17 @@ limit is not reached (I12), otherwise `FAILED` (`UNKNOWN` if it has an
 unconfirmed external operation). The next claim increments its generation. Expiry alone does not fence the old worker: a
 result can still be accepted after the deadline but before reclaim changes the
 state.
+
+A worker that cannot renew discards its result. In thread mode the handler is
+only asked to stop. With `--isolation=process` it is stopped: the supervisor
+sends `SIGTERM` to the task's process group and `SIGKILL` after
+`--task-kill-grace-ms` (at once if the task has not been given its work yet),
+and returns only when the group is reaped (I14). `RenewLease` then gets at most
+a third of the lease, so the loss is seen before the job can be reclaimed and
+the old group is dead within the grace of that reassignment (I16). A proxied
+RPC in flight delays this by up to one `--rpc-timeout-ms` (two if a
+confirmation is also forwarded), and a frozen worker acts only once it runs
+again; fencing covers both.
 
 ### 7. C: job lifecycle
 
@@ -228,16 +241,16 @@ See [invariants.md](invariants.md).
 | `src/coordinator/reclaimer.*` | Periodic expired-lease recovery |
 | `src/coordinator/blob_gc.*`, `src/coordinator/gc_gate.*` | Periodic artifact garbage collection; the gate between it and checkpoint commits |
 | `src/coordinator/coordinator*.*` | gRPC service and server |
-| `src/client/coordinator_client.*` | gRPC client (`WorkSource`) |
+| `src/client/coordinator_client.*` | gRPC client (`WorkSource`); with process isolation, `RenewLease` deadline of at most a third of the lease |
 | `src/rpc/convert.*` | Wire conversion and status mapping |
 | `src/worker/tasks.*`, `src/worker/external_provider.*` | Demonstration tasks and the simulated provider |
 | `src/worker/train.*`, `src/worker/train_checkpoint.*` | `task=train` workload; saving and resuming its checkpoints |
-| `src/worker/faults.*` | `--fault` hooks on effects, checkpoint saves and commits, linked by the worker and the task; lost-message faults and `checkpoint-over-charge` stay in `apps/worker_main.cpp` |
+| `src/worker/faults.*` | `--fault` hooks on effects, checkpoint saves and commits, linked by the worker and the task; `kTaskFaults` lists those that act in the task process. Lost-message faults and `checkpoint-over-charge` stay in `apps/worker_main.cpp` |
 | `src/runner/local_runner.*` | In-process workers and reclaimer |
 | `proto/epochflow/task/v1/`, `src/ipc/frame.*`, `src/ipc/channel.*` | Task protocol messages (protobuf only) and framing |
 | `src/ipc/ipc_work_source.*`, `src/ipc/task_process.*` | `WorkSource` and process hardening inside a task process |
 | `apps/task_main.cpp` | `epochflow-task`: one attempt over fd 3 |
-| `src/worker/task_spawn.*`, `src/worker/supervisor.*` | Spawn, handshake, watch, kill and reap one task process; proxy its fenced operations to the worker's `WorkSource` and track open external intents; reachable from tests only until `--isolation=process` exists |
+| `src/worker/task_spawn.*`, `src/worker/supervisor.*` | Spawn, handshake, watch, kill and reap one task process; proxy its fenced operations to the worker's `WorkSource` and track open external intents (`--isolation=process`) |
 | `scripts/check-invariants.sql` | SQL invariant checker |
 | `apps/` | `epochflow-coordinator`, `epochflow-worker`, `epochflow-task`, `epochflowctl` |
 | `Dockerfile`, `docker-compose.yml` | Image and demo deployment |
@@ -274,12 +287,13 @@ Flows: [checkpoint and recovery](diagrams/flow-checkpoint-recovery.svg),
 point, with the limitations Phases A and B address, is
 [evolution-0-current](diagrams/evolution-0-current.svg).
 
-## Planned evolution: Phase B (proposed, not implemented)
+## Phase B: process isolation (in progress)
 
-The `epochflow-task` binary, the [task protocol](protocol.md#task-protocol)
-and a supervisor that runs one attempt in a task process exist, but no shipped
-worker uses them, so every job still runs on a worker thread. Today the
-supervisor, a `JobHandler` inside the `Worker` loop, does this per attempt:
+`epochflow-worker --isolation=process` runs each job in an `epochflow-task`
+process; `thread`, the default, is unchanged
+([operations](operations.md#process-isolation)). Before its first acquire the
+worker becomes the child subreaper and checks the task binary. The supervisor,
+a `JobHandler` inside the `Worker` loop, then does this per attempt:
 
 1. spawn `epochflow-task` in its own process group and open its pidfd;
 2. on a valid `Hello`, set `RLIMIT_CORE=0` and send `TaskStart`;
@@ -291,12 +305,15 @@ supervisor, a `JobHandler` inside the `Worker` loop, does this per attempt:
 
 A worker-local fault (no usable task process) returns a failure with
 `exit_worker`: `Worker` reports it after the backoff, stops acquiring, and the
-process is meant to exit non-zero. Fenced requests (ledger, external
-operations, checkpoint commits) are forwarded under the assignment's job id and
-generation, and an external operation left open ends `UNKNOWN`
-([task protocol](protocol.md#task-protocol)). There is no timeout or memory
-limit. In the diagrams, dashed borders
-and lines mark Phase B; colour and dash conventions are in
+process exits non-zero. Fenced requests (ledger, external operations,
+checkpoint commits) are forwarded under the assignment's job id and generation,
+and an external operation left open ends `UNKNOWN`
+([task protocol](protocol.md#task-protocol)). A second termination signal
+cancels the running task. Not yet built: a task timeout, a memory limit, and
+killing at once on a signal that arrives during a grace.
+
+In the diagrams, dashed borders and lines mark Phase B and were drawn before it
+was built; colour and dash conventions are in
 [diagrams/README.md](diagrams/README.md).
 
 ### Phase B: process isolation and enforced cancellation

@@ -128,7 +128,7 @@ the worker, coordinator, recovery and side-effect paths. Use
 | **Done** | The job engine, PostgreSQL storage, lease recovery and fault-injection demo work. |
 | **Done** | Phase A: checkpoints, resumable execution, artifact garbage collection and the stall limit. |
 | **Done** | Uncertain external payments are held for review; an operator can record the confirmed outcome. |
-| **Proposed** | [Phase B](docs/architecture.md#planned-evolution-phase-b-proposed-not-implemented): process isolation and enforced cancellation. |
+| **In progress** | [Phase B](docs/architecture.md#phase-b-process-isolation-in-progress): `--isolation=process` runs each job in its own process and kills it on lease loss; limits and measurements are not done. |
 | **Deferred** | A decision trace and an AI document-processing example. |
 
 See [Phase 2](docs/phase-2.md) for the detailed plan and evidence.
@@ -252,6 +252,10 @@ build/bin/epochflow-worker --worker-id=w2 --work-ms=200 &
 build/bin/epochflowctl wait $(build/bin/epochflowctl submit \
   --payload="task=payment;account=alice;amount_cents=500" --count=10)
 ```
+
+Add `--isolation=process` to a worker to run each job in its own
+`epochflow-task` process, killed if the worker loses the lease (default:
+`thread`; [details](docs/operations.md#process-isolation)).
 
 See [operations](docs/operations.md) for flags, payloads, the `UNKNOWN`
 runbook, and the benchmark.

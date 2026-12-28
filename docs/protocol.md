@@ -248,7 +248,7 @@ waits 5 s for `Hello`, sets `RLIMIT_CORE=0` and sends `TaskStart` with every
 `TaskConfig` field set. A missing or invalid `Hello`, another version or a
 failed `prlimit` is a worker-local fault. A lost lease or forced shutdown before
 `TaskStart` is queued kills the group with `SIGKILL` at once, since no work has run; afterwards it sends
-`SIGTERM` to the group and `SIGKILL` after the grace (1 s). The same grace
+`SIGTERM` to the group and `SIGKILL` after the grace (`--task-kill-grace-ms`, 1 s). The same grace
 bounds the exit after a result or after the channel closed. The process group is
 killed and reaped on every path (I14). No shipped binary uses the supervisor
 yet.
