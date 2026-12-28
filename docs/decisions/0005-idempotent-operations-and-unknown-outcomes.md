@@ -113,3 +113,17 @@ so it did not report this.
   out client-side).
 - No schema change. Rows already `FAILED` with a `STARTED` operation are not
   rewritten; the checker reports them.
+
+## Amendment (2026-12-28): intents of an isolated task
+
+With process isolation ([ADR 0012](0012-task-cancellation-and-classification.md))
+the worker sees every `BeginExternal` and `ConfirmExternal` of the task it
+supervises, so it knows when an attempt ends with an intent still open. It then
+reports `UNKNOWN` at once, also where the handler's own answer or a crash would
+have re-queued the job; thread mode re-queues it and the next attempt finds the
+intent `IN_DOUBT`. Both end `UNKNOWN` without a second charge. Decisions 3 and 4
+are unchanged: the supervisor forwards a confirmation the task had fully sent
+before dying, and retries one whose call failed (invariant I17).
+
+Because a process per job makes pids come round again, the file provider's
+confirmation is now `ch_<pid>_<nonce>_<counter>`.

@@ -251,9 +251,18 @@ supervisor's loop, so a cancel is acted on when it returns. Once the attempt is
 cancelled, `ApplyLedger` and `BeginExternal` are answered `STATUS_STALE`,
 logged and not forwarded; so is `CommitCheckpoint` when the cause is lease loss.
 From a task that has exited, only `ConfirmExternal` and `CommitCheckpoint` (not
-after lease loss) are forwarded. `ConfirmExternal` and `CommitCheckpoint` are
-not proxied yet, nor is `BeginExternal`: each is answered `call_failed`, so
-external tasks and checkpoint commits do not work through the supervisor.
+after lease loss) are forwarded, after its group is killed; a buffered
+`BeginExternal` is dropped, since it would record an intent for a call that
+never happened. A buffered result still counts. `CommitCheckpoint` is not
+proxied yet: it is answered `call_failed`.
+
+**Open intent (I17).** A `BeginExternal` answered `START` opens an intent, which
+an accepted `ConfirmExternal` for the same operation and request closes. A
+confirmation without that `START` is a violation and is not forwarded. If the
+forwarded confirmation threw and the task ended with the intent still open, the
+supervisor tries it up to 3 more times. With the intent still open and the lease
+held, whatever else ended the attempt is reported `UNKNOWN`, including a failed
+or successful result and an exception inside the supervisor.
 
 ## Related documents
 
