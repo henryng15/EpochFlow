@@ -10,6 +10,8 @@
 #include "worker/tasks.h"
 #include "worker/work_source.h"
 
+#include <sys/types.h>
+
 #include <atomic>
 #include <cstdint>
 #include <functional>
@@ -27,7 +29,9 @@ namespace epochflow {
 // into the side effect before the whole process stops.
 class FaultPoint {
  public:
-  FaultPoint(std::string worker, std::string name);
+  // `also_stop`, if positive, is stopped before this process by a SIGSTOP
+  // fault: a task process stops its worker, so that the whole worker freezes.
+  FaultPoint(std::string worker, std::string name, pid_t also_stop = 0);
 
   void Fire(const Assignment& a, int signal);
   void Fire(JobId job, Generation generation, int signal);
@@ -36,6 +40,7 @@ class FaultPoint {
  private:
   std::string worker_;
   std::string name_;
+  pid_t also_stop_;
   std::atomic<bool> fired_{false};
 };
 

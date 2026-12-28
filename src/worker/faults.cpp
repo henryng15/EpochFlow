@@ -12,8 +12,8 @@
 
 namespace epochflow {
 
-FaultPoint::FaultPoint(std::string worker, std::string name)
-    : worker_(std::move(worker)), name_(std::move(name)) {}
+FaultPoint::FaultPoint(std::string worker, std::string name, pid_t also_stop)
+    : worker_(std::move(worker)), name_(std::move(name)), also_stop_(also_stop) {}
 
 void FaultPoint::Fire(const Assignment& a, int signal) { Fire(a.job_id, a.generation, signal); }
 
@@ -24,6 +24,7 @@ void FaultPoint::Fire(JobId job, Generation generation, int signal) {
 void FaultPoint::Fire(const std::string& where, int signal) {
   if (fired_.exchange(true)) return;
   LogToStderr(std::format("worker={} fault={} firing{}", worker_, name_, where));
+  if (signal == SIGSTOP && also_stop_ > 0) ::kill(also_stop_, SIGSTOP);
   ::raise(signal);
 }
 

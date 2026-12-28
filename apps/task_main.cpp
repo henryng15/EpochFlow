@@ -8,6 +8,7 @@
 #include "ipc/ipc_work_source.h"
 #include "ipc/task_process.h"
 #include "worker/external_provider.h"
+#include "worker/faults.h"
 #include "worker/tasks.h"
 
 #include <pthread.h>
@@ -32,6 +33,12 @@ namespace v1 = epochflow::task::v1;
 using std::chrono::milliseconds;
 
 constexpr int kChannelFd = 3;
+
+// The --fault names that act inside a task; the others are the worker's.
+constexpr const char* kTaskFaults[] = {
+    "external-timeout",    "crash-after-effect", "pause-before-effect", "crash-mid-put",
+    "crash-before-commit", "crash-after-commit", "pause-before-commit", "disk-full",
+    "reserve-reached"};
 
 // Turns SIGTERM into a stop request. Construct before any other thread starts,
 // so that every thread inherits the blocked signal.
@@ -99,8 +106,9 @@ v1::ChildMessage ToResult(const epochflow::HandlerResult& outcome) {
   return message;
 }
 
-// Handshake, one attempt, result. Returns the exit status.
-int RunTask(epochflow::ipc::Channel& channel, std::stop_token stop) {
+// Handshake, one attempt, result. Returns the exit status. A pause fault stops
+// `worker` too.
+int RunTask(epochflow::ipc::Channel& channel, std::stop_token stop, pid_t worker) {
   using namespace epochflow;
   v1::ChildMessage hello;
   hello.mutable_hello()->set_protocol_version(ipc::kTaskProtocolVersion);
@@ -117,9 +125,10 @@ int RunTask(epochflow::ipc::Channel& channel, std::stop_token stop) {
   const v1::TaskStart& start = message.start();
   const v1::TaskConfig& config = start.config();
   const Assignment assignment = ToAssignment(start);
-  // The other faults are not wired into the task: refuse, never ignore.
-  if ((!config.fault().empty() && config.fault() != "external-timeout") ||
-      config.fault_skip() != 0 || config.fault_count() != 0) {
+  // Refuse, never ignore, a fault that cannot be injected here.
+  if ((!config.fault().empty() &&
+       std::ranges::find(kTaskFaults, config.fault()) == std::end(kTaskFaults)) ||
+      config.fault_skip() < 0 || config.fault_count() < 0) {
     throw std::runtime_error(std::format("unsupported fault settings: fault={} skip={} count={}",
                                          config.fault(), config.fault_skip(),
                                          config.fault_count()));
@@ -130,6 +139,8 @@ int RunTask(epochflow::ipc::Channel& channel, std::stop_token stop) {
     throw std::runtime_error("protocol violation: a negative reserve or backoff in TaskConfig");
   }
 
+  FaultPoint fault_point(config.worker_id(), config.fault(), worker);
+  FaultWindow window(config.fault_skip(), config.fault_count());
   std::unique_ptr<FileProvider> provider;
   if (!config.provider_log().empty()) {
     provider = std::make_unique<FileProvider>(config.provider_log(),
@@ -139,9 +150,12 @@ int RunTask(epochflow::ipc::Channel& channel, std::stop_token stop) {
   options.work = milliseconds{config.work_ms()};
   options.work_after_effect = milliseconds{config.work_after_effect_ms()};
   options.provider = provider.get();
+  options.hooks = EffectFaultHooks(config.fault(), fault_point);
   CheckpointOptions& checkpoints = options.checkpoints;
   if (!config.blob_dir().empty()) checkpoints.blob_dir = config.blob_dir();
   checkpoints.store.reserve_bytes = static_cast<std::uint64_t>(config.blob_reserve_bytes());
+  checkpoints.store.hooks =
+      PutFaultHooks(config.fault(), config.worker_id(), window, fault_point);
   checkpoints.load_failure_backoff = milliseconds{config.load_failure_backoff_ms()};
   checkpoints.log_steps = config.log_steps();
   checkpoints.commit_attempts = config.commit_attempts();
@@ -152,10 +166,12 @@ int RunTask(epochflow::ipc::Channel& channel, std::stop_token stop) {
 
   // The stream cannot be trusted: end now, with no result. A handler that
   // catches the call's exception (a skipped checkpoint) would keep running.
-  ipc::IpcWorkSource source(channel, [](const std::string& why) {
+  ipc::IpcWorkSource proxy(channel, [](const std::string& why) {
     LogToStderr(std::format("epochflow-task: task channel broken: {}", why));
     ::_exit(1);
   });
+  CommitFaultWorkSource source(proxy,
+                               MakeCommitFaultHooks(config.fault(), window, fault_point));
   const HandlerResult outcome =
       InvokeHandler(MakeTaskHandler(source, options), assignment, stop);
   channel.Send(ToResult(outcome));
@@ -176,7 +192,7 @@ int main(int argc, char** argv) {
     if (!ipc::HardenTaskProcess(parent, kChannelFd)) return 1;
     const SigtermStop sigterm;
     ipc::Channel channel(kChannelFd);
-    return RunTask(channel, sigterm.token());
+    return RunTask(channel, sigterm.token(), parent);
   } catch (const std::exception& e) {
     LogToStderr(std::format("epochflow-task: {}", e.what()));
     return 1;

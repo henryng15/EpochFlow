@@ -45,7 +45,8 @@ int Remaining(Steady::time_point deadline) {
 
 // The settings of one assignment, every field set: proto3 zeros are used as
 // given.
-v1::SupervisorMessage TaskStartFor(const Assignment& a, const SupervisorOptions& options) {
+v1::SupervisorMessage TaskStartFor(const Assignment& a, const SupervisorOptions& options,
+                                   bool with_fault) {
   v1::SupervisorMessage message;
   auto& start = *message.mutable_start();
   start.set_job_id(a.job_id);
@@ -71,10 +72,11 @@ v1::SupervisorMessage TaskStartFor(const Assignment& a, const SupervisorOptions&
   config.set_log_steps(options.log_steps);
   config.set_commit_attempts(options.commit_attempts);
   config.set_commit_backoff_ms(options.commit_backoff.count());
-  // Fault injection inside the task is not wired up yet.
-  config.set_fault("");
-  config.set_fault_skip(0);
-  config.set_fault_count(0);
+  if (with_fault) {
+    config.set_fault(options.fault);
+    config.set_fault_skip(options.fault_skip);
+    config.set_fault_count(options.fault_count);
+  }
   return message;
 }
 
@@ -90,6 +92,24 @@ v1::ExternalState ToProto(ExternalState state) {
       return v1::EXTERNAL_STATE_FAILED;
   }
   return v1::EXTERNAL_STATE_UNSPECIFIED;
+}
+
+v1::Status ToProto(CheckpointStatus status) {
+  switch (status) {
+    case CheckpointStatus::kAccepted:
+      return v1::STATUS_ACCEPTED;
+    case CheckpointStatus::kNotFound:
+      return v1::STATUS_NOT_FOUND;
+    case CheckpointStatus::kStale:
+      return v1::STATUS_STALE;
+    case CheckpointStatus::kConflict:
+      return v1::STATUS_CONFLICT;
+    case CheckpointStatus::kBlobMissing:
+      return v1::STATUS_BLOB_MISSING;
+    case CheckpointStatus::kUnsupported:
+      return v1::STATUS_UNSUPPORTED;
+  }
+  return v1::STATUS_UNSPECIFIED;
 }
 
 v1::Status ToProto(CommitStatus status) {
@@ -142,7 +162,7 @@ class Supervisor::Session {
  public:
   explicit Session(Supervisor& owner)
       : options_(owner.options_), source_(owner.source_), api_(owner.api_),
-        shutdown_(owner.shutdown_), wake_(owner.wake_) {}
+        shutdown_(owner.shutdown_), fault_armed_(owner.fault_armed_), wake_(owner.wake_) {}
   // Kills and reaps whatever is left, on every path out (I14).
   ~Session() { Reap(); }
   Session(const Session&) = delete;
@@ -305,6 +325,7 @@ class Supervisor::Session {
           return;
         }
         result_ = message.result();
+        if (result_->has_failed() && !BoundBackoff(*result_->mutable_failed())) return;
         if (state_ == State::kRunning) {
           state_ = State::kFinishing;
           deadline_ = Steady::now() + options_.kill_grace;
@@ -345,11 +366,29 @@ class Supervisor::Session {
     limited_ = true;
     deadline_.reset();
     if (assignment_ == nullptr) return;
-    outbox_ = ipc::EncodeFrame(TaskStartFor(*assignment_, options_));
+    outbox_ = ipc::EncodeFrame(
+        TaskStartFor(*assignment_, options_, std::exchange(fault_armed_, false)));
     state_ = State::kRunning;
     Log(std::format("task pid={} started job={} generation={}", pid_, assignment_->job_id,
                     assignment_->generation));
     Flush();
+  }
+
+  // The worker waits the backoff with the lease renewed, so a task must not
+  // set it freely. False, with a violation, if negative.
+  bool BoundBackoff(v1::Failed& failed) {
+    if (failed.backoff_ms() < 0) {
+      violation_ = "a negative failure backoff";
+      result_.reset();
+      return false;
+    }
+    const auto limit = options_.artifact_failure_backoff.count();
+    if (failed.backoff_ms() > limit) {
+      Log(std::format("task pid={}: failure backoff of {} ms clamped to {} ms", pid_,
+                      failed.backoff_ms(), limit));
+      failed.set_backoff_ms(limit);
+    }
+    return true;
   }
 
   // Forwards one fenced request under the assignment's job id and generation
@@ -377,10 +416,11 @@ class Supervisor::Session {
         case v1::ChildMessage::kConfirmExternal:
           if (!ConfirmExternal(message.confirm_external(), reply)) return;
           break;
-        default:
-          if (draining_) return;
-          reply.set_call_failed("the supervisor does not proxy this call yet");
+        case v1::ChildMessage::kCommitCheckpoint:
+          if (!CommitCheckpoint(message.commit_checkpoint(), reply)) return;
           break;
+        default:
+          return;  // OnMessage passes only the four requests
       }
     } catch (const std::exception& e) {
       reply.set_call_failed(e.what());  // the outcome is unknown, as in thread mode
@@ -433,6 +473,27 @@ class Supervisor::Session {
     if (begin.state == ExternalState::kStart) {
       intents_.try_emplace({request.operation_id(), request.request()});
     }
+  }
+
+  // False, with a violation, for a digest that is not one. Forwarded after a
+  // timeout or shutdown, also from a dead task, because the lease is still held
+  // and this is progress; not after lease loss (I16). The store fences it (I9).
+  bool CommitCheckpoint(const v1::CommitCheckpoint& request, v1::SupervisorMessage& reply) {
+    CheckpointDigest digest;
+    if (request.digest().size() != digest.size()) {
+      violation_ = "a checkpoint digest that is not 32 bytes";
+      return false;
+    }
+    std::ranges::copy(request.digest(), digest.begin());
+    if (lease_lost_.stop_requested()) {
+      Log(std::format("task pid={}: CommitCheckpoint not forwarded after lease loss", pid_));
+      reply.mutable_commit_checkpoint()->set_status(v1::STATUS_STALE);
+      return true;
+    }
+    reply.mutable_commit_checkpoint()->set_status(ToProto(
+        source_.CommitCheckpoint(assignment_->job_id, assignment_->generation, request.step(),
+                                 digest, request.size_bytes())));
+    return true;
   }
 
   // False, with a violation, if this attempt never got START for the operation.
@@ -616,6 +677,7 @@ class Supervisor::Session {
   WorkSource& source_;
   ProcessApi& api_;
   const std::atomic<bool>& shutdown_;
+  bool& fault_armed_;
   const int wake_;
 
   pid_t pid_ = -1;  // and process group; -1 once reaped

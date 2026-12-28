@@ -105,6 +105,49 @@ int External(epochflow::ipc::Channel& channel, const std::string& mode) {
   return 0;
 }
 
+// One checkpoint commit; the result is the reply's status.
+int Commit(epochflow::ipc::Channel& channel, const std::string& mode) {
+  v1::ChildMessage request;
+  auto& commit = *request.mutable_commit_checkpoint();
+  commit.set_step(7);
+  commit.set_digest(std::string(mode == "commit-short-digest" ? 31 : 32, 'd'));
+  commit.set_size_bytes(9);
+  channel.Send(request);
+  v1::SupervisorMessage answer;
+  channel.Receive(answer);
+  v1::ChildMessage reply;
+  reply.mutable_result()->set_succeeded(
+      std::to_string(answer.commit_checkpoint().status()));
+  channel.Send(reply);
+  return 0;
+}
+
+// Waits for the SIGTERM of a cancel, then asks for one of each new operation;
+// the result is the statuses of the replies.
+int AfterCancel(epochflow::ipc::Channel& channel, const sigset_t& sigterm) {
+  int signal = 0;
+  ::sigwait(&sigterm, &signal);
+  v1::SupervisorMessage apply, begin, commit;
+  v1::ChildMessage request;
+  request.mutable_apply_ledger()->set_operation_id("op");
+  channel.Send(request);
+  channel.Receive(apply);
+  channel.Send(Begin("op"));
+  channel.Receive(begin);
+  request.mutable_commit_checkpoint()->set_step(1);
+  request.mutable_commit_checkpoint()->set_digest(std::string(32, 'd'));
+  request.mutable_commit_checkpoint()->set_size_bytes(9);
+  channel.Send(request);
+  channel.Receive(commit);
+  v1::ChildMessage reply;
+  reply.mutable_result()->set_succeeded(
+      std::format("{} {} {}", static_cast<int>(apply.apply_ledger().status()),
+                  static_cast<int>(begin.begin_external().status()),
+                  static_cast<int>(commit.commit_checkpoint().status())));
+  channel.Send(reply);
+  return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -123,6 +166,10 @@ int main(int argc, char** argv) {
   if (mode == "bad-hello") hello.mutable_result()->set_succeeded("early");
   // Before TaskStart can arrive, so that no SIGTERM races it.
   if (mode == "ignore-sigterm") ::signal(SIGTERM, SIG_IGN);
+  sigset_t sigterm;
+  sigemptyset(&sigterm);
+  sigaddset(&sigterm, SIGTERM);
+  if (mode == "after-cancel") ::sigprocmask(SIG_BLOCK, &sigterm, nullptr);
   channel.Send(hello);
 
   if (mode == "never-read") Sleep();
@@ -135,6 +182,9 @@ int main(int argc, char** argv) {
   }
 
   if (mode.starts_with("begin-") || mode == "confirm-without-start") return External(channel, mode);
+
+  if (mode.starts_with("commit")) return Commit(channel, mode);
+  if (mode == "after-cancel") return AfterCancel(channel, sigterm);
 
   v1::ChildMessage reply;
   std::string result = state;
@@ -173,6 +223,12 @@ int main(int argc, char** argv) {
     result = std::to_string(grandchild);
   }
   reply.mutable_result()->set_succeeded(result);
+  if (mode.starts_with("backoff-")) {
+    auto& failed = *reply.mutable_result()->mutable_failed();
+    failed.set_reason("x");
+    failed.set_retryable(true);
+    failed.set_backoff_ms(mode == "backoff-negative" ? -1 : 3'600'000);
+  }
   channel.Send(reply);
   if (mode == "hang-after-result") Sleep();
   return 0;

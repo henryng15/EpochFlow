@@ -44,6 +44,13 @@ struct SupervisorOptions {
   int commit_attempts = 3;
   std::chrono::milliseconds commit_backoff{100};
 
+  // A --fault the task injects (src/worker/faults.h, or external-timeout). Only
+  // the first TaskStart of this Supervisor carries it, so it is injected at most
+  // once per worker; skip and count apply inside that one task.
+  std::string fault;
+  std::int64_t fault_skip = 0;
+  std::int64_t fault_count = 1;
+
   LogFn log;
 };
 
@@ -92,6 +99,7 @@ class Supervisor {
   ProcessApi& api_;
   std::atomic<bool> shutdown_{false};
   std::atomic<bool> ready_{false};  // SelfCheck succeeded
+  bool fault_armed_ = true;         // no TaskStart has carried the fault yet
   int wake_ = -1;  // eventfd: a cancel cause may have appeared
 };
 

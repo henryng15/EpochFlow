@@ -277,11 +277,13 @@ bool Refuses(const v1::SupervisorMessage& start) {
   return task.ClosedSilently() && task.Wait() == 1;
 }
 
-TEST(TaskBinary, RejectsUnimplementedFaultSettings) {
-  std::vector<v1::SupervisorMessage> starts(3, Start("x"));
-  starts[0].mutable_start()->mutable_config()->set_fault("crash-after-effect");
-  starts[1].mutable_start()->mutable_config()->set_fault_skip(1);
-  starts[2].mutable_start()->mutable_config()->set_fault_count(1);
+// The faults that belong to the worker, and unknown names, are refused.
+TEST(TaskBinary, RejectsFaultSettingsItCannotInject) {
+  std::vector<v1::SupervisorMessage> starts(4, Start("x"));
+  starts[0].mutable_start()->mutable_config()->set_fault("lose-confirm");
+  starts[1].mutable_start()->mutable_config()->set_fault("no-such-fault");
+  starts[2].mutable_start()->mutable_config()->set_fault_skip(-1);
+  starts[3].mutable_start()->mutable_config()->set_fault_count(-1);
   for (const auto& start : starts) {
     SCOPED_TRACE(start.start().config().DebugString());
     EXPECT_TRUE(Refuses(start));

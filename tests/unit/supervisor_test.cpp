@@ -6,6 +6,7 @@
 #include "support/manual_clock.h"
 #include "support/temp_dir.h"
 #include "support/wait.h"
+#include "blob/fs_blob_store.h"
 #include "worker/external_provider.h"
 #include "worker/supervisor.h"
 #include "worker/tasks.h"
@@ -25,6 +26,8 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <regex>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -265,6 +268,10 @@ struct Proxied : WorkSource {
   std::vector<std::string> calls;
   bool ledger_throws = false;
   int confirm_failures = 0;  // confirmations that throw, from now on
+  std::optional<CheckpointStatus> commit_status;  // else the store's answer
+  std::vector<std::int64_t> commits;              // step of every commit
+  std::vector<CheckpointRef> refs;                // added to each acquired job
+  std::optional<std::chrono::steady_clock::time_point> failed_at;
 
   Assignment Submit(const std::string& payload) {
     store.Submit({payload, 3});
@@ -276,12 +283,17 @@ struct Proxied : WorkSource {
     return *a;
   }
 
-  std::optional<Assignment> Acquire(const WorkerId& w) override { return inner.Acquire(w); }
+  std::optional<Assignment> Acquire(const WorkerId& w) override {
+    auto a = inner.Acquire(w);
+    if (a && !refs.empty()) a->checkpoints = refs;
+    return a;
+  }
   CommitStatus Renew(JobId id, Generation g) override { return inner.Renew(id, g); }
   CommitStatus Complete(JobId id, Generation g, const std::string& r) override {
     return inner.Complete(id, g, r);
   }
   CommitStatus Fail(JobId id, Generation g, const std::string& r, bool retry) override {
+    failed_at = std::chrono::steady_clock::now();
     return inner.Fail(id, g, r, retry);
   }
   CommitStatus MarkUnknown(JobId id, Generation g, const std::string& r) override {
@@ -310,6 +322,8 @@ struct Proxied : WorkSource {
   CheckpointStatus CommitCheckpoint(JobId id, Generation g, std::int64_t step,
                                     const CheckpointDigest& digest, std::int64_t size) override {
     calls.push_back(std::format("commit job={} generation={} step={}", id, g, step));
+    commits.push_back(step);
+    if (commit_status) return *commit_status;
     return inner.CommitCheckpoint(id, g, step, digest, size);
   }
 };
@@ -1003,6 +1017,254 @@ TEST(Supervisor, ExceptionWithOpenIntentIsUnknown) {
   ASSERT_NO_THROW(result = RunWith(source, a, options));
   EXPECT_TRUE(std::holds_alternative<JobUnknown>(result)) << Succeeded(result);
   ExpectNoChildren();
+}
+
+// --- checkpoints, settings and faults ------------------------------------------
+
+TEST(Supervisor, CommitStatusesReachTheTask) {
+  Fixture fixture;
+  const std::vector<std::pair<CheckpointStatus, v1::Status>> cases = {
+      {CheckpointStatus::kAccepted, v1::STATUS_ACCEPTED},
+      {CheckpointStatus::kNotFound, v1::STATUS_NOT_FOUND},
+      {CheckpointStatus::kStale, v1::STATUS_STALE},
+      {CheckpointStatus::kConflict, v1::STATUS_CONFLICT},
+      {CheckpointStatus::kBlobMissing, v1::STATUS_BLOB_MISSING},
+      {CheckpointStatus::kUnsupported, v1::STATUS_UNSUPPORTED},
+  };
+  for (const auto& [status, wire] : cases) {
+    SCOPED_TRACE(static_cast<int>(wire));
+    Proxied source;
+    source.commit_status = status;
+    const Assignment a = source.Submit("x");
+    const HandlerResult result = RunWith(source, a, Options(fixture.Mode("commit")));
+    EXPECT_EQ(Succeeded(result), std::to_string(wire));
+    EXPECT_EQ(source.calls,
+              (std::vector<std::string>{"commit job=1 generation=1 step=7"}));
+  }
+}
+
+TEST(Supervisor, ShortCheckpointDigestIsViolation) {
+  Fixture fixture;
+  Proxied source;
+  const Assignment a = source.Submit("x");
+  const HandlerResult result = RunWith(source, a, Options(fixture.Mode("commit-short-digest")));
+  EXPECT_EQ(Succeeded(result),
+            "failed: task protocol violation: a checkpoint digest that is not 32 bytes");
+  EXPECT_TRUE(source.calls.empty());
+}
+
+TEST(Supervisor, NoNewOperationIsForwardedAfterCancellation) {
+  Fixture fixture;
+  for (const bool shutdown : {false, true}) {
+    SCOPED_TRACE(shutdown ? "shutdown" : "lease lost");
+    Proxied source;
+    const Assignment a = source.Submit("x");
+    std::stop_source lease;
+    Supervisor* running = nullptr;
+    SupervisorOptions options = Options(fixture.Mode("after-cancel"));
+    options.log = [&](std::string_view line) {
+      if (line.find(" started job=") == std::string_view::npos) return;
+      if (shutdown) {
+        running->ForceShutdown();
+      } else {
+        lease.request_stop();
+      }
+    };
+    Supervisor supervisor(options, source);
+    running = &supervisor;
+    supervisor.SelfCheck();
+    const HandlerResult result = supervisor.Run(a, lease.get_token());
+    // A lease still held: the checkpoint is progress worth keeping.
+    const int commit = shutdown ? v1::STATUS_ACCEPTED : v1::STATUS_STALE;
+    const int stale = v1::STATUS_STALE;
+    EXPECT_EQ(Succeeded(result), std::format("{} {} {}", stale, stale, commit));
+    EXPECT_EQ(source.calls, shutdown ? std::vector<std::string>{"commit job=1 generation=1 step=1"}
+                                     : std::vector<std::string>{});
+    ExpectNoChildren();
+  }
+}
+
+TEST(Supervisor, ChildBackoffIsClamped) {
+  Fixture fixture;
+  SupervisorOptions options = Options(fixture.Mode("backoff-huge"));
+  options.artifact_failure_backoff = milliseconds{250};
+  Proxied source;
+  const HandlerResult clamped = RunWith(source, Job("x"), options);
+  ASSERT_TRUE(std::holds_alternative<JobFailed>(clamped)) << Succeeded(clamped);
+  EXPECT_EQ(std::get<JobFailed>(clamped).backoff, milliseconds{250});
+
+  const HandlerResult negative = RunWith(source, Job("x"), Options(fixture.Mode("backoff-negative")));
+  EXPECT_EQ(Succeeded(negative), "failed: task protocol violation: a negative failure backoff");
+  EXPECT_EQ(std::get<JobFailed>(negative).backoff, milliseconds{0});
+}
+
+TEST(Supervisor, LoadFailureBacksOffInWorker) {
+  Proxied source;
+  source.refs = {{1, 1, {}, 8}};
+  source.store.Submit({"task=train;steps=2;state_mib=1;seed=1", 3});
+  SupervisorOptions options = Options();
+  options.blob_dir = "/nonexistent/artifacts";
+  options.artifact_failure_backoff = milliseconds{400};
+  Supervisor supervisor(options, source);
+  supervisor.SelfCheck();
+  std::vector<std::string> lines;
+  WorkerOptions worker_options;
+  worker_options.log = [&lines](std::string_view line) { lines.emplace_back(line); };
+  Worker worker(source, MakeProcessHandler(supervisor), "w", worker_options);
+  const auto start = std::chrono::steady_clock::now();
+  ASSERT_TRUE(worker.RunOnce());
+  ASSERT_TRUE(source.failed_at);
+  EXPECT_GE(*source.failed_at - start, milliseconds{400});
+  EXPECT_FALSE(worker.unusable());
+}
+
+// An initialized artifact directory.
+struct Artifacts {
+  TempDir dir;
+  Artifacts() {
+    const auto result = blob::FsBlobStore::Initialize(dir.path(), "test");
+    if (!result.ok()) throw std::runtime_error(result.error);
+  }
+};
+
+SupervisorOptions TrainOptions(const Artifacts& artifacts) {
+  SupervisorOptions options = Options();
+  options.blob_dir = artifacts.dir.path();
+  options.blob_reserve_bytes = 0;
+  return options;
+}
+
+// The lines of the task's log that scripts/bench_phase_a.py reads, with its own
+// pattern.
+TEST(Supervisor, TrainLogLinesParse) {
+  std::ifstream script(std::filesystem::path(EPOCHFLOW_SOURCE_DIR) / "scripts/bench_phase_a.py");
+  std::string pattern;
+  constexpr std::string_view kStart = "TRAIN_LINE = re.compile(r\"";
+  for (std::string line; std::getline(script, line);) {
+    if (line.starts_with(kStart)) {
+      pattern = line.substr(kStart.size(), line.size() - kStart.size() - 2);
+    }
+  }
+  ASSERT_FALSE(pattern.empty());
+  const std::regex train_line(pattern);
+
+  Artifacts artifacts;
+  SupervisorOptions options = TrainOptions(artifacts);
+  options.log_steps = true;
+  Proxied source;
+  const Assignment first = source.Submit("task=train;steps=4;state_mib=1;seed=1;checkpoint_every=2");
+  Supervisor supervisor(options, source);
+  supervisor.SelfCheck();
+  ::testing::internal::CaptureStderr();
+  const HandlerResult uninterrupted = supervisor.Run(first, std::stop_token{});
+  source.Fail(first.job_id, first.generation, "again", true);
+  const HandlerResult resumed = supervisor.Run(source.Take(), std::stop_token{});
+  const std::string log = ::testing::internal::GetCapturedStderr();
+  EXPECT_EQ(Succeeded(resumed), Succeeded(uninterrupted));
+  EXPECT_EQ(source.commits, (std::vector<std::int64_t>{2}));
+
+  std::vector<std::string> events;  // "generation: text" of every train line
+  std::istringstream lines(log);
+  for (std::string line; std::getline(lines, line);) {
+    std::smatch match;
+    if (!std::regex_match(line, match, train_line)) continue;
+    EXPECT_EQ(match[2], "w");
+    events.push_back(match[4].str() + ": " + match[5].str());
+  }
+  const auto has = [&events](std::string_view prefix) {
+    return std::ranges::any_of(events, [&](const auto& e) { return e.starts_with(prefix); });
+  };
+  EXPECT_TRUE(has("1: step=1")) << log;
+  EXPECT_TRUE(has("1: saved step=2 ")) << log;
+  EXPECT_TRUE(has("2: resumed from step=2 ")) << log;
+  EXPECT_TRUE(has("2: step=3")) << log;
+}
+
+TEST(Supervisor, FaultIsArmedOnce) {
+  {
+    Artifacts artifacts;
+    SupervisorOptions options = TrainOptions(artifacts);
+    options.fault = "disk-full";
+    options.fault_skip = 1;
+    options.fault_count = 1;
+    Proxied source;
+    const std::string payload = "task=train;steps=4;state_mib=1;seed=1;checkpoint_every=1";
+    Supervisor supervisor(options, source);
+    supervisor.SelfCheck();
+    const HandlerResult faulted = supervisor.Run(source.Submit(payload), std::stop_token{});
+    ASSERT_TRUE(std::holds_alternative<JobSucceeded>(faulted)) << Succeeded(faulted);
+    EXPECT_EQ(source.commits, (std::vector<std::int64_t>{1, 3}));  // the second save fails
+    source.commits.clear();
+    supervisor.Run(source.Submit(payload), std::stop_token{});
+    EXPECT_EQ(source.commits, (std::vector<std::int64_t>{1, 2, 3}));
+  }
+  TempDir dir;
+  SupervisorOptions options = Options();
+  options.provider_log = dir.path() / "charges";
+  options.fault = "crash-after-effect";
+  Proxied source;
+  Supervisor supervisor(options, source);
+  supervisor.SelfCheck();
+  const HandlerResult crashed = supervisor.Run(source.Submit(kExternal), std::stop_token{});
+  EXPECT_EQ(Succeeded(crashed),
+            "unknown: external operation started and not confirmed: task killed by signal 9 "
+            "(SIGKILL)");
+  EXPECT_EQ(Lines(options.provider_log), 1u);
+  const HandlerResult next = supervisor.Run(
+      source.Submit(kExternal + std::string(";op=other")), std::stop_token{});
+  EXPECT_TRUE(std::holds_alternative<JobSucceeded>(next)) << Succeeded(next);
+}
+
+// The task's own provider times out, as thread mode's does with this fault.
+TEST(Supervisor, ExternalTimeoutMatchesThreadHandler) {
+  TempDir dir;
+  Proxied thread_source;
+  FileProvider provider(dir.path() / "thread", true);
+  TaskOptions task_options;
+  task_options.provider = &provider;
+  const HandlerResult thread =
+      InvokeHandler(MakeTaskHandler(thread_source, task_options), thread_source.Submit(kExternal),
+                    std::stop_token{});
+
+  SupervisorOptions options = Options();
+  options.provider_log = dir.path() / "process";
+  options.fault = "external-timeout";
+  Proxied source;
+  const HandlerResult process = RunWith(source, source.Submit(kExternal), options);
+  EXPECT_EQ(Succeeded(process), Succeeded(thread));
+  EXPECT_EQ(Lines(options.provider_log), 1u);
+}
+
+// The child stops the worker first, then itself; the charge has not happened.
+TEST(Supervisor, PauseFaultStopsWorkerAndTask) {
+  TempDir dir;
+  const std::string charges = dir.path() / "charges";
+  const pid_t worker = ::fork();
+  ASSERT_GE(worker, 0);
+  if (worker == 0) {
+    Proxied source;
+    SupervisorOptions options = Options();
+    options.provider_log = charges;
+    options.fault = "pause-before-effect";
+    RunWith(source, source.Submit(kExternal), options);
+    ::_exit(1);
+  }
+  int status = 0;
+  ASSERT_EQ(::waitpid(worker, &status, WUNTRACED), worker);
+  ASSERT_TRUE(WIFSTOPPED(status)) << status;
+  const pid_t task = ChildOf(worker);
+  ASSERT_GT(task, 0);
+  const auto stopped = [task] {
+    std::ifstream stat(std::format("/proc/{}/stat", task));
+    std::string pid, name;
+    char state = 0;
+    stat >> pid >> name >> state;
+    return state == 'T';
+  };
+  EXPECT_TRUE(WaitUntil(stopped));
+  EXPECT_EQ(Lines(charges), 0u);
+  ::kill(worker, SIGKILL);  // the task dies with it
+  ::waitpid(worker, &status, 0);
 }
 
 }  // namespace

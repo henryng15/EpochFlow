@@ -3,6 +3,8 @@
 #include <gtest/gtest.h>
 
 #include <signal.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #include <atomic>
 #include <cerrno>
@@ -41,6 +43,29 @@ TEST_F(FaultPointTest, FiresOnceAndLogsWhere) {
             std::string::npos)
       << log;
   EXPECT_EQ(log.find("job=8"), std::string::npos) << log;
+}
+
+// A pause fault in a task process freezes the worker too, and first.
+TEST_F(FaultPointTest, PauseAlsoStopsTheGivenProcess) {
+  const pid_t parent = ::fork();
+  ASSERT_GE(parent, 0);
+  if (parent == 0) {
+    while (true) ::pause();
+  }
+  const pid_t task = ::fork();
+  ASSERT_GE(task, 0);
+  if (task == 0) {
+    FaultPoint point("w1", "pause-before-effect", parent);
+    point.Fire(std::string(), SIGSTOP);
+    while (true) ::pause();
+  }
+  for (const pid_t pid : {task, parent}) {
+    int status = 0;
+    ASSERT_EQ(::waitpid(pid, &status, WUNTRACED), pid);
+    EXPECT_TRUE(WIFSTOPPED(status));
+    ::kill(pid, SIGKILL);
+    ::waitpid(pid, &status, 0);
+  }
 }
 
 TEST(FaultWindow, SkipsThenCounts) {
