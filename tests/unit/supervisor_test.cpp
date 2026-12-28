@@ -1076,6 +1076,22 @@ TEST(Supervisor, CommitStatusesReachTheTask) {
   }
 }
 
+TEST(Supervisor, StaleCheckpointThroughProxyIsRejected) {
+  Fixture fixture;
+  Proxied source;
+  const Assignment old = source.Submit("x");
+  source.clock.Advance(std::chrono::seconds{11});
+  ASSERT_EQ(source.store.ReclaimExpired(), 1u);
+  const Assignment current = source.Take();  // reassigned
+
+  const HandlerResult result = RunWith(source, old, Options(fixture.Mode("commit")));
+  EXPECT_EQ(Succeeded(result), std::to_string(v1::STATUS_STALE));
+  EXPECT_EQ(source.calls, (std::vector<std::string>{"commit job=1 generation=1 step=7"}));
+  // No row of the old generation: the next attempt is handed no checkpoint.
+  ASSERT_EQ(source.Fail(current.job_id, current.generation, "x", true), CommitStatus::kAccepted);
+  EXPECT_TRUE(source.Take().checkpoints.empty());
+}
+
 TEST(Supervisor, ShortCheckpointDigestIsViolation) {
   Fixture fixture;
   Proxied source;
