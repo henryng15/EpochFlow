@@ -125,6 +125,9 @@ if (( process )); then
   refused 2 --isolation=process --task-reap-timeout-ms=0
   refused 1 --isolation=process --task-binary="$work/missing"
   refused 1 --isolation=process --task-binary=/bin/true
+  refused 2 --isolation=process --task-kill-grace-ms=3000000000
+  grep -q 'task-kill-grace-ms must be between 0 and 2147483647' "$work/refused.log" ||
+    fail "the valid range was not named"
   ctl get "$id" | grep -qx 'attempts=0' || fail "a refused worker acquired a job"
 
   # 5. The first signal lets the job finish; the second cancels it.

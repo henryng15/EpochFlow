@@ -223,8 +223,10 @@ constexpr const char* kTaskFlags[] = {"task-binary", "task-kill-grace-ms",
 std::chrono::milliseconds Milliseconds(const epochflow::Flags& flags, const std::string& name,
                                        std::int64_t fallback, std::int64_t minimum) {
   const std::int64_t value = flags.GetInt(name, fallback);
-  if (value < minimum || value > std::numeric_limits<int>::max()) {
-    throw std::invalid_argument(std::format("--{} must be >= {}", name, minimum));
+  constexpr int kMaximum = std::numeric_limits<int>::max();
+  if (value < minimum || value > kMaximum) {
+    throw std::invalid_argument(
+        std::format("--{} must be between {} and {}", name, minimum, kMaximum));
   }
   return std::chrono::milliseconds{value};
 }
