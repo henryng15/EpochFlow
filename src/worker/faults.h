@@ -19,6 +19,13 @@
 
 namespace epochflow {
 
+// The --fault names that act inside a task, so in the task process under
+// process isolation. The others stay in the worker.
+inline constexpr const char* kTaskFaults[] = {
+    "external-timeout",    "crash-after-effect", "pause-before-effect", "crash-mid-put",
+    "crash-before-commit", "crash-after-commit", "pause-before-commit", "disk-full",
+    "reserve-reached"};
+
 // Raises `signal` the first time Fire is called, after logging where, so tests
 // can see the process reach the fault point. Later calls do nothing: each
 // process injects its fault once.

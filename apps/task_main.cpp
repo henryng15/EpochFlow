@@ -34,12 +34,6 @@ using std::chrono::milliseconds;
 
 constexpr int kChannelFd = 3;
 
-// The --fault names that act inside a task; the others are the worker's.
-constexpr const char* kTaskFaults[] = {
-    "external-timeout",    "crash-after-effect", "pause-before-effect", "crash-mid-put",
-    "crash-before-commit", "crash-after-commit", "pause-before-commit", "disk-full",
-    "reserve-reached"};
-
 // Turns SIGTERM into a stop request. Construct before any other thread starts,
 // so that every thread inherits the blocked signal.
 class SigtermStop {
@@ -127,7 +121,8 @@ int RunTask(epochflow::ipc::Channel& channel, std::stop_token stop, pid_t worker
   const Assignment assignment = ToAssignment(start);
   // Refuse, never ignore, a fault that cannot be injected here.
   if ((!config.fault().empty() &&
-       std::ranges::find(kTaskFaults, config.fault()) == std::end(kTaskFaults)) ||
+       std::ranges::find(epochflow::kTaskFaults, config.fault()) ==
+           std::end(epochflow::kTaskFaults)) ||
       config.fault_skip() < 0 || config.fault_count() < 0) {
     throw std::runtime_error(std::format("unsupported fault settings: fault={} skip={} count={}",
                                          config.fault(), config.fault_skip(),
