@@ -302,5 +302,80 @@ TEST(Worker, BackoffEndsEarlyOnLostLease) {
   EXPECT_EQ(source.fails.load(), 0);
 }
 
+// A worker-local fault (ADR 0012): one report after the backoff, then no more
+// jobs, whether or not the report got through.
+TEST(Worker, StopsAfterWorkerFault) {
+  enum class Case { kReported, kReportFails, kLeaseLost };
+  class Source final : public ForwardingWorkSource {
+   public:
+    Source(WorkSource& inner, Case which) : ForwardingWorkSource(inner), which_(which) {}
+    std::optional<Assignment> Acquire(const WorkerId& w) override {
+      ++acquires;
+      return ForwardingWorkSource::Acquire(w);
+    }
+    CommitStatus Renew(JobId id, Generation g) override {
+      return which_ == Case::kLeaseLost ? CommitStatus::kStale
+                                        : ForwardingWorkSource::Renew(id, g);
+    }
+    CommitStatus Fail(JobId id, Generation g, const std::string& r, bool retry) override {
+      ++fails;
+      retryable = retry;
+      if (which_ == Case::kReportFails) throw std::runtime_error("unreachable");
+      return ForwardingWorkSource::Fail(id, g, r, retry);
+    }
+    Case which_;
+    std::atomic<int> acquires{0};
+    int fails = 0;
+    bool retryable = false;
+  };
+
+  for (const Case which : {Case::kReported, Case::kReportFails, Case::kLeaseLost}) {
+    SCOPED_TRACE(static_cast<int>(which));
+    ManualClock clock;
+    InMemoryJobStore store(clock);
+    StoreWorkSource inner{store, milliseconds{60}};
+    Source source(inner, which);
+    const JobId first = store.Submit({"a", 3});
+    const JobId second = store.Submit({"b", 3});
+    const milliseconds backoff{100};
+    WorkerOptions options;
+    options.report_backoff = milliseconds{1};
+    Worker worker(
+        source,
+        [&](const Assignment&, std::stop_token) -> HandlerResult {
+          return JobFailed{"broken", true, backoff, /*exit_worker=*/true};
+        },
+        "w", options);
+    EXPECT_FALSE(worker.unusable());
+
+    const auto start = std::chrono::steady_clock::now();
+    std::atomic<bool> returned{false};
+    std::jthread thread([&](std::stop_token stop) {
+      worker.Run(stop);
+      returned = true;
+    });
+    const bool done = WaitUntil([&] { return returned.load(); });
+    thread.request_stop();
+    thread.join();
+    ASSERT_TRUE(done);
+    EXPECT_TRUE(worker.unusable());
+    EXPECT_EQ(source.acquires, 1);
+    EXPECT_EQ(store.Get(second)->attempts, 0);
+    if (which == Case::kLeaseLost) {
+      EXPECT_EQ(source.fails, 0);
+      continue;
+    }
+    EXPECT_GE(std::chrono::steady_clock::now() - start, backoff);
+    EXPECT_EQ(source.fails, which == Case::kReported ? 1 : options.report_attempts);
+    EXPECT_TRUE(source.retryable);
+    if (which == Case::kReported) {
+      EXPECT_EQ(store.Get(first)->state, JobState::kPending);
+    }
+    // Once unusable, it acquires nothing even if asked.
+    EXPECT_FALSE(worker.RunOnce({}));
+    EXPECT_EQ(source.acquires, 1);
+  }
+}
+
 }  // namespace
 }  // namespace epochflow::testing

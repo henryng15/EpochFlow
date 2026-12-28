@@ -98,6 +98,13 @@ std::string DescribeExit(int status) {
   return std::format("task exited with status {} without a result", WEXITSTATUS(status));
 }
 
+// Retryable after a delay, so that a restart loop spends at most one attempt per
+// backoff, and the worker takes no further job (ADR 0012).
+JobFailed WorkerFault(const SupervisorOptions& options, const std::string& why) {
+  return {"worker-local fault: " + why, true, options.artifact_failure_backoff,
+          /*exit_worker=*/true};
+}
+
 }  // namespace
 
 // One spawned task, from the spawn until its process group is gone. Used by one
@@ -408,9 +415,9 @@ class Supervisor::Session {
     const char* cause = lease_lost_.stop_requested() ? "lease lost" : "worker shutdown";
     if (result_) return ToHandlerResult(*result_);
     if (cancelled_) return JobFailed{std::format("task cancelled: {}", cause)};
-    if (!fault_.empty()) return JobFailed{fault_};
+    if (!fault_.empty()) return WorkerFault(options_, fault_);
     if (!violation_.empty()) return JobFailed{"task protocol violation: " + violation_};
-    if (!limited_) return JobFailed{"the task ended before TaskStart"};
+    if (!limited_) return WorkerFault(options_, "the task ended before TaskStart");
     return JobFailed{DescribeExit(status_)};
   }
 
@@ -459,7 +466,7 @@ void Supervisor::SelfCheck() {
 HandlerResult Supervisor::Run(const Assignment& assignment, std::stop_token lease_lost) {
   Session session(*this);
   const std::string error = session.Spawn();
-  if (!error.empty()) return JobFailed{error};
+  if (!error.empty()) return WorkerFault(options_, error);
   return session.Attempt(assignment, lease_lost);
 }
 

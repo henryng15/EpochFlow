@@ -96,6 +96,16 @@ add_test(NAME e2e.smoke
   COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/e2e/smoke_test.sh ${PROJECT_BINARY_DIR}/bin)
 set_tests_properties(e2e.smoke PROPERTIES LABELS e2e TIMEOUT 120)
 
+# The task binary replaced under a running worker. The worker is a test program:
+# epochflow-worker runs tasks in threads only.
+add_executable(epochflow_supervisor_worker support/supervisor_worker.cpp)
+target_link_libraries(epochflow_supervisor_worker PRIVATE epochflow_supervisor epochflow_rpc)
+add_test(NAME e2e.task_binary_replaced_with_incompatible_version
+  COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/e2e/task_binary_replaced_test.sh ${PROJECT_BINARY_DIR}/bin
+    $<TARGET_FILE:epochflow_supervisor_worker> $<TARGET_FILE:epochflow_fixture_task>)
+set_tests_properties(e2e.task_binary_replaced_with_incompatible_version
+  PROPERTIES LABELS e2e TIMEOUT 120)
+
 # Coordinator restart against PostgreSQL. Needs EPOCHFLOW_DSN and psql; the
 # script exits 77 (reported as skipped) without them. CTest labels "e2e", "db".
 add_test(NAME e2e.restart

@@ -437,5 +437,69 @@ TEST(Supervisor, ExceptionInSupervisorStillReapsBeforeReturn) {
   ExpectNoChildren();
 }
 
+TEST(Supervisor, WorkerFaultsAreOneRetryableFailure) {
+  Fixture fixture;
+  struct Case {
+    const char* name;
+    std::filesystem::path binary;
+    const char* call = "";
+    int error = EPERM;
+  };
+  const std::filesystem::path task = EPOCHFLOW_TASK_BIN;
+  const std::vector<Case> cases = {
+      {"missing binary", "/nonexistent/epochflow-task"},
+      {"EMFILE", task, "socketpair", EMFILE},
+      {"EAGAIN", task, "spawn", EAGAIN},
+      {"pidfd_open", task, "pidfd_open"},
+      {"exit before Hello", fixture.Mode("no-hello-exit")},
+      {"no Hello in time", fixture.Mode("no-hello-hang")},
+      {"bad Hello", fixture.Mode("bad-hello")},
+      {"wrong version", fixture.Mode("wrong-version")},
+      {"prlimit", task, "prlimit"},
+  };
+  for (const Case& c : cases) {
+    SCOPED_TRACE(c.name);
+    FailingApi api;
+    api.fail = c.call;
+    api.error = c.error;
+    SupervisorOptions options = Options(c.binary);
+    options.handshake_timeout = milliseconds{500};
+    options.artifact_failure_backoff = milliseconds{1234};
+    const HandlerResult result = Supervisor(options, api).Run(Job("x"), std::stop_token{});
+    const auto* failed = std::get_if<JobFailed>(&result);
+    ASSERT_NE(failed, nullptr) << Succeeded(result);
+    EXPECT_TRUE(failed->reason.starts_with("worker-local fault: ")) << failed->reason;
+    EXPECT_TRUE(failed->retryable);
+    EXPECT_TRUE(failed->exit_worker);
+    EXPECT_EQ(failed->backoff, milliseconds{1234});
+    ExpectNoChildren();
+  }
+}
+
+// A cancel during startup is not the worker's fault (ADR 0012).
+TEST(Supervisor, CancelDuringHandshakeIsNotAFault) {
+  Fixture fixture;
+  for (const bool shutdown : {false, true}) {
+    SCOPED_TRACE(shutdown ? "shutdown" : "lease lost");
+    Supervisor supervisor(Options(fixture.Mode("no-hello-hang")));
+    std::stop_source lease;
+    std::jthread cancel([&] {
+      std::this_thread::sleep_for(milliseconds{100});
+      if (shutdown) {
+        supervisor.ForceShutdown();
+      } else {
+        lease.request_stop();
+      }
+    });
+    const auto start = std::chrono::steady_clock::now();
+    const HandlerResult result = supervisor.Run(Job("x"), lease.get_token());
+    EXPECT_LT(std::chrono::steady_clock::now() - start, std::chrono::seconds{3});
+    EXPECT_EQ(Succeeded(result), shutdown ? "failed: task cancelled: worker shutdown"
+                                          : "failed: task cancelled: lease lost");
+    EXPECT_FALSE(std::get<JobFailed>(result).exit_worker);
+    ExpectNoChildren();
+  }
+}
+
 }  // namespace
 }  // namespace epochflow::testing

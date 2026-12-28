@@ -5,6 +5,7 @@
 #include "core/job.h"
 #include "worker/work_source.h"
 
+#include <atomic>
 #include <chrono>
 #include <functional>
 #include <stop_token>
@@ -93,6 +94,10 @@ class Worker {
   // Acquires and runs at most one job. Returns false if none was available.
   // Throws if Acquire throws. `stop` only cuts a failure backoff short.
   bool RunOnce(std::stop_token stop = {});
+  // True once a handler reported that this worker cannot run jobs
+  // (JobFailed::exit_worker). Run then returns and nothing more is acquired;
+  // the process should exit non-zero.
+  bool unusable() const { return unusable_; }
 
   const WorkerId& id() const { return id_; }
 
@@ -105,6 +110,7 @@ class Worker {
   JobHandler handler_;
   WorkerId id_;
   WorkerOptions options_;
+  std::atomic<bool> unusable_{false};
 };
 
 }  // namespace epochflow

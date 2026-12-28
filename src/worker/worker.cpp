@@ -45,7 +45,7 @@ Worker::Worker(WorkSource& source, JobHandler handler, WorkerId id, WorkerOption
     : source_(source), handler_(std::move(handler)), id_(std::move(id)), options_(options) {}
 
 void Worker::Run(std::stop_token stop) {
-  while (!stop.stop_requested()) {
+  while (!stop.stop_requested() && !unusable_) {
     bool ran = false;
     try {
       ran = RunOnce(stop);
@@ -54,11 +54,12 @@ void Worker::Run(std::stop_token stop) {
     } catch (...) {
       Log("acquire failed");
     }
-    if (!ran) InterruptibleSleep(stop, options_.idle_backoff);
+    if (!ran && !unusable_) InterruptibleSleep(stop, options_.idle_backoff);
   }
 }
 
 bool Worker::RunOnce(std::stop_token stop) {
+  if (unusable_) return false;
   const auto assignment = source_.Acquire(id_);
   if (!assignment) return false;
   Execute(*assignment, stop);
@@ -75,6 +76,12 @@ void Worker::Execute(const Assignment& a, std::stop_token stop) {
   const HandlerResult outcome = InvokeHandler(handler_, a, keeper.lost_token());
   const auto* failed = std::get_if<JobFailed>(&outcome);
   const Duration backoff = failed != nullptr ? failed->backoff : Duration::zero();
+  // Before the report: the worker stops even if the lease is lost or the report
+  // fails.
+  if (failed != nullptr && failed->exit_worker) {
+    unusable_ = true;
+    Log(std::format("cannot run tasks, stopping: {}", failed->reason));
+  }
   Pause(backoff, stop, keeper.lost_token());
   keeper.Stop();
   if (keeper.lost()) {
@@ -84,7 +91,7 @@ void Worker::Execute(const Assignment& a, std::stop_token stop) {
   }
   if (options_.before_report) options_.before_report(a);
   Report(a, outcome);
-  Pause(backoff, stop);
+  if (!unusable_) Pause(backoff, stop);
 }
 
 void Worker::Report(const Assignment& a, const HandlerResult& outcome) {
