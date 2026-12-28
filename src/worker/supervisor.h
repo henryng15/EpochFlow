@@ -69,7 +69,9 @@ class Supervisor {
   // exit_worker set.
   HandlerResult Run(const Assignment& assignment, std::stop_token lease_lost);
 
-  // Cancels the running attempt and every later one.
+  // Cancels the running attempt and fails every later one without spawning.
+  // Those are retryable failures that cost the job an attempt, so also request
+  // the Worker's stop (first), or it keeps acquiring jobs to fail them.
   void ForceShutdown();
 
  private:

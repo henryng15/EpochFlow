@@ -495,6 +495,7 @@ void Supervisor::SelfCheck() {
 HandlerResult Supervisor::Run(const Assignment& assignment, std::stop_token lease_lost) {
   // Without the subreaper and a default SIGCHLD, reaping could not keep I14.
   if (!ready_) return WorkerFault(options_, "the self-check has not succeeded");
+  if (shutdown_) return JobFailed{"task cancelled: worker shutdown"};
   Session session(*this);
   const std::string error = session.Spawn();
   if (!error.empty()) return WorkerFault(options_, error);

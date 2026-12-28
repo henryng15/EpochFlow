@@ -597,5 +597,19 @@ TEST(Supervisor, PipelinedRequestIsViolation) {
   ExpectNoChildren();
 }
 
+TEST(Supervisor, ForcedShutdownSpawnsNoMoreTasks) {
+  CountingApi api;
+  Supervisor supervisor(Options(), api);
+  supervisor.SelfCheck();
+  supervisor.ForceShutdown();
+  api.spawns = 0;
+  for (int i = 0; i < 2; ++i) {
+    const HandlerResult result = supervisor.Run(Job("x"), std::stop_token{});
+    EXPECT_EQ(Succeeded(result), "failed: task cancelled: worker shutdown");
+    EXPECT_FALSE(std::get<JobFailed>(result).exit_worker);
+  }
+  EXPECT_EQ(api.spawns, 0);
+}
+
 }  // namespace
 }  // namespace epochflow::testing
