@@ -193,7 +193,10 @@ single try. The task treats a negative reserve or backoff as a violation.
 without a body, anything out of the order above, a confirmation of an operation
 that was not answered `START`, a missing enum value or a negative failure
 backoff is a protocol violation, and the supervisor kills the task's process
-group. The task treats a reply of the wrong kind, or one it cannot read, as
+group. The supervisor does not yet check for a negative failure backoff, nor
+clamp a large one to `--artifact-failure-backoff-ms` (both come with checkpoint
+proxying, story 3.2b). Any byte the task sends between a request and the whole
+reply to it is a violation too. The task treats a reply of the wrong kind, or one it cannot read, as
 fatal: it sends nothing further and exits.
 
 **In the task.** `IpcWorkSource` makes the four proxied calls look like any
@@ -223,8 +226,8 @@ during startup:
 
 - A `SIGTERM` after the task started waiting for it but before `TaskStart` is
   held: the task does not exit, and answers `TaskStart` at once with `Failed`
-  `lease lost`. A supervisor that cancels during startup should therefore close
-  the socket instead of sending `TaskStart`.
+  `lease lost`. A grace would therefore only delay: a supervisor that cancels
+  and has not yet queued `TaskStart` kills the group with `SIGKILL` at once.
 - A `SIGTERM` before that, early in startup, kills the task by the default
   action, before `Hello`. The supervisor must check its own cancel cause first
   and not classify this death as a worker-local fault.
@@ -235,7 +238,7 @@ as stdout and only fd 3 besides. Its end of the socket is non-blocking. It
 waits 5 s for `Hello`, sets `RLIMIT_CORE=0` and sends `TaskStart` with every
 `TaskConfig` field set. A missing or invalid `Hello`, another version or a
 failed `prlimit` is a worker-local fault. A lost lease or forced shutdown before
-`TaskStart` kills the group at once, since no work has run; afterwards it sends
+`TaskStart` is queued kills the group with `SIGKILL` at once, since no work has run; afterwards it sends
 `SIGTERM` to the group and `SIGKILL` after the grace (1 s). The same grace
 bounds the exit after a result or after the channel closed. The process group is
 killed and reaped on every path (I14). The four fenced requests are not proxied

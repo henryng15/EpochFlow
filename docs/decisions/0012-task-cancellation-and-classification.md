@@ -38,7 +38,7 @@ end needs exactly one job outcome.
    default. An allocation failure under `RLIMIT_AS` is not reported as an OOM
    kill, since it cannot be told apart from other aborts.
 
-Amended 2026-12-28: a cancel that arrives before `TaskStart` was sent kills the
+Amended 2026-12-28: a cancel that arrives while `TaskStart` is not yet queued kills the
 group with `SIGKILL` at once. No task work has started, and the task holds
 `SIGTERM` back until `TaskStart`, so a grace would only delay.
 

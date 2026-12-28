@@ -607,8 +607,9 @@ runs the same scenario automatically, including the SIGKILL recovery. With
   reaped (typically stuck in uninterruptible I/O). The worker exits without
   reporting and lease recovery takes over.
 - **`a leftover process still running outside its group`**: a task started a
-  process that left its process group. It is not killed; the worker reaps it
-  after it exits.
+  process that left its process group. It is not killed. Once it has exited, the
+  worker reaps it while reaping a later task, not before: on an idle worker it
+  stays a zombie until the next job.
 - **`cannot listen on ...`**: the port is taken; choose another or use port 0.
 - **Worker logs `acquire failed: rpc failed (14)`**: coordinator unreachable;
   the worker keeps retrying every idle backoff.

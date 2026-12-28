@@ -284,7 +284,8 @@ supervisor, a `JobHandler` inside the `Worker` loop, does this per attempt:
 1. spawn `epochflow-task` in its own process group and open its pidfd;
 2. on a valid `Hello`, set `RLIMIT_CORE=0` and send `TaskStart`;
 3. wait on the socket, the pidfd and an eventfd (lost lease, forced shutdown);
-   a cancel sends `SIGTERM` to the group, then `SIGKILL` after the grace;
+   a cancel sends `SIGTERM` to the group, then `SIGKILL` after the grace, or
+   `SIGKILL` at once if `TaskStart` is not queued yet;
 4. `SIGKILL` the group, read what is left, and reap every member;
 5. return the task's `Result`, or a retryable failure saying how it ended.
 
