@@ -48,8 +48,14 @@ struct SupervisorOptions {
 
 // Run is called by one thread at a time; ForceShutdown by any thread. The
 // spawning thread must stay alive while Run runs (PR_SET_PDEATHSIG).
+//
+// One per process, and no other code in the process may spawn children: after a
+// task, any exited child is taken for a descendant that left the task's group
+// and is reaped (waitid(P_ALL)), which would steal another owner's status. A
+// second live Supervisor is refused; other spawning cannot be detected.
 class Supervisor {
  public:
+  // Throws std::logic_error while another Supervisor exists in this process.
   explicit Supervisor(SupervisorOptions options, ProcessApi& api = SystemProcessApi());
   ~Supervisor();
   Supervisor(const Supervisor&) = delete;
@@ -68,7 +74,14 @@ class Supervisor {
 
  private:
   class Session;
+  // Held by the one live Supervisor of the process.
+  struct Claim {
+    Claim();
+    ~Claim();
+    Claim(const Claim&) = delete;
+  };
 
+  Claim claim_;  // first: released if the constructor fails later
   SupervisorOptions options_;
   ProcessApi& api_;
   std::atomic<bool> shutdown_{false};

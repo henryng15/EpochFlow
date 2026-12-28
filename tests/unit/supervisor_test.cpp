@@ -576,5 +576,15 @@ TEST(Supervisor, RunRequiresSelfCheck) {
   }
 }
 
+// Reaping leftovers waits for any child of the process.
+TEST(Supervisor, SecondSupervisorInProcessIsRefused) {
+  {
+    const Supervisor first(Options());
+    EXPECT_THROW(Supervisor{Options()}, std::logic_error);
+    EXPECT_THROW(Supervisor{Options()}, std::logic_error);  // the refusal holds
+  }
+  Supervisor(Options()).SelfCheck();  // the first one is gone
+}
+
 }  // namespace
 }  // namespace epochflow::testing

@@ -446,6 +446,18 @@ class Supervisor::Session {
   std::string violation_;  // the task broke the protocol
 };
 
+namespace {
+std::atomic<bool> supervisor_exists{false};
+}  // namespace
+
+Supervisor::Claim::Claim() {
+  if (supervisor_exists.exchange(true)) {
+    throw std::logic_error("only one Supervisor per process");
+  }
+}
+
+Supervisor::Claim::~Claim() { supervisor_exists = false; }
+
 Supervisor::Supervisor(SupervisorOptions options, ProcessApi& api)
     : options_(std::move(options)), api_(api), wake_(::eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK)) {
   if (wake_ < 0) throw std::system_error(errno, std::generic_category(), "eventfd");
