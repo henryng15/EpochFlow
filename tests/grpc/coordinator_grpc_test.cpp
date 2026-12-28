@@ -10,6 +10,7 @@
 #include "support/temp_dir.h"
 
 #include <grpcpp/create_channel.h>
+#include <grpcpp/server_builder.h>
 #include <gtest/gtest.h>
 
 #include <chrono>
@@ -436,6 +437,52 @@ TEST_F(CoordinatorGrpcTest, AssignmentRefsRoundTrip) {
   const std::vector<CheckpointRef> expected{{20, first->generation, two, 200},
                                             {10, first->generation, one, 100}};
   EXPECT_EQ(second->checkpoints, expected);
+}
+
+// Grants a short lease and records how long each RenewLease was given.
+class DeadlineRecorder final : public v1::Coordinator::Service {
+ public:
+  grpc::Status AcquireJob(grpc::ServerContext*, const v1::AcquireJobRequest*,
+                          v1::AcquireJobResponse* response) override {
+    response->mutable_assignment()->set_job_id(1);
+    response->mutable_assignment()->set_generation(1);
+    response->mutable_assignment()->set_lease_ms(300);
+    return grpc::Status::OK;
+  }
+  grpc::Status RenewLease(grpc::ServerContext* context, const v1::RenewLeaseRequest*,
+                          v1::RenewLeaseResponse*) override {
+    allowed = std::chrono::duration_cast<milliseconds>(context->deadline() -
+                                                       std::chrono::system_clock::now());
+    return grpc::Status::OK;
+  }
+  milliseconds allowed{0};
+};
+
+TEST(Client, RenewDeadlineIsClampedToThirdOfLease) {
+  DeadlineRecorder service;
+  grpc::ServerBuilder builder;
+  int port = 0;
+  builder.AddListeningPort("127.0.0.1:0", grpc::InsecureServerCredentials(), &port);
+  builder.RegisterService(&service);
+  const auto server = builder.BuildAndStart();
+  const std::string target = "127.0.0.1:" + std::to_string(port);
+
+  // Thread mode: --rpc-timeout-ms. Process mode: a third of the last lease.
+  for (const bool clamp : {false, true}) {
+    SCOPED_TRACE(clamp ? "clamped" : "unclamped");
+    ClientOptions options;
+    options.rpc_timeout = seconds{5};
+    options.clamp_renew_to_lease = clamp;
+    CoordinatorClient client(target, options);
+    ASSERT_TRUE(client.Acquire("w"));
+    client.Renew(1, 1);
+    if (clamp) {
+      EXPECT_LE(service.allowed, milliseconds{100});
+      EXPECT_GT(service.allowed, milliseconds{0});
+    } else {
+      EXPECT_GT(service.allowed, seconds{4});
+    }
+  }
 }
 
 }  // namespace

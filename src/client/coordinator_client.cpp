@@ -7,6 +7,8 @@
 #include <grpcpp/create_channel.h>
 #include <grpcpp/security/credentials.h>
 
+#include <algorithm>
+
 namespace epochflow {
 
 CoordinatorClient::CoordinatorClient(const std::string& target, ClientOptions options)
@@ -52,7 +54,9 @@ std::optional<Assignment> CoordinatorClient::Acquire(const WorkerId& worker) {
   const grpc::Status status = stub_->AcquireJob(&ctx, req, &resp);
   if (!status.ok()) throw RpcError(status);
   if (!resp.has_assignment()) return std::nullopt;
-  return rpc::FromProto(resp.assignment());
+  Assignment assignment = rpc::FromProto(resp.assignment());
+  lease_ = assignment.lease;
+  return assignment;
 }
 
 CommitStatus CoordinatorClient::Renew(JobId id, Generation generation) {
@@ -61,7 +65,11 @@ CommitStatus CoordinatorClient::Renew(JobId id, Generation generation) {
   req.set_generation(generation);
   v1::RenewLeaseResponse resp;
   grpc::ClientContext ctx;
-  Prepare(ctx);
+  Duration timeout = options_.rpc_timeout;
+  if (const Duration lease = lease_; options_.clamp_renew_to_lease && lease > Duration::zero()) {
+    timeout = std::min(timeout, std::max(Duration{1}, lease / 3));
+  }
+  ctx.set_deadline(std::chrono::system_clock::now() + timeout);
   return rpc::ToCommitStatus(stub_->RenewLease(&ctx, req, &resp));
 }
 

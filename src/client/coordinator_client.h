@@ -5,6 +5,7 @@
 #include "epochflow/v1/epochflow.grpc.pb.h"
 #include "worker/work_source.h"
 
+#include <atomic>
 #include <chrono>
 #include <memory>
 #include <optional>
@@ -15,6 +16,10 @@ namespace epochflow {
 struct ClientOptions {
   // Deadline applied to every RPC.
   Duration rpc_timeout = std::chrono::seconds{5};
+  // Process isolation: RenewLease gets at most a third of the lease of the last
+  // acquired assignment, so that a lost lease is noticed before the job can be
+  // reclaimed (I16). A renewal slower than that counts as lost.
+  bool clamp_renew_to_lease = false;
 };
 
 // Blocking client for epochflow.v1.Coordinator. Implements WorkSource, so a
@@ -68,6 +73,8 @@ class CoordinatorClient final : public WorkSource {
 
   std::unique_ptr<v1::Coordinator::Stub> stub_;
   ClientOptions options_;
+  // The lease of the last assignment, for the RenewLease deadline.
+  std::atomic<Duration> lease_{Duration::zero()};
 };
 
 }  // namespace epochflow
