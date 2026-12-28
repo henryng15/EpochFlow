@@ -83,6 +83,8 @@ void IpcWorkSource::Break(const std::string& why) {
 
 v1::SupervisorMessage IpcWorkSource::Call(const v1::ChildMessage& request, Body expected) {
   if (broken_) throw std::runtime_error("task channel is unusable");
+  // Anything waiting now would be taken for this request's reply.
+  if (!channel_.Quiet()) Break("unsolicited frame, or closed by the supervisor");
   v1::SupervisorMessage reply;
   try {
     channel_.Send(request);

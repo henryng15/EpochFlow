@@ -39,4 +39,14 @@ void Channel::Receive(google::protobuf::MessageLite& message) {
   }
 }
 
+bool Channel::Quiet() const {
+  if (decoder_.buffered() != 0) return false;
+  char byte = 0;
+  ssize_t n = 0;
+  do {
+    n = ::recv(fd_, &byte, 1, MSG_PEEK | MSG_DONTWAIT);
+  } while (n < 0 && errno == EINTR);
+  return n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK);
+}
+
 }  // namespace epochflow::ipc

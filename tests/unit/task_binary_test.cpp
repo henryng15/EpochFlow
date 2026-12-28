@@ -91,6 +91,10 @@ class Task {
     return Readable(std::chrono::seconds{10}) && ::recv(fd_, &byte, 1, 0) == 0;
   }
   void Send(const v1::SupervisorMessage& message) { channel_->Send(message); }
+  void SendRaw(const std::string& bytes) {
+    EXPECT_EQ(::send(fd_, bytes.data(), bytes.size(), MSG_NOSIGNAL),
+              static_cast<ssize_t>(bytes.size()));
+  }
   // Exit status, or -1 for a signal or a task still running after 10 s.
   int Wait() {
     for (int i = 0; i < 1000; ++i) {
@@ -227,6 +231,17 @@ TEST(TaskBinary, WrongReplyDuringTrainExitsPromptly) {
     EXPECT_LT(std::chrono::steady_clock::now() - sent, std::chrono::seconds{1});
   }
   std::filesystem::remove_all(dir);
+}
+
+TEST(TaskBinary, FrameRightAfterTaskStartIsFatal) {
+  Task task;
+  ASSERT_TRUE(task.Receive().has_hello());
+  v1::SupervisorMessage extra;
+  extra.mutable_confirm_external()->set_status(v1::STATUS_ACCEPTED);
+  // One write, so both frames are there when TaskStart is read.
+  task.SendRaw(ipc::EncodeFrame(Start("x")) + ipc::EncodeFrame(extra));
+  EXPECT_TRUE(task.ClosedSilently());
+  EXPECT_EQ(task.Wait(), 1);
 }
 
 // The flags an exec or a fault would reveal are checked in a forked child.

@@ -113,6 +113,7 @@ int RunTask(epochflow::ipc::Channel& channel, std::stop_token stop) {
     return 0;  // the supervisor only wanted the version
   }
   if (!message.has_start()) throw std::runtime_error("expected TaskStart");
+  if (!channel.Quiet()) throw std::runtime_error("unsolicited frame after TaskStart");
   const v1::TaskStart& start = message.start();
   const v1::TaskConfig& config = start.config();
   const Assignment assignment = ToAssignment(start);

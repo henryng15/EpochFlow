@@ -30,6 +30,11 @@ class Channel {
   // for a stream that ends inside a frame) or std::system_error.
   void Receive(google::protobuf::MessageLite& message);
 
+  // False if anything is already waiting to be read: bytes, or the peer's
+  // close. Between a reply and the next request the supervisor sends nothing,
+  // so the task treats that as a protocol violation. Does not block.
+  bool Quiet() const;
+
  private:
   int fd_;
   FrameDecoder decoder_;

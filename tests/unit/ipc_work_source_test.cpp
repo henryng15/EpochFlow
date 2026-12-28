@@ -1,5 +1,5 @@
-// The task's WorkSource against a scripted supervisor on a socketpair. Replies
-// are queued in the socket before the call, so no thread is needed.
+// The task's WorkSource against a scripted supervisor on a socketpair: a
+// thread answers each request after it arrived, as a supervisor does.
 
 #include "ipc/ipc_work_source.h"
 
@@ -10,6 +10,8 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <thread>
+#include <vector>
 
 namespace epochflow::testing {
 namespace {
@@ -25,6 +27,8 @@ class IpcWorkSource : public ::testing::Test {
     source_ = std::make_unique<ipc::IpcWorkSource>(*task_);
   }
   void TearDown() override {
+    ::shutdown(fds_[0], SHUT_RDWR);  // ends a peer still waiting for a request
+    if (peer_.joinable()) peer_.join();
     for (const int fd : fds_) {
       if (fd >= 0) ::close(fd);
     }
@@ -33,11 +37,24 @@ class IpcWorkSource : public ::testing::Test {
     ::close(fds_[1]);
     fds_[1] = -1;
   }
-  void Reply(const v1::SupervisorMessage& reply) { supervisor_->Send(reply); }
+  // Answers the next request with `replies`, written in one piece.
+  void Reply(const std::vector<v1::SupervisorMessage>& replies) {
+    std::string bytes;
+    for (const auto& reply : replies) bytes += ipc::EncodeFrame(reply);
+    peer_ = std::thread([this, bytes] {
+      try {
+        supervisor_->Receive(request_);
+        ::send(fds_[1], bytes.data(), bytes.size(), MSG_NOSIGNAL);
+      } catch (const std::exception&) {
+        // No request: the test fails on its own expectations.
+      }
+    });
+  }
+  void Reply(const v1::SupervisorMessage& reply) { Reply(std::vector{reply}); }
+  // The request the last Reply answered.
   v1::ChildMessage Request() {
-    v1::ChildMessage request;
-    supervisor_->Receive(request);
-    return request;
+    peer_.join();
+    return request_;
   }
   // True if the task sent nothing more.
   bool NothingSent() {
@@ -49,6 +66,8 @@ class IpcWorkSource : public ::testing::Test {
   std::unique_ptr<ipc::Channel> task_;
   std::unique_ptr<ipc::Channel> supervisor_;
   std::unique_ptr<ipc::IpcWorkSource> source_;
+  std::thread peer_;
+  v1::ChildMessage request_;
 };
 
 v1::SupervisorMessage LedgerReply(v1::Status status) {
@@ -164,6 +183,7 @@ TEST_F(IpcWorkSource, FailedCallThrows) {
     EXPECT_NE(std::string(e.what()).find("UNAVAILABLE: reset"), std::string::npos);
   }
   // Like a transport error, the next call may still succeed.
+  Request();
   Reply(LedgerReply(v1::STATUS_ACCEPTED));
   EXPECT_EQ(source_->ApplyLedger(7, 3, "op", {"a", 1}).status, CommitStatus::kAccepted);
 }
@@ -175,7 +195,6 @@ TEST_F(IpcWorkSource, WrongReplyIsFatal) {
   EXPECT_THROW(source_->ApplyLedger(7, 3, "op", {"a", 1}), std::runtime_error);
   Request();
   EXPECT_TRUE(source_->broken());
-  Reply(LedgerReply(v1::STATUS_ACCEPTED));
   EXPECT_THROW(source_->ApplyLedger(7, 3, "op", {"a", 1}), std::runtime_error);
   EXPECT_THROW(source_->ConfirmExternal("op", "req", "ch"), std::runtime_error);
   EXPECT_TRUE(NothingSent());
@@ -185,6 +204,23 @@ TEST_F(IpcWorkSource, MissingStatusIsFatal) {
   Reply(LedgerReply(v1::STATUS_UNSPECIFIED));
   EXPECT_THROW(source_->ApplyLedger(7, 3, "op", {"a", 1}), std::runtime_error);
   EXPECT_TRUE(source_->broken());
+}
+
+TEST_F(IpcWorkSource, UnsolicitedReplyIsFatal) {
+  // Already in the socket before the request is written.
+  supervisor_->Send(LedgerReply(v1::STATUS_ACCEPTED));
+  EXPECT_THROW(source_->ApplyLedger(7, 3, "op", {"a", 1}), std::runtime_error);
+  EXPECT_TRUE(source_->broken());
+  EXPECT_TRUE(NothingSent());
+}
+
+TEST_F(IpcWorkSource, ExtraReplyIsFatalAtTheNextCall) {
+  Reply({LedgerReply(v1::STATUS_ACCEPTED), LedgerReply(v1::STATUS_ACCEPTED)});
+  EXPECT_EQ(source_->ApplyLedger(7, 3, "op", {"a", 1}).status, CommitStatus::kAccepted);
+  Request();
+  EXPECT_THROW(source_->ApplyLedger(7, 3, "op", {"a", 1}), std::runtime_error);
+  EXPECT_TRUE(source_->broken());
+  EXPECT_TRUE(NothingSent());
 }
 
 TEST_F(IpcWorkSource, ClosedPeerIsNotSigpipe) {
