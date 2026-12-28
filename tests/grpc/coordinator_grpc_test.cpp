@@ -446,7 +446,7 @@ class DeadlineRecorder final : public v1::Coordinator::Service {
                           v1::AcquireJobResponse* response) override {
     response->mutable_assignment()->set_job_id(1);
     response->mutable_assignment()->set_generation(1);
-    response->mutable_assignment()->set_lease_ms(300);
+    response->mutable_assignment()->set_lease_ms(lease_ms);
     return grpc::Status::OK;
   }
   grpc::Status RenewLease(grpc::ServerContext* context, const v1::RenewLeaseRequest*,
@@ -456,6 +456,7 @@ class DeadlineRecorder final : public v1::Coordinator::Service {
     return grpc::Status::OK;
   }
   milliseconds allowed{0};
+  std::int64_t lease_ms = 300;
 };
 
 TEST(Client, RenewDeadlineIsClampedToThirdOfLease) {
@@ -475,7 +476,8 @@ TEST(Client, RenewDeadlineIsClampedToThirdOfLease) {
     options.clamp_renew_to_lease = clamp;
     CoordinatorClient client(target, options);
     ASSERT_TRUE(client.Acquire("w"));
-    client.Renew(1, 1);
+    service.allowed = milliseconds{0};
+    ASSERT_EQ(client.Renew(1, 1), CommitStatus::kAccepted);
     if (clamp) {
       EXPECT_LE(service.allowed, milliseconds{100});
       EXPECT_GT(service.allowed, milliseconds{0});
@@ -483,6 +485,29 @@ TEST(Client, RenewDeadlineIsClampedToThirdOfLease) {
       EXPECT_GT(service.allowed, seconds{4});
     }
   }
+}
+
+// Without a lease there is nothing to clamp to, which must not pass silently.
+TEST(Client, AssignmentWithoutLeaseIsLoggedOnce) {
+  DeadlineRecorder service;
+  service.lease_ms = 0;
+  grpc::ServerBuilder builder;
+  int port = 0;
+  builder.AddListeningPort("127.0.0.1:0", grpc::InsecureServerCredentials(), &port);
+  builder.RegisterService(&service);
+  const auto server = builder.BuildAndStart();
+  ClientOptions options;
+  options.clamp_renew_to_lease = true;
+  CoordinatorClient client("127.0.0.1:" + std::to_string(port), options);
+  ASSERT_TRUE(client.Acquire("w"));
+
+  ::testing::internal::CaptureStderr();
+  client.Renew(1, 1);
+  client.Renew(1, 1);
+  const std::string log = ::testing::internal::GetCapturedStderr();
+  const auto first = log.find("renewal deadline not clamped");
+  ASSERT_NE(first, std::string::npos) << log;
+  EXPECT_EQ(log.find("renewal deadline not clamped", first + 1), std::string::npos) << log;
 }
 
 }  // namespace

@@ -1,5 +1,6 @@
 #include "client/coordinator_client.h"
 
+#include "common/log.h"
 #include "rpc/convert.h"
 #include "rpc/rpc_error.h"
 
@@ -8,6 +9,7 @@
 #include <grpcpp/security/credentials.h>
 
 #include <algorithm>
+#include <format>
 
 namespace epochflow {
 
@@ -66,8 +68,12 @@ CommitStatus CoordinatorClient::Renew(JobId id, Generation generation) {
   v1::RenewLeaseResponse resp;
   grpc::ClientContext ctx;
   Duration timeout = options_.rpc_timeout;
-  if (const Duration lease = lease_; options_.clamp_renew_to_lease && lease > Duration::zero()) {
-    timeout = std::min(timeout, std::max(Duration{1}, lease / 3));
+  if (options_.clamp_renew_to_lease) {
+    if (const Duration lease = lease_; lease > Duration::zero()) {
+      timeout = std::min(timeout, std::max(Duration{1}, lease / 3));
+    } else if (!unclamped_logged_.exchange(true)) {
+      LogToStderr(std::format("job={}: assignment without a lease; renewal deadline not clamped", id));
+    }
   }
   ctx.set_deadline(std::chrono::system_clock::now() + timeout);
   return rpc::ToCommitStatus(stub_->RenewLease(&ctx, req, &resp));

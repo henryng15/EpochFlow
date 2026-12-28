@@ -75,6 +75,7 @@ class CoordinatorClient final : public WorkSource {
   ClientOptions options_;
   // The lease of the last assignment, for the RenewLease deadline.
   std::atomic<Duration> lease_{Duration::zero()};
+  std::atomic<bool> unclamped_logged_{false};
 };
 
 }  // namespace epochflow
