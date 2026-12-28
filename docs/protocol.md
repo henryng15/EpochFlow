@@ -262,7 +262,9 @@ logged and not forwarded; so is `CommitCheckpoint` when the cause is lease loss.
 From a task that has exited, only `ConfirmExternal` and `CommitCheckpoint` (not
 after lease loss) are forwarded, after its group is killed; a buffered
 `BeginExternal` is dropped, since it would record an intent for a call that
-never happened. A buffered result still counts.
+never happened. A buffered result still counts. A task can leave at most one
+request unanswered, so a second buffered request is a violation and is not
+forwarded.
 
 **Checkpoints.** The task writes and syncs the blob itself, then sends
 `CommitCheckpoint`; the supervisor never touches blob bytes and commits under

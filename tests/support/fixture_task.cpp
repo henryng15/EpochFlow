@@ -86,6 +86,20 @@ int External(epochflow::ipc::Channel& channel, const std::string& mode) {
     channel.Send(Confirm("op"));
     return 3;
   }
+  if (mode == "begin-confirm-confirm-die") {
+    channel.Send(Confirm("op"));
+    channel.Send(Confirm("op"));
+    return 3;
+  }
+  if (mode == "begin-commit-commit-die") {
+    v1::ChildMessage request;
+    request.mutable_commit_checkpoint()->set_step(1);
+    request.mutable_commit_checkpoint()->set_digest(std::string(32, 'd'));
+    request.mutable_commit_checkpoint()->set_size_bytes(9);
+    channel.Send(request);
+    channel.Send(request);
+    return 3;
+  }
   if (mode == "begin-half-confirm") {
     const std::string frame = epochflow::ipc::EncodeFrame(Confirm("op"));
     if (::send(3, frame.data(), frame.size() / 2, MSG_NOSIGNAL) < 0) return 1;

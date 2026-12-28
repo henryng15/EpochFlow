@@ -396,7 +396,9 @@ class Supervisor::Session {
   // stale instead. From a task that has exited nothing of this kind is
   // forwarded (I16).
   void OnRequest(const v1::ChildMessage& message) {
-    if (!outbox_.empty()) {
+    // A dead task gets no reply, so at most one request of its can be
+    // unanswered: a second one was sent without waiting.
+    if (!outbox_.empty() || (draining_ && std::exchange(drained_request_, true))) {
       violation_ = "bytes sent before the previous request was answered";
       return;
     }
@@ -695,6 +697,7 @@ class Supervisor::Session {
   bool replying_ = false;  // outbox_ answers a request
   bool eof_ = false;
   bool draining_ = false;
+  bool drained_request_ = false;  // a request was read from the dead task
   bool limited_ = false;  // Hello accepted and limits applied
   bool cancelled_ = false;
   // Operations answered START in this attempt, by (operation id, request).

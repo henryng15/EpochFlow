@@ -984,6 +984,26 @@ TEST(Supervisor, RetriesFailedBufferedConfirm) {
   EXPECT_EQ(std::ranges::count(source.calls, "confirm op=op"), 2);
 }
 
+// A correct task leaves at most one request unanswered: what follows it was
+// sent without waiting for the reply.
+TEST(Supervisor, OnlyOneBufferedRequestIsForwardedFromADeadTask) {
+  Fixture fixture;
+  for (const auto& [mode, call] :
+       {std::pair<std::string, std::string>{"begin-confirm-confirm-die", "confirm op=op"},
+        {"begin-commit-commit-die", "commit job=1 generation=1 step=1"}}) {
+    SCOPED_TRACE(mode);
+    Proxied source;
+    const Assignment a = source.Submit("x");
+    SupervisorOptions options = Options(fixture.Mode(mode));
+    HoldUntilTaskExits(options);
+    const HandlerResult result = RunWith(source, a, options);
+    EXPECT_EQ(source.calls,
+              (std::vector<std::string>{"begin job=1 generation=1 op=op", call}))
+        << Succeeded(result);
+    ExpectNoChildren();
+  }
+}
+
 TEST(Supervisor, BufferedBeginIsNotForwarded) {
   Fixture fixture;
   Proxied source;
