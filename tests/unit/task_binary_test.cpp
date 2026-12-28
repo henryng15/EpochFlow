@@ -252,7 +252,8 @@ TEST(TaskBinary, WrongReplyDuringTrainExitsPromptly) {
     task.Send(wrong);
     EXPECT_TRUE(task.ClosedSilently());  // no Result, no further commit
     EXPECT_EQ(task.Wait(), 1);
-    EXPECT_LT(std::chrono::steady_clock::now() - sent, std::chrono::seconds{1});
+    // ThreadSanitizer sleeps a second in _exit while other threads exist.
+    EXPECT_LT(std::chrono::steady_clock::now() - sent, std::chrono::seconds{3});
   }
   std::filesystem::remove_all(dir);
 }
