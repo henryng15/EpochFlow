@@ -253,13 +253,16 @@ class Supervisor::Session {
     deadline_ = Steady::now() + options_.handshake_timeout;
     while (fault_.empty() && violation_.empty()) {
       // A further shutdown request while a grace is running ends it (FR-B10).
+      // One snapshot: a request arriving now must not count as both the cause
+      // and the further one.
       const int shutdowns = shutdowns_;
       if (assignment_ != nullptr && state_ != State::kStarting && deadline_ &&
           shutdowns > grace_shutdowns_) {
         Log(std::format("task pid={}: shutdown requested again; SIGKILL", pid_));
         return;
       }
-      if (CancelRequested() && !cancelled_) {
+      if (!cancelled_ && assignment_ != nullptr &&
+          (shutdowns > 0 || lease_lost_.stop_requested() || TimedOut())) {
         cancelled_ = true;
         // No work has started: there is nothing to wind down.
         if (state_ == State::kStarting) return;
