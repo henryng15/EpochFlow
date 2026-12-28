@@ -1507,8 +1507,39 @@ TEST(Supervisor, LostLeaseDuringStartupCancels) {
   ExpectNoChildren();
 }
 
-// Renewals are dropped and the coordinator reclaims the job: the old group,
-// which ignores SIGTERM, is gone within the grace of that (I16).
+// Loses the lease while the Hello is being handled.
+struct LoseOnPrlimit : RecordingApi {
+  std::stop_source* lease = nullptr;
+  int Prlimit(pid_t pid, __rlimit_resource resource, const rlimit* limit) override {
+    if (lease != nullptr) lease->request_stop();
+    return RecordingApi::Prlimit(pid, resource, limit);
+  }
+};
+
+TEST(Supervisor, LeaseLostWhileHandlingHelloSendsNoTaskStart) {
+  LoseOnPrlimit api;
+  SupervisorOptions options = Options();
+  bool started = false;
+  options.log = [&](std::string_view line) {
+    if (line.find(" started job=") != std::string_view::npos) started = true;
+  };
+  Supervisor supervisor(options, Source(), api);
+  supervisor.SelfCheck();
+  std::stop_source lease;
+  api.lease = &lease;
+  api.calls.clear();
+  const HandlerResult result = supervisor.Run(Job("x"), lease.get_token());
+  EXPECT_EQ(Succeeded(result), "failed: task cancelled: lease lost");
+  EXPECT_FALSE(started);
+  ASSERT_FALSE(api.calls.empty());
+  EXPECT_TRUE(api.calls.front().ends_with(std::format(" {}", SIGKILL))) << api.calls.front();
+  ExpectNoChildren();
+}
+
+// The worst case of the cancellation bound: the last successful renewal is
+// answered late and the next one is dropped, so the loss is seen only about when
+// the coordinator reclaims the job. The old group, which ignores SIGTERM, is
+// gone within the grace of that (I16).
 TEST(Supervisor, GroupDeadBeforeReassignmentPlusGrace) {
   Fixture fixture;
   LosingSource source;

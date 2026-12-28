@@ -370,6 +370,9 @@ class Supervisor::Session {
     limited_ = true;
     deadline_.reset();
     if (assignment_ == nullptr) return;
+    // Looked at again: a cancel may have come since the loop did. Still
+    // kStarting, so the loop kills the group and no TaskStart is sent.
+    if (CancelRequested()) return;
     outbox_ = ipc::EncodeFrame(
         TaskStartFor(*assignment_, options_, std::exchange(fault_armed_, false)));
     state_ = State::kRunning;
