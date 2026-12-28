@@ -9,6 +9,7 @@ add_library(epochflow STATIC
   store/in_memory_job_store.cpp
   worker/lease_keeper.cpp
   worker/external_provider.cpp
+  worker/faults.cpp
   worker/tasks.cpp
   worker/train.cpp
   worker/train_checkpoint.cpp

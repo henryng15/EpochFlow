@@ -9,6 +9,7 @@
 #include "common/log.h"
 #include "common/signals.h"
 #include "worker/external_provider.h"
+#include "worker/faults.h"
 #include "worker/tasks.h"
 #include "worker/worker.h"
 
@@ -110,54 +111,6 @@ constexpr const char* kCheckpointFaults[] = {"crash-mid-put",      "crash-before
                                              "crash-after-commit", "pause-before-commit",
                                              "disk-full",          "reserve-reached"};
 
-// Raises `signal` the first time Fire is called, after logging where, so tests
-// can see the process reach the fault point. Later calls do nothing: each
-// process injects its fault once.
-//
-// raise() targets the calling thread, so it stops (or dies) before raise()
-// returns. kill(getpid(), ...) would not do: the kernel may deliver a
-// process-directed signal to another thread, and this thread could run on
-// into the side effect before the whole process stops.
-class FaultPoint {
- public:
-  FaultPoint(std::string worker, std::string name) : worker_(std::move(worker)), name_(std::move(name)) {}
-
-  void Fire(const epochflow::Assignment& a, int signal) { Fire(a.job_id, a.generation, signal); }
-
-  void Fire(epochflow::JobId job, epochflow::Generation generation, int signal) {
-    Fire(std::format(" job={} generation={}", job, generation), signal);
-  }
-
-  void Fire(const std::string& where, int signal) {
-    if (fired_.exchange(true)) return;
-    epochflow::LogToStderr(std::format("worker={} fault={} firing{}", worker_, name_, where));
-    ::raise(signal);
-  }
-
- private:
-  std::string worker_;
-  std::string name_;
-  std::atomic<bool> fired_{false};
-};
-
-// The calls of one kind that a checkpoint fault applies to: after `skip`
-// calls, the next `count`. Thread-safe.
-class FaultWindow {
- public:
-  FaultWindow(std::int64_t skip, std::int64_t count) : skip_(skip), count_(count) {}
-
-  // Counts one call; true if it is inside the window.
-  bool Next() {
-    const std::int64_t n = seen_++;
-    return n >= skip_ && n - skip_ < count_;
-  }
-
- private:
-  std::int64_t skip_;
-  std::int64_t count_;
-  std::atomic<std::int64_t> seen_{0};
-};
-
 // Injects message loss between the worker and the coordinator:
 //   kFirstReportAck: the coordinator applies the first successful Complete,
 //                    but its acknowledgement is lost; the worker retries.
@@ -166,16 +119,11 @@ class FaultWindow {
 class LossyWorkSource final : public epochflow::WorkSource {
  public:
   enum class Loss { kNone, kFirstReportAck, kEveryConfirm };
-  using CommitHook = std::function<void(epochflow::JobId, epochflow::Generation)>;
-
   LossyWorkSource(epochflow::WorkSource& inner, Loss loss) : inner_(inner), loss_(loss) {}
 
-  // Fault points around CommitCheckpoint; after_commit runs only when accepted.
-  CommitHook before_commit;
-  CommitHook after_commit;
   // Runs at the first lost confirmation, with the assignment whose intent it
   // was. Single-threaded, like the handler that calls Begin and Confirm.
-  CommitHook on_lost_confirm;
+  epochflow::CommitHook on_lost_confirm;
   std::optional<epochflow::Assignment> Acquire(const epochflow::WorkerId& w) override {
     return inner_.Acquire(w);
   }
@@ -226,10 +174,7 @@ class LossyWorkSource final : public epochflow::WorkSource {
                                                std::int64_t step,
                                                const epochflow::CheckpointDigest& digest,
                                                std::int64_t size) override {
-    if (before_commit) before_commit(id, g);
-    const auto status = inner_.CommitCheckpoint(id, g, step, digest, size);
-    if (after_commit && status == epochflow::CheckpointStatus::kAccepted) after_commit(id, g);
-    return status;
+    return inner_.CommitCheckpoint(id, g, step, digest, size);
   }
 
  private:
@@ -239,40 +184,6 @@ class LossyWorkSource final : public epochflow::WorkSource {
   epochflow::JobId external_job_{};
   epochflow::Generation external_generation_{};
 };
-
-// Fails or interrupts Put according to `fault`, through the store's test seam.
-// `window` counts saves; it and `point` must outlive the store.
-epochflow::blob::BlobStoreHooks PutFaultHooks(const std::string& fault, const std::string& worker,
-                                              FaultWindow& window, FaultPoint& point) {
-  using epochflow::blob::PutStep;
-  epochflow::blob::BlobStoreHooks hooks;
-  // Whether the save in progress is in the window.
-  const auto hit = std::make_shared<std::atomic<bool>>(false);
-  const auto count = [&window, hit, fault, worker] {
-    *hit = window.Next();
-    if (*hit) {
-      epochflow::LogToStderr(std::format("worker={} fault={} firing", worker, fault));
-    }
-    return hit->load();
-  };
-  if (fault == "crash-mid-put") {
-    hooks.at_step = [&window, &point, hit](PutStep step) {
-      if (step == PutStep::kTempCreated) *hit = window.Next();
-      if (step == PutStep::kMidWrite && *hit) point.Fire(std::string(), SIGKILL);
-    };
-  } else if (fault == "disk-full") {
-    hooks.at_step = [count](PutStep step) {
-      if (step == PutStep::kTempCreated) count();
-    };
-    hooks.write_error = [hit] { return *hit ? ENOSPC : 0; };
-  } else if (fault == "reserve-reached") {
-    // Asked once per save, before anything is written.
-    hooks.free_bytes = [count](const std::filesystem::path& dir) -> std::uint64_t {
-      return count() ? 0 : std::filesystem::space(dir).available;
-    };
-  }
-  return hooks;
-}
 
 // Throws unless `dir` is an initialized artifact directory in whose tmp/ a file
 // can be created and removed. The store identity is not checked.
@@ -338,7 +249,6 @@ int main(int argc, char** argv) {
                                   : fault == "lose-confirm" || fault == "checkpoint-over-charge"
                                       ? Loss::kEveryConfirm
                                       : Loss::kNone);
-    WorkSource& source = lossy;
 
     std::unique_ptr<FileProvider> provider;
     if (flags.Has("provider-log")) {
@@ -384,16 +294,7 @@ int main(int argc, char** argv) {
     FaultWindow window(fault_skip, fault_count);
     // Not for CheckBlobDir above, which saves nothing.
     task_options.checkpoints.store.hooks = PutFaultHooks(fault, worker_id, window, fault_point);
-    const auto at_commit = [&](const char* name, int signal) -> LossyWorkSource::CommitHook {
-      if (fault != name) return {};
-      return [&window, &fault_point, signal](JobId job, Generation generation) {
-        if (window.Next()) fault_point.Fire(job, generation, signal);
-      };
-    };
-    lossy.before_commit = fault == "pause-before-commit"
-                              ? at_commit("pause-before-commit", SIGSTOP)
-                              : at_commit("crash-before-commit", SIGKILL);
-    lossy.after_commit = at_commit("crash-after-commit", SIGKILL);
+    CommitFaultWorkSource source(lossy, MakeCommitFaultHooks(fault, window, fault_point));
     if (fault == "checkpoint-over-charge") {
       // A charge task saves no checkpoint of its own, so make the attempt here.
       lossy.on_lost_confirm = [&](JobId job, Generation generation) {
@@ -414,8 +315,7 @@ int main(int argc, char** argv) {
                                                     : "not-accepted"));
       };
     }
-    task_options.hooks.before_effect = at("pause-before-effect", SIGSTOP);
-    task_options.hooks.after_effect = at("crash-after-effect", SIGKILL);
+    task_options.hooks = EffectFaultHooks(fault, fault_point);
 
     WorkerOptions options;
     options.idle_backoff = Duration{flags.GetInt("idle-backoff-ms", 200)};
