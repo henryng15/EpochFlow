@@ -637,8 +637,12 @@ runs the same scenario automatically, including the SIGKILL recovery. With
 - **`--task-... needs --isolation=process` at startup**: a task flag was given
   to a thread-mode worker; nothing was acquired.
 - **A job re-runs with a failed attempt while the worker stayed up**: its task
-  process died (crash, kill, out of memory). The coordinator log and the job's
-  error say how it ended; the worker takes the next job as usual.
+  process ended without a result (crash, kill, out of memory, broken protocol).
+  The worker takes the next job as usual and logs how it ended:
+  `task pid=N job=J generation=G: task killed by signal 9 (SIGKILL)`. The job's
+  `error=` in `epochflowctl get <id>` holds the same text. The coordinator logs
+  nothing for an accepted failure report, and the worker's `reported failure`
+  line carries no reason.
 - **`task pid=N: ... not reaped in N ms; exiting`**: a task process could not be
   reaped (typically stuck in uninterruptible I/O). The worker exits without
   reporting and lease recovery takes over.
