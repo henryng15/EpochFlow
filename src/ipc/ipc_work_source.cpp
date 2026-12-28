@@ -77,6 +77,7 @@ CommitStatus IpcWorkSource::MarkUnknown(JobId, Generation, const std::string&) {
 
 void IpcWorkSource::Break(const std::string& why) {
   broken_ = true;
+  if (on_broken_) on_broken_(why);
   throw std::runtime_error("task channel: " + why);
 }
 

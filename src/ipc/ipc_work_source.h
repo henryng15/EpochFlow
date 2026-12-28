@@ -5,6 +5,10 @@
 
 #include "epochflow/task/v1/task.pb.h"
 
+#include <functional>
+#include <string>
+#include <utility>
+
 namespace epochflow::ipc {
 
 // The task process's WorkSource: the four side-effect and checkpoint calls are
@@ -14,7 +18,9 @@ namespace epochflow::ipc {
 // A call whose proxied RPC threw (call_failed) throws std::runtime_error, like
 // a transport error. So does a call that loses the channel or gets a reply of
 // the wrong kind or without its status; after that the stream cannot be
-// trusted and every later call throws without sending anything (broken()).
+// trusted: `on_broken` runs, and every later call throws without sending
+// anything (broken()). The task binary passes an `on_broken` that ends the
+// process, because a handler may catch the exception and keep working.
 // Acquire, Renew and the report methods throw std::logic_error: only the
 // worker has that authority.
 //
@@ -22,7 +28,9 @@ namespace epochflow::ipc {
 class IpcWorkSource final : public WorkSource {
  public:
   // `channel` must outlive this object.
-  explicit IpcWorkSource(Channel& channel) : channel_(channel) {}
+  explicit IpcWorkSource(Channel& channel,
+                         std::function<void(const std::string& why)> on_broken = {})
+      : channel_(channel), on_broken_(std::move(on_broken)) {}
 
   bool broken() const { return broken_; }
 
@@ -51,6 +59,7 @@ class IpcWorkSource final : public WorkSource {
   [[noreturn]] void Break(const std::string& why);
 
   Channel& channel_;
+  std::function<void(const std::string&)> on_broken_;
   bool broken_ = false;
 };
 

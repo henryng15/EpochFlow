@@ -1,6 +1,7 @@
 // The real epochflow-task binary, driven by a scripted supervisor over the
 // socket it inherits as fd 3.
 
+#include "blob/fs_blob_store.h"
 #include "ipc/channel.h"
 #include "ipc/task_process.h"
 #include "store/in_memory_job_store.h"
@@ -21,6 +22,8 @@
 
 #include <cerrno>
 #include <chrono>
+#include <cstdlib>
+#include <filesystem>
 #include <format>
 #include <memory>
 #include <string>
@@ -200,6 +203,30 @@ TEST(TaskBinary, WrongReplyExitsWithoutResult) {
   task.Send(wrong);
   EXPECT_TRUE(task.ClosedSilently());
   EXPECT_GT(task.Wait(), 0);
+}
+
+TEST(TaskBinary, WrongReplyDuringTrainExitsPromptly) {
+  char dir[] = "/tmp/epochflow-task-XXXXXX";
+  ASSERT_NE(::mkdtemp(dir), nullptr);
+  ASSERT_TRUE(blob::FsBlobStore::Initialize(dir, "test").ok());
+  {
+    Task task;
+    ASSERT_TRUE(task.Receive().has_hello());
+    // Far more steps than could run before the deadline below.
+    v1::SupervisorMessage start =
+        Start("task=train;steps=1000000000;state_mib=1;seed=1;checkpoint_every=1");
+    start.mutable_start()->mutable_config()->set_blob_dir(dir);
+    task.Send(start);
+    ASSERT_TRUE(task.Receive().has_commit_checkpoint());
+    v1::SupervisorMessage wrong;
+    wrong.mutable_confirm_external()->set_status(v1::STATUS_ACCEPTED);
+    const auto sent = std::chrono::steady_clock::now();
+    task.Send(wrong);
+    EXPECT_TRUE(task.ClosedSilently());  // no Result, no further commit
+    EXPECT_EQ(task.Wait(), 1);
+    EXPECT_LT(std::chrono::steady_clock::now() - sent, std::chrono::seconds{1});
+  }
+  std::filesystem::remove_all(dir);
 }
 
 // The flags an exec or a fault would reveal are checked in a forked child.

@@ -12,6 +12,7 @@
 
 #include <pthread.h>
 #include <signal.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <atomic>
@@ -136,11 +137,14 @@ int RunTask(epochflow::ipc::Channel& channel, std::stop_token stop) {
     LogToStderr(std::format("worker={} {}", worker, line));
   };
 
-  ipc::IpcWorkSource source(channel);
+  // The stream cannot be trusted: end now, with no result. A handler that
+  // catches the call's exception (a skipped checkpoint) would keep running.
+  ipc::IpcWorkSource source(channel, [](const std::string& why) {
+    LogToStderr(std::format("epochflow-task: task channel broken: {}", why));
+    ::_exit(1);
+  });
   const HandlerResult outcome =
       InvokeHandler(MakeTaskHandler(source, options), assignment, stop);
-  // A result cannot be trusted to arrive over a broken stream.
-  if (source.broken()) return 1;
   channel.Send(ToResult(outcome));
   return 0;
 }
