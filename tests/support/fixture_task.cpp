@@ -71,6 +71,8 @@ int main(int argc, char** argv) {
   hello.mutable_hello()->set_protocol_version(epochflow::ipc::kTaskProtocolVersion +
                                               (mode == "wrong-version" ? 1 : 0));
   if (mode == "bad-hello") hello.mutable_result()->set_succeeded("early");
+  // Before TaskStart can arrive, so that no SIGTERM races it.
+  if (mode == "ignore-sigterm") ::signal(SIGTERM, SIG_IGN);
   channel.Send(hello);
 
   if (mode == "never-read") Sleep();
@@ -102,7 +104,7 @@ int main(int argc, char** argv) {
     result = "answered twice";
   }
   if (mode == "slow-reader") result = std::to_string(message.start().payload().size());
-  if (mode == "hang") Sleep();
+  if (mode == "hang" || mode == "ignore-sigterm") Sleep();
   if (mode == "exit-without-result") return 3;
   if (mode == "grandchild" || mode == "setsid") {
     ::signal(SIGTERM, SIG_IGN);

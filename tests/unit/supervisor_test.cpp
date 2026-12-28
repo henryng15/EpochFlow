@@ -318,7 +318,9 @@ TEST(Supervisor, GrandchildIsKilledAndReaped) {
 // Records group signals and reaps in order.
 struct RecordingApi : ProcessApi {
   std::vector<std::string> calls;
+  std::vector<std::chrono::steady_clock::time_point> killed;  // one per Kill
   int Kill(pid_t pid, int signal) override {
+    killed.push_back(std::chrono::steady_clock::now());
     calls.push_back(std::format("kill {} {}", pid, signal));
     return ProcessApi::Kill(pid, signal);
   }
@@ -609,6 +611,40 @@ TEST(Supervisor, ForcedShutdownSpawnsNoMoreTasks) {
     EXPECT_FALSE(std::get<JobFailed>(result).exit_worker);
   }
   EXPECT_EQ(api.spawns, 0);
+}
+
+TEST(Supervisor, SigtermIgnoringTaskIsKilledAfterGrace) {
+  Fixture fixture;
+  RecordingApi api;
+  SupervisorOptions options = Options(fixture.Mode("ignore-sigterm"));
+  options.kill_grace = milliseconds{300};
+  std::stop_source lease;
+  pid_t task = 0;
+  // Logged once TaskStart is queued: the cancel comes after it.
+  options.log = [&](std::string_view line) {
+    const auto at = line.find("task pid=");
+    if (at == std::string_view::npos || line.find(" started ") == std::string_view::npos) return;
+    task = std::stoi(std::string(line.substr(at + 9)));
+    lease.request_stop();
+  };
+  Supervisor supervisor(options, api);
+  supervisor.SelfCheck();
+  api.calls.clear();
+  api.killed.clear();
+
+  const auto start = std::chrono::steady_clock::now();
+  const HandlerResult result = supervisor.Run(Job("x"), lease.get_token());
+  EXPECT_LT(std::chrono::steady_clock::now() - start, std::chrono::seconds{5});
+  EXPECT_EQ(Succeeded(result), "failed: task cancelled: lease lost");
+
+  ASSERT_GT(task, 0);
+  ASSERT_GE(api.calls.size(), 3u);
+  EXPECT_EQ(api.calls.front(), std::format("kill -{} {}", task, SIGTERM));
+  EXPECT_EQ(api.calls[1], std::format("kill -{} {}", task, SIGKILL));
+  EXPECT_GE(api.killed[1] - api.killed[0], options.kill_grace);
+  EXPECT_EQ(api.calls.back(), std::format("reaped {}", task));
+  EXPECT_TRUE(Gone(task));
+  ExpectNoChildren();
 }
 
 }  // namespace
