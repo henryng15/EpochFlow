@@ -1,0 +1,6 @@
+{
+  "task=train;steps=1135;state_mib=256;seed=1": "train_digest=dd205cb697319beaa094e755a17b0d0632513509ae94c04a0e8fe8487abe8f10;steps=1135",
+  "task=train;steps=21916;state_mib=16;seed=1": "train_digest=7564e228a2019113395fa3c316d5b0cbc2535f6e391e43b846a39b92242f88df;steps=21916",
+  "task=train;steps=428143;state_mib=1;seed=1": "train_digest=b7262fa3ee1788e5c14c105f96228bc897e82db2c5f985e12da5321d0cd4d339;steps=428143",
+  "task=train;steps=4807;state_mib=64;seed=1": "train_digest=1ecc7c02154b65b5a1f3f37916d3da734f937a8eea782e850af66d1bbfd16606;steps=4807"
+}

@@ -1,0 +1,18 @@
+{
+  "task=train;steps=22317;state_mib=16;seed=1": "train_digest=b888954945a4f6e01f7fbb2a75011c9a01eecdc8a19343d0facc95ef99326167;steps=22317",
+  "task=train;steps=22317;state_mib=16;seed=10": "train_digest=cba843010a91e5dbb906a7c30c2762624041ba37a13b70ab0b4db6adf3618985;steps=22317",
+  "task=train;steps=22317;state_mib=16;seed=11": "train_digest=4264bb743cc8e77280b2ae5b49768c2d238eb4f540687d0d816277f741c627af;steps=22317",
+  "task=train;steps=22317;state_mib=16;seed=12": "train_digest=1ef6fa0263b18c6e7612a3a0203f6f6fcf95849dd62e7122a1f91bb8b76b61f4;steps=22317",
+  "task=train;steps=22317;state_mib=16;seed=13": "train_digest=f4af999551edf2539e53a90b12ab4a7561d9d9f983c8b71a73cfc624339edf88;steps=22317",
+  "task=train;steps=22317;state_mib=16;seed=14": "train_digest=43779ad80d81af4837fa6e4ed925cb705bfc56e294dd4f2ed8e7dc75fd7a15ea;steps=22317",
+  "task=train;steps=22317;state_mib=16;seed=15": "train_digest=97f97375fca6b7934dd2d3ea031229db5fa961e948aa21a552e985d5769777b6;steps=22317",
+  "task=train;steps=22317;state_mib=16;seed=16": "train_digest=32bbd0d1009331daed583de37d69f72e31ef63d7e25c47482b4f5f0b33769181;steps=22317",
+  "task=train;steps=22317;state_mib=16;seed=2": "train_digest=87f81dca4ab474369493fdaa51c2ffe673ddb6d471180d7a80c046e9c461c7ec;steps=22317",
+  "task=train;steps=22317;state_mib=16;seed=3": "train_digest=a46c98903c71d5c8ff4fe41b639377378deaafa662b8be8c8f6507b8a40a520d;steps=22317",
+  "task=train;steps=22317;state_mib=16;seed=4": "train_digest=c715e5f2d2039f130ec8057b4ae5e09944d8637d1eb2d4e3d3fe7c7c73192f07;steps=22317",
+  "task=train;steps=22317;state_mib=16;seed=5": "train_digest=70d2d3466e0915db5d76b907ef9026129e803257a4fcafb6853749e47bd21987;steps=22317",
+  "task=train;steps=22317;state_mib=16;seed=6": "train_digest=19c9069c5b976afb25a81660bf815bdd8d1dbc267703792941f973d937181019;steps=22317",
+  "task=train;steps=22317;state_mib=16;seed=7": "train_digest=0dccd98f9f9ce11ec2b1436324299abc955a68d913f841440bc3b6569706693b;steps=22317",
+  "task=train;steps=22317;state_mib=16;seed=8": "train_digest=c30c8c5084111e89c694a9fe4e114883fdf95d9757d426987697d560f224b07d;steps=22317",
+  "task=train;steps=22317;state_mib=16;seed=9": "train_digest=16cb07cdb13abba00dcec27e68c3a5d749f64cf563db56444383ee59f51eecbb;steps=22317"
+}

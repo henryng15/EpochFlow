@@ -1,0 +1,22 @@
+{
+  "task=train;steps=14128;state_mib=4;seed=1": "train_digest=91d05a9a79d9f2a326bfa205ffe59dc095c09228217e22d2e6e52757ee3274ab;steps=14128",
+  "task=train;steps=14128;state_mib=4;seed=10": "train_digest=ffddea401c6c560b4cd5570066ad3f9527293b4be324173e2608023e6c953d91;steps=14128",
+  "task=train;steps=14128;state_mib=4;seed=11": "train_digest=5dc7d9c25cbd2dcd7f2a383fb792d10d031d0708164ee358a8546cff5b49d1a8;steps=14128",
+  "task=train;steps=14128;state_mib=4;seed=12": "train_digest=36164fafdc409d384f32ae11282d45f49a193a592218cc3137080c106bb952e3;steps=14128",
+  "task=train;steps=14128;state_mib=4;seed=13": "train_digest=1e93fbcc5a2b417aa2c4acb73c744181ce5085d47eb2eafcc7ac1a44b24d45bc;steps=14128",
+  "task=train;steps=14128;state_mib=4;seed=14": "train_digest=a0bffd3480bdec00ace43793a6c788af6a771ba8fd7e420e26c3af85b7f3ffdd;steps=14128",
+  "task=train;steps=14128;state_mib=4;seed=15": "train_digest=5725027fa626a6071f59313f402e608dd9b93330077c64772e9ddc20c7b9fc2c;steps=14128",
+  "task=train;steps=14128;state_mib=4;seed=16": "train_digest=9a58c9a6d716e617eca7d7bd69ead877ba952ef6aa312aa2fe6145be21ce7114;steps=14128",
+  "task=train;steps=14128;state_mib=4;seed=17": "train_digest=3e878e46fc130fbf091312d04d5b6401370e3af0386aff27d07ca0e4ab1116c9;steps=14128",
+  "task=train;steps=14128;state_mib=4;seed=18": "train_digest=c6eb91b641421672ca49afec0138eced17e7e6db26e2dfb5e977be4053575bfa;steps=14128",
+  "task=train;steps=14128;state_mib=4;seed=19": "train_digest=b176ddaef2ffe3bb9eb03e010e292e4a1a6f68e126bd23725f5856c1c9a758ea;steps=14128",
+  "task=train;steps=14128;state_mib=4;seed=2": "train_digest=c26c8a73892f1d6a05f7758f22c310ff78eaf5f88aafb6882314ee9a7e9d4e5a;steps=14128",
+  "task=train;steps=14128;state_mib=4;seed=20": "train_digest=a91a6c950c75743a908902eb3f006434c19be237545fce616b5b4516dfbb4426;steps=14128",
+  "task=train;steps=14128;state_mib=4;seed=3": "train_digest=21b52536a1a7747b866f192b7772acae953345d55410f2af6f479c14ec30027f;steps=14128",
+  "task=train;steps=14128;state_mib=4;seed=4": "train_digest=56ee27f25846a05fd401691ba7ae8c39b9828380f3b14ad3aac311b09833f166;steps=14128",
+  "task=train;steps=14128;state_mib=4;seed=5": "train_digest=c9c24ee5c73d0ec0ea7738cef46b9d2b991b28d50392cf9087684a6035554579;steps=14128",
+  "task=train;steps=14128;state_mib=4;seed=6": "train_digest=0d9ccde9879b83e4b43a440edbed00b227c87483d2f7214027fa01be95fef0a6;steps=14128",
+  "task=train;steps=14128;state_mib=4;seed=7": "train_digest=c6fb45152ce5926ee7d40e5f02219bdbf5ab484e2528478ed6a27333b467a8f2;steps=14128",
+  "task=train;steps=14128;state_mib=4;seed=8": "train_digest=02ac2b294989b2aa7fe8b9d22008498cade0a56422974d120238809fc2dcbf5d;steps=14128",
+  "task=train;steps=14128;state_mib=4;seed=9": "train_digest=5986d68f2a1d47c7c39a8fe1eaed47ceb2bc53d339974423cd722414f9a94838;steps=14128"
+}

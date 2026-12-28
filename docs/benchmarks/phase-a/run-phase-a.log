@@ -1,0 +1,1086 @@
+=== start 2026-12-27T13:55:20-05:00 commit e973ce9
+=== e-a4 2026-12-27T13:55:20-05:00
+e-a4: 300 runs to go
+waiting for a quiet host (1.0 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+[1/300] e-a4 second_coordinator fault rep=17 19.9s ok
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (6.2 cores busy elsewhere)
+[2/300] e-a4 second_coordinator fault rep=3 18.3s ok
+[3/300] e-a4 crash_before_commit fault rep=6 20.0s ok
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+[4/300] e-a4 corrupt_newest fault rep=20 21.0s ok
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (5.8 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (4.3 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+[5/300] e-a4 missing_newest fault rep=12 20.7s ok
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+[6/300] e-a4 coordinator_kill fault rep=14 19.5s ok
+[7/300] e-a4 missing_newest fault rep=3 11.8s ok
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+[8/300] e-a4 corrupt_both fault rep=17 12.9s ok
+[9/300] e-a4 unusable_worker fault rep=8 18.0s ok
+[10/300] e-a4 reserve fault rep=1 18.2s ok
+[11/300] e-a4 coordinator_kill fault rep=6 10.3s ok
+waiting for a quiet host (2.7 cores busy elsewhere)
+[12/300] e-a4 coordinator_kill fault rep=19 19.1s ok
+waiting for a quiet host (1.3 cores busy elsewhere)
+[13/300] e-a4 unresolved_external fault rep=3 3.3s ok
+[14/300] e-a4 gc_race fault rep=14 71.6s ok
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+[15/300] e-a4 stale_commit fault rep=20 10.8s ok
+[16/300] e-a4 coordinator_kill fault rep=5 19.0s ok
+[17/300] e-a4 second_coordinator fault rep=8 9.2s ok
+waiting for a quiet host (1.1 cores busy elsewhere)
+[18/300] e-a4 stale_commit fault rep=5 11.6s ok
+[19/300] e-a4 unusable_worker fault rep=13 18.2s ok
+[20/300] e-a4 missing_newest fault rep=15 20.7s ok
+[21/300] e-a4 unresolved_external fault rep=4 3.3s ok
+waiting for a quiet host (1.0 cores busy elsewhere)
+[22/300] e-a4 unresolved_external fault rep=11 3.5s ok
+[23/300] e-a4 coordinator_kill fault rep=7 19.1s ok
+[24/300] e-a4 torn_write fault rep=6 11.0s ok
+[25/300] e-a4 crash_before_commit fault rep=11 20.1s ok
+[26/300] e-a4 reserve fault rep=18 18.2s ok
+[27/300] e-a4 unusable_worker fault rep=20 9.3s ok
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+[28/300] e-a4 gc_race fault rep=8 66.2s ok
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+[29/300] e-a4 torn_write fault rep=20 10.9s ok
+[30/300] e-a4 unresolved_external fault rep=13 3.3s ok
+[31/300] e-a4 crash_after_commit fault rep=17 10.5s ok
+[32/300] e-a4 reserve fault rep=16 19.6s ok
+waiting for a quiet host (1.7 cores busy elsewhere)
+[33/300] e-a4 reserve fault rep=20 10.0s ok
+[34/300] e-a4 gc_race fault rep=15 78.3s ok
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+[35/300] e-a4 crash_after_commit fault rep=1 10.2s ok
+[36/300] e-a4 crash_before_commit fault rep=12 11.4s ok
+[37/300] e-a4 crash_after_commit fault rep=3 10.2s ok
+[38/300] e-a4 reserve fault rep=2 18.2s ok
+waiting for a quiet host (1.3 cores busy elsewhere)
+[39/300] e-a4 corrupt_newest fault rep=17 11.8s ok
+[40/300] e-a4 gc_race fault rep=1 63.3s ok
+[41/300] e-a4 unusable_worker fault rep=5 9.2s ok
+[42/300] e-a4 reserve fault rep=15 9.2s ok
+[43/300] e-a4 torn_write fault rep=13 11.3s ok
+[44/300] e-a4 disk_full fault rep=4 18.3s ok
+[45/300] e-a4 stale_commit fault rep=19 11.0s ok
+[46/300] e-a4 unresolved_external fault rep=19 3.3s ok
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.0 cores busy elsewhere)
+[47/300] e-a4 corrupt_both fault rep=7 12.8s ok
+[48/300] e-a4 stale_commit fault rep=7 11.0s ok
+[49/300] e-a4 unusable_worker fault rep=16 9.3s ok
+[50/300] e-a4 crash_before_commit fault rep=10 20.0s ok
+[51/300] e-a4 unusable_worker fault rep=12 9.4s ok
+[52/300] e-a4 missing_newest fault rep=5 11.7s ok
+[53/300] e-a4 missing_newest fault rep=17 11.8s ok
+waiting for a quiet host (1.0 cores busy elsewhere)
+[54/300] e-a4 corrupt_both fault rep=13 12.8s ok
+[55/300] e-a4 corrupt_newest fault rep=16 11.8s ok
+[56/300] e-a4 crash_before_commit fault rep=16 11.3s ok
+[57/300] e-a4 stale_commit fault rep=14 11.5s ok
+waiting for a quiet host (1.9 cores busy elsewhere)
+[58/300] e-a4 coordinator_kill fault rep=20 10.1s ok
+[59/300] e-a4 corrupt_newest fault rep=11 11.8s ok
+waiting for a quiet host (1.2 cores busy elsewhere)
+[60/300] e-a4 crash_before_commit fault rep=17 11.0s ok
+[61/300] e-a4 corrupt_both fault rep=18 12.8s ok
+[62/300] e-a4 torn_write fault rep=11 11.2s ok
+[63/300] e-a4 reserve fault rep=12 9.3s ok
+[64/300] e-a4 missing_both fault rep=15 12.9s ok
+[65/300] e-a4 reserve fault rep=10 9.2s ok
+[66/300] e-a4 corrupt_both fault rep=2 12.9s ok
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+[67/300] e-a4 torn_write fault rep=10 11.2s ok
+[68/300] e-a4 unusable_worker fault rep=7 9.2s ok
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+[69/300] e-a4 torn_write fault rep=7 11.2s ok
+[70/300] e-a4 reserve fault rep=11 9.2s ok
+[71/300] e-a4 torn_write fault rep=17 11.2s ok
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+[72/300] e-a4 crash_before_commit fault rep=19 11.2s ok
+[73/300] e-a4 coordinator_kill fault rep=15 10.2s ok
+[74/300] e-a4 coordinator_kill fault rep=8 10.2s ok
+[75/300] e-a4 coordinator_kill fault rep=10 10.6s ok
+[76/300] e-a4 corrupt_newest fault rep=14 12.3s ok
+[77/300] e-a4 stale_commit fault rep=10 11.1s ok
+[78/300] e-a4 gc_race fault rep=7 66.1s ok
+[79/300] e-a4 gc_race fault rep=5 63.0s ok
+[80/300] e-a4 corrupt_both fault rep=4 12.8s ok
+[81/300] e-a4 corrupt_both fault rep=8 12.8s ok
+[82/300] e-a4 corrupt_newest fault rep=7 11.8s ok
+[83/300] e-a4 corrupt_both fault rep=1 12.8s ok
+[84/300] e-a4 corrupt_both fault rep=20 12.9s ok
+[85/300] e-a4 corrupt_newest fault rep=10 11.8s ok
+[86/300] e-a4 crash_after_commit fault rep=15 10.4s ok
+[87/300] e-a4 corrupt_newest fault rep=5 12.2s ok
+[88/300] e-a4 crash_after_commit fault rep=18 10.5s ok
+[89/300] e-a4 second_coordinator fault rep=7 9.2s ok
+[90/300] e-a4 stale_commit fault rep=13 11.1s ok
+[91/300] e-a4 missing_both fault rep=20 12.9s ok
+[92/300] e-a4 crash_after_commit fault rep=11 10.5s ok
+[93/300] e-a4 reserve fault rep=6 9.9s ok
+waiting for a quiet host (1.3 cores busy elsewhere)
+[94/300] e-a4 unusable_worker fault rep=3 9.2s ok
+[95/300] e-a4 torn_write fault rep=3 11.0s ok
+[96/300] e-a4 crash_after_commit fault rep=16 10.5s ok
+[97/300] e-a4 unusable_worker fault rep=1 9.2s ok
+[98/300] e-a4 crash_before_commit fault rep=7 11.1s ok
+[99/300] e-a4 stale_commit fault rep=3 11.1s ok
+[100/300] e-a4 gc_race fault rep=4 65.6s ok
+[101/300] e-a4 disk_full fault rep=18 9.3s ok
+[102/300] e-a4 coordinator_kill fault rep=17 10.1s ok
+[103/300] e-a4 second_coordinator fault rep=4 9.2s ok
+[104/300] e-a4 crash_before_commit fault rep=5 11.4s ok
+[105/300] e-a4 missing_newest fault rep=2 11.8s ok
+[106/300] e-a4 crash_after_commit fault rep=14 9.9s ok
+[107/300] e-a4 disk_full fault rep=12 9.2s ok
+[108/300] e-a4 crash_after_commit fault rep=10 9.9s ok
+[109/300] e-a4 crash_before_commit fault rep=20 11.4s ok
+[110/300] e-a4 missing_both fault rep=16 12.9s ok
+[111/300] e-a4 disk_full fault rep=14 9.3s ok
+waiting for a quiet host (7.5 cores busy elsewhere)
+[112/300] e-a4 unresolved_external fault rep=16 3.3s ok
+[113/300] e-a4 reserve fault rep=8 9.4s ok
+[114/300] e-a4 reserve fault rep=9 18.1s ok
+[115/300] e-a4 corrupt_both fault rep=10 12.8s ok
+[116/300] e-a4 second_coordinator fault rep=12 9.6s ok
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+[117/300] e-a4 crash_before_commit fault rep=18 11.2s ok
+[118/300] e-a4 stale_commit fault rep=17 11.4s ok
+[119/300] e-a4 corrupt_both fault rep=3 12.8s ok
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+[120/300] e-a4 crash_before_commit fault rep=15 11.5s ok
+[121/300] e-a4 second_coordinator fault rep=13 9.3s ok
+[122/300] e-a4 missing_both fault rep=7 12.9s ok
+[123/300] e-a4 missing_both fault rep=2 12.8s ok
+[124/300] e-a4 corrupt_newest fault rep=8 12.2s ok
+[125/300] e-a4 unresolved_external fault rep=18 3.4s ok
+[126/300] e-a4 crash_before_commit fault rep=1 11.1s ok
+[127/300] e-a4 disk_full fault rep=17 9.3s ok
+[128/300] e-a4 torn_write fault rep=18 11.0s ok
+[129/300] e-a4 corrupt_newest fault rep=15 12.3s ok
+[130/300] e-a4 stale_commit fault rep=15 11.2s ok
+[131/300] e-a4 crash_after_commit fault rep=8 10.2s ok
+[132/300] e-a4 crash_before_commit fault rep=9 33.5s ok
+waiting for a quiet host (1.6 cores busy elsewhere)
+[133/300] e-a4 gc_race fault rep=18 65.1s ok
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+[134/300] e-a4 corrupt_newest fault rep=4 12.5s ok
+waiting for a quiet host (1.0 cores busy elsewhere)
+[135/300] e-a4 corrupt_newest fault rep=12 12.4s ok
+[136/300] e-a4 coordinator_kill fault rep=3 10.2s ok
+[137/300] e-a4 missing_newest fault rep=16 11.8s ok
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+[138/300] e-a4 coordinator_kill fault rep=16 10.1s ok
+[139/300] e-a4 crash_before_commit fault rep=2 11.2s ok
+[140/300] e-a4 torn_write fault rep=19 11.6s ok
+[141/300] e-a4 unresolved_external fault rep=14 3.4s ok
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+[142/300] e-a4 corrupt_newest fault rep=6 11.7s ok
+[143/300] e-a4 gc_race fault rep=2 62.7s ok
+[144/300] e-a4 crash_before_commit fault rep=4 11.0s ok
+[145/300] e-a4 crash_after_commit fault rep=7 9.8s ok
+[146/300] e-a4 gc_race fault rep=16 64.2s ok
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+[147/300] e-a4 crash_after_commit fault rep=6 10.2s ok
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (4.7 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+[148/300] e-a4 disk_full fault rep=10 9.2s ok
+[149/300] e-a4 reserve fault rep=3 9.2s ok
+[150/300] e-a4 gc_race fault rep=19 62.6s ok
+[151/300] e-a4 corrupt_both fault rep=5 13.1s ok
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.0 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+[152/300] e-a4 disk_full fault rep=7 9.2s ok
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+[153/300] e-a4 missing_both fault rep=18 12.8s ok
+[154/300] e-a4 torn_write fault rep=1 10.8s ok
+waiting for a quiet host (1.4 cores busy elsewhere)
+[155/300] e-a4 disk_full fault rep=2 9.2s ok
+[156/300] e-a4 coordinator_kill fault rep=9 10.1s ok
+[157/300] e-a4 corrupt_both fault rep=12 12.9s ok
+[158/300] e-a4 missing_both fault rep=5 12.9s ok
+[159/300] e-a4 missing_newest fault rep=6 11.9s ok
+[160/300] e-a4 second_coordinator fault rep=15 9.2s ok
+waiting for a quiet host (1.2 cores busy elsewhere)
+[161/300] e-a4 reserve fault rep=4 9.3s ok
+[162/300] e-a4 stale_commit fault rep=2 11.1s ok
+waiting for a quiet host (1.1 cores busy elsewhere)
+[163/300] e-a4 stale_commit fault rep=6 11.2s ok
+[164/300] e-a4 unresolved_external fault rep=6 3.4s ok
+[165/300] e-a4 missing_both fault rep=4 12.9s ok
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+[166/300] e-a4 coordinator_kill fault rep=12 10.1s ok
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+[167/300] e-a4 missing_newest fault rep=10 11.9s ok
+[168/300] e-a4 unresolved_external fault rep=1 3.5s ok
+waiting for a quiet host (1.3 cores busy elsewhere)
+[169/300] e-a4 stale_commit fault rep=4 10.9s ok
+[170/300] e-a4 missing_both fault rep=13 12.8s ok
+[171/300] e-a4 crash_before_commit fault rep=14 11.2s ok
+[172/300] e-a4 unusable_worker fault rep=11 9.2s ok
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+[173/300] e-a4 corrupt_both fault rep=19 12.8s ok
+[174/300] e-a4 unresolved_external fault rep=5 3.4s ok
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.0 cores busy elsewhere)
+[175/300] e-a4 stale_commit fault rep=16 11.1s ok
+[176/300] e-a4 disk_full fault rep=6 9.2s ok
+[177/300] e-a4 gc_race fault rep=9 64.0s ok
+[178/300] e-a4 unresolved_external fault rep=20 3.3s ok
+[179/300] e-a4 unresolved_external fault rep=2 3.3s ok
+[180/300] e-a4 corrupt_both fault rep=11 12.8s ok
+[181/300] e-a4 stale_commit fault rep=8 11.1s ok
+[182/300] e-a4 corrupt_both fault rep=9 12.9s ok
+[183/300] e-a4 missing_both fault rep=12 12.9s ok
+[184/300] e-a4 second_coordinator fault rep=18 9.3s ok
+waiting for a quiet host (1.4 cores busy elsewhere)
+[185/300] e-a4 crash_after_commit fault rep=20 10.4s ok
+[186/300] e-a4 second_coordinator fault rep=1 9.2s ok
+[187/300] e-a4 missing_both fault rep=19 12.9s ok
+[188/300] e-a4 unusable_worker fault rep=19 9.3s ok
+waiting for a quiet host (6.1 cores busy elsewhere)
+[189/300] e-a4 torn_write fault rep=4 11.4s ok
+[190/300] e-a4 crash_after_commit fault rep=19 10.3s ok
+[191/300] e-a4 unusable_worker fault rep=9 9.3s ok
+[192/300] e-a4 disk_full fault rep=13 9.2s ok
+[193/300] e-a4 crash_after_commit fault rep=4 10.5s ok
+[194/300] e-a4 gc_race fault rep=6 62.9s ok
+[195/300] e-a4 reserve fault rep=7 9.2s ok
+[196/300] e-a4 coordinator_kill fault rep=2 10.1s ok
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+[197/300] e-a4 unusable_worker fault rep=17 9.2s ok
+[198/300] e-a4 stale_commit fault rep=18 11.0s ok
+[199/300] e-a4 disk_full fault rep=1 9.3s ok
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+[200/300] e-a4 corrupt_newest fault rep=19 11.7s ok
+[201/300] e-a4 coordinator_kill fault rep=1 10.3s ok
+[202/300] e-a4 missing_both fault rep=1 12.9s ok
+[203/300] e-a4 torn_write fault rep=8 10.9s ok
+[204/300] e-a4 disk_full fault rep=8 9.7s ok
+[205/300] e-a4 missing_both fault rep=6 12.8s ok
+[206/300] e-a4 corrupt_both fault rep=15 12.8s ok
+[207/300] e-a4 unusable_worker fault rep=4 9.3s ok
+[208/300] e-a4 missing_both fault rep=14 12.8s ok
+[209/300] e-a4 crash_after_commit fault rep=2 10.5s ok
+[210/300] e-a4 unresolved_external fault rep=7 3.3s ok
+[211/300] e-a4 crash_before_commit fault rep=8 11.1s ok
+[212/300] e-a4 unresolved_external fault rep=17 3.3s ok
+[213/300] e-a4 gc_race fault rep=10 65.2s ok
+[214/300] e-a4 coordinator_kill fault rep=4 10.1s ok
+[215/300] e-a4 crash_before_commit fault rep=3 10.9s ok
+[216/300] e-a4 unusable_worker fault rep=18 9.9s ok
+[217/300] e-a4 disk_full fault rep=9 9.2s ok
+[218/300] e-a4 gc_race fault rep=13 62.8s ok
+[219/300] e-a4 disk_full fault rep=19 9.6s ok
+waiting for a quiet host (1.8 cores busy elsewhere)
+[220/300] e-a4 gc_race fault rep=20 64.5s ok
+[221/300] e-a4 stale_commit fault rep=1 11.3s ok
+[222/300] e-a4 corrupt_both fault rep=14 12.8s ok
+[223/300] e-a4 crash_after_commit fault rep=5 9.9s ok
+[224/300] e-a4 gc_race fault rep=11 64.0s ok
+[225/300] e-a4 missing_newest fault rep=7 11.7s ok
+[226/300] e-a4 missing_newest fault rep=4 11.8s ok
+[227/300] e-a4 reserve fault rep=5 9.2s ok
+[228/300] e-a4 unusable_worker fault rep=15 9.2s ok
+[229/300] e-a4 corrupt_newest fault rep=3 11.7s ok
+[230/300] e-a4 missing_both fault rep=3 12.8s ok
+[231/300] e-a4 torn_write fault rep=9 10.8s ok
+[232/300] e-a4 reserve fault rep=19 9.2s ok
+[233/300] e-a4 second_coordinator fault rep=19 9.5s ok
+[234/300] e-a4 missing_newest fault rep=1 11.7s ok
+[235/300] e-a4 unusable_worker fault rep=6 9.4s ok
+[236/300] e-a4 coordinator_kill fault rep=13 10.1s ok
+[237/300] e-a4 missing_both fault rep=8 12.8s ok
+[238/300] e-a4 second_coordinator fault rep=6 9.9s ok
+[239/300] e-a4 stale_commit fault rep=11 11.2s ok
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (5.5 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.0 cores busy elsewhere)
+[240/300] e-a4 corrupt_newest fault rep=13 11.8s ok
+[241/300] e-a4 corrupt_newest fault rep=18 11.8s ok
+[242/300] e-a4 unresolved_external fault rep=10 3.4s ok
+[243/300] e-a4 gc_race fault rep=12 63.6s ok
+[244/300] e-a4 second_coordinator fault rep=14 9.7s ok
+[245/300] e-a4 reserve fault rep=13 9.3s ok
+[246/300] e-a4 missing_both fault rep=10 12.8s ok
+[247/300] e-a4 missing_newest fault rep=9 11.7s ok
+[248/300] e-a4 second_coordinator fault rep=20 9.2s ok
+[249/300] e-a4 missing_both fault rep=9 12.9s ok
+[250/300] e-a4 disk_full fault rep=3 9.2s ok
+[251/300] e-a4 unresolved_external fault rep=9 3.4s ok
+[252/300] e-a4 disk_full fault rep=5 9.2s ok
+[253/300] e-a4 second_coordinator fault rep=10 9.3s ok
+[254/300] e-a4 corrupt_both fault rep=6 12.8s ok
+[255/300] e-a4 disk_full fault rep=11 9.2s ok
+[256/300] e-a4 corrupt_newest fault rep=2 11.8s ok
+[257/300] e-a4 stale_commit fault rep=12 11.1s ok
+[258/300] e-a4 corrupt_both fault rep=16 12.9s ok
+[259/300] e-a4 crash_after_commit fault rep=12 10.2s ok
+[260/300] e-a4 reserve fault rep=14 9.2s ok
+[261/300] e-a4 coordinator_kill fault rep=18 10.1s ok
+[262/300] e-a4 stale_commit fault rep=9 11.1s ok
+[263/300] e-a4 second_coordinator fault rep=16 9.2s ok
+[264/300] e-a4 missing_newest fault rep=13 11.7s ok
+[265/300] e-a4 missing_newest fault rep=19 12.3s ok
+[266/300] e-a4 gc_race fault rep=17 82.6s ok
+waiting for a quiet host (1.8 cores busy elsewhere)
+[267/300] e-a4 missing_newest fault rep=20 11.8s ok
+[268/300] e-a4 unresolved_external fault rep=15 3.3s ok
+[269/300] e-a4 second_coordinator fault rep=5 9.3s ok
+[270/300] e-a4 missing_newest fault rep=14 11.9s ok
+[271/300] e-a4 coordinator_kill fault rep=11 10.2s ok
+waiting for a quiet host (1.1 cores busy elsewhere)
+[272/300] e-a4 unresolved_external fault rep=8 3.4s ok
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+[273/300] e-a4 reserve fault rep=17 9.2s ok
+[274/300] e-a4 missing_newest fault rep=11 11.7s ok
+[275/300] e-a4 disk_full fault rep=16 9.2s ok
+[276/300] e-a4 torn_write fault rep=5 11.0s ok
+[277/300] e-a4 torn_write fault rep=14 10.8s ok
+[278/300] e-a4 torn_write fault rep=12 11.5s ok
+[279/300] e-a4 torn_write fault rep=16 11.5s ok
+[280/300] e-a4 gc_race fault rep=3 63.7s ok
+[281/300] e-a4 crash_after_commit fault rep=13 10.5s ok
+waiting for a quiet host (1.0 cores busy elsewhere)
+[282/300] e-a4 missing_newest fault rep=18 11.8s ok
+[283/300] e-a4 missing_both fault rep=17 12.9s ok
+waiting for a quiet host (1.0 cores busy elsewhere)
+[284/300] e-a4 second_coordinator fault rep=9 9.2s ok
+[285/300] e-a4 torn_write fault rep=2 11.4s ok
+[286/300] e-a4 second_coordinator fault rep=2 9.2s ok
+[287/300] e-a4 disk_full fault rep=20 9.2s ok
+[288/300] e-a4 torn_write fault rep=15 11.0s ok
+[289/300] e-a4 unusable_worker fault rep=10 9.2s ok
+[290/300] e-a4 crash_after_commit fault rep=9 10.1s ok
+[291/300] e-a4 missing_newest fault rep=8 11.7s ok
+[292/300] e-a4 disk_full fault rep=15 9.2s ok
+[293/300] e-a4 unusable_worker fault rep=2 9.2s ok
+[294/300] e-a4 second_coordinator fault rep=11 9.2s ok
+[295/300] e-a4 unusable_worker fault rep=14 9.2s ok
+[296/300] e-a4 corrupt_newest fault rep=1 11.9s ok
+[297/300] e-a4 missing_both fault rep=11 12.8s ok
+[298/300] e-a4 crash_before_commit fault rep=13 11.2s ok
+[299/300] e-a4 unresolved_external fault rep=12 3.3s ok
+[300/300] e-a4 corrupt_newest fault rep=9 11.7s ok
+wrote docs/benchmarks/phase-a/summary.md
+=== e-a0 2026-12-27T16:27:35-05:00
+e-a0: 20 runs to go
+[1/20] e-a0 workers=16 baseline rep=2 12.1s ok
+[2/20] e-a0 workers=16 phase-a rep=2 11.8s ok
+[3/20] e-a0 workers=16 phase-a rep=4 11.8s ok
+[4/20] e-a0 workers=16 baseline rep=4 11.6s ok
+[5/20] e-a0 workers=16 phase-a rep=5 11.7s ok
+[6/20] e-a0 workers=16 baseline rep=5 11.5s ok
+[7/20] e-a0 workers=16 baseline rep=3 11.6s ok
+[8/20] e-a0 workers=16 phase-a rep=3 11.7s ok
+[9/20] e-a0 workers=16 phase-a rep=1 11.8s ok
+[10/20] e-a0 workers=16 baseline rep=1 11.6s ok
+[11/20] e-a0 workers=1 baseline rep=4 11.4s ok
+[12/20] e-a0 workers=1 phase-a rep=4 11.5s ok
+waiting for a quiet host (1.5 cores busy elsewhere)
+[13/20] e-a0 workers=1 baseline rep=1 11.4s ok
+[14/20] e-a0 workers=1 phase-a rep=1 11.5s ok
+[15/20] e-a0 workers=1 baseline rep=5 11.4s ok
+[16/20] e-a0 workers=1 phase-a rep=5 11.5s ok
+[17/20] e-a0 workers=1 phase-a rep=2 11.5s ok
+[18/20] e-a0 workers=1 baseline rep=2 11.3s ok
+[19/20] e-a0 workers=1 phase-a rep=3 11.5s ok
+[20/20] e-a0 workers=1 baseline rep=3 11.5s ok
+wrote docs/benchmarks/phase-a/summary.md
+=== e-a1 2026-12-27T16:32:24-05:00
+e-a1: 80 runs to go
+[1/80] e-a1 mib=64 20s rep=2 124.0s ok
+[2/80] e-a1 mib=64 1s rep=2 79.0s ok
+[3/80] e-a1 mib=64 off rep=2 58.9s ok
+[4/80] e-a1 mib=64 5s rep=2 62.3s ok
+[5/80] e-a1 mib=16 5s rep=1 120.6s ok
+[6/80] e-a1 mib=16 off rep=1 59.1s ok
+waiting for a quiet host (1.5 cores busy elsewhere)
+[7/80] e-a1 mib=16 20s rep=1 60.1s ok
+[8/80] e-a1 mib=16 1s rep=1 59.2s ok
+[9/80] e-a1 mib=256 off rep=3 119.8s ok
+[10/80] e-a1 mib=256 1s rep=3 88.9s ok
+[11/80] e-a1 mib=256 20s rep=3 60.2s ok
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+[12/80] e-a1 mib=256 5s rep=3 60.5s ok
+[13/80] e-a1 mib=256 off rep=5 57.4s ok
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+[14/80] e-a1 mib=256 5s rep=5 64.4s ok
+[15/80] e-a1 mib=256 20s rep=5 61.7s ok
+waiting for a quiet host (1.6 cores busy elsewhere)
+[16/80] e-a1 mib=256 1s rep=5 85.7s ok
+[17/80] e-a1 mib=16 20s rep=5 59.2s ok
+[18/80] e-a1 mib=16 5s rep=5 59.2s ok
+[19/80] e-a1 mib=16 off rep=5 59.0s ok
+[20/80] e-a1 mib=16 1s rep=5 60.2s ok
+[21/80] e-a1 mib=1 1s rep=1 122.9s ok
+[22/80] e-a1 mib=1 5s rep=1 61.4s ok
+[23/80] e-a1 mib=1 off rep=1 60.9s ok
+[24/80] e-a1 mib=1 20s rep=1 61.5s ok
+[25/80] e-a1 mib=256 5s rep=2 62.3s ok
+[26/80] e-a1 mib=256 off rep=2 58.9s ok
+waiting for a quiet host (1.5 cores busy elsewhere)
+[27/80] e-a1 mib=256 1s rep=2 85.1s ok
+[28/80] e-a1 mib=256 20s rep=2 59.1s ok
+[29/80] e-a1 mib=1 1s rep=2 61.4s ok
+[30/80] e-a1 mib=1 5s rep=2 60.9s ok
+waiting for a quiet host (1.2 cores busy elsewhere)
+[31/80] e-a1 mib=1 20s rep=2 60.9s ok
+[32/80] e-a1 mib=1 off rep=2 61.4s ok
+[33/80] e-a1 mib=256 5s rep=1 64.4s ok
+[34/80] e-a1 mib=256 20s rep=1 63.9s ok
+[35/80] e-a1 mib=256 1s rep=1 87.3s ok
+[36/80] e-a1 mib=256 off rep=1 58.3s ok
+[37/80] e-a1 mib=16 5s rep=2 58.5s ok
+[38/80] e-a1 mib=16 1s rep=2 60.3s ok
+[39/80] e-a1 mib=16 20s rep=2 59.2s ok
+[40/80] e-a1 mib=16 off rep=2 59.1s ok
+[41/80] e-a1 mib=64 off rep=1 61.6s ok
+[42/80] e-a1 mib=64 1s rep=1 70.3s ok
+[43/80] e-a1 mib=64 20s rep=1 61.2s ok
+[44/80] e-a1 mib=64 5s rep=1 60.6s ok
+[45/80] e-a1 mib=64 20s rep=4 60.1s ok
+[46/80] e-a1 mib=64 5s rep=4 63.9s ok
+[47/80] e-a1 mib=64 off rep=4 60.6s ok
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+[48/80] e-a1 mib=64 1s rep=4 68.6s ok
+[49/80] e-a1 mib=64 5s rep=5 60.5s ok
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+[50/80] e-a1 mib=64 off rep=5 61.0s ok
+[51/80] e-a1 mib=64 1s rep=5 68.1s ok
+[52/80] e-a1 mib=64 20s rep=5 60.5s ok
+[53/80] e-a1 mib=64 1s rep=3 67.5s ok
+[54/80] e-a1 mib=64 5s rep=3 61.7s ok
+[55/80] e-a1 mib=64 20s rep=3 60.0s ok
+waiting for a quiet host (1.3 cores busy elsewhere)
+[56/80] e-a1 mib=64 off rep=3 60.0s ok
+[57/80] e-a1 mib=16 20s rep=3 59.1s ok
+[58/80] e-a1 mib=16 5s rep=3 58.5s ok
+waiting for a quiet host (1.8 cores busy elsewhere)
+[59/80] e-a1 mib=16 off rep=3 59.1s ok
+[60/80] e-a1 mib=16 1s rep=3 60.9s ok
+[61/80] e-a1 mib=1 off rep=4 61.0s ok
+[62/80] e-a1 mib=1 1s rep=4 61.0s ok
+[63/80] e-a1 mib=1 5s rep=4 60.4s ok
+[64/80] e-a1 mib=1 20s rep=4 60.5s ok
+[65/80] e-a1 mib=16 1s rep=4 59.2s ok
+[66/80] e-a1 mib=16 5s rep=4 58.1s ok
+[67/80] e-a1 mib=16 off rep=4 58.7s ok
+[68/80] e-a1 mib=16 20s rep=4 57.0s ok
+[69/80] e-a1 mib=1 1s rep=3 60.9s ok
+[70/80] e-a1 mib=1 5s rep=3 60.5s ok
+[71/80] e-a1 mib=1 off rep=3 60.5s ok
+[72/80] e-a1 mib=1 20s rep=3 60.4s ok
+[73/80] e-a1 mib=256 5s rep=4 67.2s ok
+[74/80] e-a1 mib=256 20s rep=4 59.1s ok
+[75/80] e-a1 mib=256 1s rep=4 88.8s ok
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (11.0 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+[76/80] e-a1 mib=256 off rep=4 61.2s ok
+[77/80] e-a1 mib=1 5s rep=5 61.1s ok
+[78/80] e-a1 mib=1 20s rep=5 61.0s ok
+[79/80] e-a1 mib=1 off rep=5 61.2s ok
+[80/80] e-a1 mib=1 1s rep=5 62.5s ok
+wrote docs/benchmarks/phase-a/summary.md
+=== e-a2 2026-12-27T18:08:19-05:00
+e-a2: 80 runs to go
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+[1/80] e-a2 mib=64 off rep=4 163.4s ok
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+[2/80] e-a2 mib=64 on rep=4 76.7s ok
+[3/80] e-a2 mib=16 off rep=3 136.2s ok
+[4/80] e-a2 mib=16 on rep=3 70.1s ok
+[5/80] e-a2 mib=16 on rep=12 70.0s ok
+[6/80] e-a2 mib=16 off rep=12 116.0s ok
+[7/80] e-a2 mib=16 off rep=2 105.3s ok
+[8/80] e-a2 mib=16 on rep=2 76.7s ok
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+[9/80] e-a2 mib=64 off rep=18 98.8s ok
+[10/80] e-a2 mib=64 on rep=18 80.1s ok
+[11/80] e-a2 mib=64 on rep=13 74.4s ok
+[12/80] e-a2 mib=64 off rep=13 85.5s ok
+[13/80] e-a2 mib=16 on rep=6 74.6s ok
+[14/80] e-a2 mib=16 off rep=6 94.8s ok
+[15/80] e-a2 mib=16 off rep=10 110.0s ok
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+[16/80] e-a2 mib=16 on rep=10 75.0s ok
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+[17/80] e-a2 mib=16 on rep=18 73.2s ok
+[18/80] e-a2 mib=16 off rep=18 91.2s ok
+[19/80] e-a2 mib=64 on rep=10 75.8s ok
+[20/80] e-a2 mib=64 off rep=10 99.4s ok
+[21/80] e-a2 mib=64 on rep=15 77.0s ok
+[22/80] e-a2 mib=64 off rep=15 106.9s ok
+[23/80] e-a2 mib=64 on rep=1 80.8s ok
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+[24/80] e-a2 mib=64 off rep=1 96.2s ok
+[25/80] e-a2 mib=64 off rep=19 109.0s ok
+[26/80] e-a2 mib=64 on rep=19 78.5s ok
+[27/80] e-a2 mib=64 on rep=2 76.6s ok
+[28/80] e-a2 mib=64 off rep=2 109.2s ok
+[29/80] e-a2 mib=64 on rep=8 74.2s ok
+[30/80] e-a2 mib=64 off rep=8 86.3s ok
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.0 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+[31/80] e-a2 mib=64 off rep=3 110.4s ok
+[32/80] e-a2 mib=64 on rep=3 76.7s ok
+[33/80] e-a2 mib=16 on rep=11 75.0s ok
+[34/80] e-a2 mib=16 off rep=11 115.0s ok
+[35/80] e-a2 mib=64 off rep=14 80.8s ok
+[36/80] e-a2 mib=64 on rep=14 77.7s ok
+[37/80] e-a2 mib=16 off rep=19 88.6s ok
+[38/80] e-a2 mib=16 on rep=19 73.8s ok
+[39/80] e-a2 mib=64 on rep=16 82.6s ok
+[40/80] e-a2 mib=64 off rep=16 113.8s ok
+[41/80] e-a2 mib=64 off rep=20 111.5s ok
+waiting for a quiet host (1.1 cores busy elsewhere)
+[42/80] e-a2 mib=64 on rep=20 82.0s ok
+waiting for a quiet host (1.5 cores busy elsewhere)
+[43/80] e-a2 mib=16 off rep=15 90.8s ok
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+[44/80] e-a2 mib=16 on rep=15 76.4s ok
+[45/80] e-a2 mib=64 off rep=7 105.1s ok
+[46/80] e-a2 mib=64 on rep=7 83.4s ok
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+[47/80] e-a2 mib=16 on rep=20 78.1s ok
+[48/80] e-a2 mib=16 off rep=20 87.6s ok
+[49/80] e-a2 mib=16 on rep=14 78.5s ok
+[50/80] e-a2 mib=16 off rep=14 128.9s ok
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+[51/80] e-a2 mib=16 off rep=13 98.9s ok
+[52/80] e-a2 mib=16 on rep=13 84.4s ok
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+[53/80] e-a2 mib=16 off rep=1 108.8s ok
+[54/80] e-a2 mib=16 on rep=1 73.4s ok
+[55/80] e-a2 mib=16 on rep=16 75.6s ok
+[56/80] e-a2 mib=16 off rep=16 115.5s ok
+[57/80] e-a2 mib=16 on rep=4 73.1s ok
+[58/80] e-a2 mib=16 off rep=4 98.9s ok
+[59/80] e-a2 mib=16 off rep=7 82.3s ok
+[60/80] e-a2 mib=16 on rep=7 71.8s ok
+[61/80] e-a2 mib=64 on rep=6 92.9s ok
+[62/80] e-a2 mib=64 off rep=6 123.7s ok
+[63/80] e-a2 mib=64 on rep=5 78.3s ok
+[64/80] e-a2 mib=64 off rep=5 103.2s ok
+[65/80] e-a2 mib=64 off rep=11 118.3s ok
+waiting for a quiet host (1.1 cores busy elsewhere)
+[66/80] e-a2 mib=64 on rep=11 79.1s ok
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+[67/80] e-a2 mib=64 on rep=9 81.2s ok
+[68/80] e-a2 mib=64 off rep=9 108.4s ok
+[69/80] e-a2 mib=64 off rep=12 83.6s ok
+[70/80] e-a2 mib=64 on rep=12 77.7s ok
+waiting for a quiet host (1.1 cores busy elsewhere)
+[71/80] e-a2 mib=16 off rep=8 118.1s ok
+[72/80] e-a2 mib=16 on rep=8 76.7s ok
+[73/80] e-a2 mib=16 on rep=17 76.5s ok
+[74/80] e-a2 mib=16 off rep=17 118.4s ok
+[75/80] e-a2 mib=16 off rep=5 91.9s ok
+[76/80] e-a2 mib=16 on rep=5 78.4s ok
+waiting for a quiet host (1.2 cores busy elsewhere)
+[77/80] e-a2 mib=64 off rep=17 91.8s ok
+[78/80] e-a2 mib=64 on rep=17 79.5s ok
+waiting for a quiet host (1.2 cores busy elsewhere)
+[79/80] e-a2 mib=16 off rep=9 86.1s ok
+[80/80] e-a2 mib=16 on rep=9 82.4s ok
+wrote docs/benchmarks/phase-a/summary.md
+=== e-a3 2026-12-27T21:14:30-05:00
+e-a3: 60 runs to go
+[1/60] e-a3 period=3s on-stall3 rep=2 684.9s ok
+waiting for a quiet host (1.3 cores busy elsewhere)
+[2/60] e-a3 period=3s on rep=2 650.4s ok
+[3/60] e-a3 period=3s off rep=2 2403.1s ok
+[4/60] e-a3 period=10s on-stall3 rep=6 367.5s ok
+[5/60] e-a3 period=10s off rep=6 1814.9s ok
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+[6/60] e-a3 period=10s on rep=6 438.1s ok
+[7/60] e-a3 period=3s on rep=8 587.8s ok
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+[8/60] e-a3 period=3s off rep=8 2403.4s ok
+=== paused 2026-12-27T23:54:56-05:00 after 8 e-a3 rows: yielding the host to another benchmark
+=== resuming 2026-12-28T01:32:55-05:00
+=== start 2026-12-28T01:32:55-05:00 commit e973ce9
+=== e-a4 2026-12-28T01:32:55-05:00
+e-a4: 0 runs to go
+wrote docs/benchmarks/phase-a/summary.md
+=== e-a0 2026-12-28T01:32:56-05:00
+e-a0: 0 runs to go
+wrote docs/benchmarks/phase-a/summary.md
+=== e-a1 2026-12-28T01:32:56-05:00
+e-a1: 0 runs to go
+wrote docs/benchmarks/phase-a/summary.md
+=== e-a2 2026-12-28T01:32:56-05:00
+e-a2: 0 runs to go
+wrote docs/benchmarks/phase-a/summary.md
+=== e-a3 2026-12-28T01:32:56-05:00
+e-a3: 52 runs to go
+[1/52] e-a3 period=3s on-stall3 rep=8 329.2s ok
+[2/52] e-a3 period=3s off rep=10 2403.4s ok
+[3/52] e-a3 period=3s on-stall3 rep=10 323.2s ok
+[4/52] e-a3 period=3s on rep=10 581.0s ok
+[5/52] e-a3 period=10s on-stall3 rep=10 397.4s ok
+[6/52] e-a3 period=10s off rep=10 2033.2s ok
+[7/52] e-a3 period=10s on rep=10 397.3s ok
+[8/52] e-a3 period=10s on-stall3 rep=1 347.3s ok
+[9/52] e-a3 period=10s off rep=1 1552.8s ok
+[10/52] e-a3 period=10s on rep=1 347.4s ok
+[11/52] e-a3 period=3s on rep=7 590.2s ok
+[12/52] e-a3 period=3s on-stall3 rep=7 311.3s ok
+[13/52] e-a3 period=3s off rep=7 2403.5s ok
+[14/52] e-a3 period=10s on rep=2 338.8s ok
+[15/52] e-a3 period=10s off rep=2 1182.8s ok
+[16/52] e-a3 period=10s on-stall3 rep=2 351.1s ok
+[17/52] e-a3 period=3s on rep=6 596.2s ok
+[18/52] e-a3 period=3s on-stall3 rep=6 293.6s ok
+[19/52] e-a3 period=3s off rep=6 2403.9s ok
+[20/52] e-a3 period=10s on rep=7 387.4s ok
+[21/52] e-a3 period=10s off rep=7 1443.1s ok
+[22/52] e-a3 period=10s on-stall3 rep=7 367.5s ok
+[23/52] e-a3 period=3s on-stall3 rep=1 338.6s ok
+[24/52] e-a3 period=3s on rep=1 584.3s ok
+[25/52] e-a3 period=3s off rep=1 2253.6s ok
+[26/52] e-a3 period=3s on-stall3 rep=4 344.3s ok
+[27/52] e-a3 period=3s on rep=4 548.7s ok
+[28/52] e-a3 period=3s off rep=4 2403.6s ok
+[29/52] e-a3 period=3s on-stall3 rep=5 392.4s ok
+[30/52] e-a3 period=3s off rep=5 2403.6s ok
+[31/52] e-a3 period=3s on rep=5 578.8s ok
+[32/52] e-a3 period=3s on rep=3 632.6s ok
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+[33/52] e-a3 period=3s on-stall3 rep=3 389.2s ok
+[34/52] e-a3 period=3s off rep=3 2280.5s ok
+[35/52] e-a3 period=10s on-stall3 rep=8 387.4s ok
+[36/52] e-a3 period=10s off rep=8 1212.6s ok
+[37/52] e-a3 period=10s on rep=8 366.9s ok
+[38/52] e-a3 period=10s off rep=4 1553.1s ok
+[39/52] e-a3 period=10s on rep=4 407.5s ok
+[40/52] e-a3 period=10s on-stall3 rep=4 397.1s ok
+[41/52] e-a3 period=10s on-stall3 rep=9 416.9s ok
+[42/52] e-a3 period=10s off rep=9 1863.4s ok
+[43/52] e-a3 period=10s on rep=9 397.6s ok
+[44/52] e-a3 period=10s on-stall3 rep=3 387.0s ok
+[45/52] e-a3 period=10s on rep=3 377.2s ok
+[46/52] e-a3 period=10s off rep=3 1582.7s ok
+[47/52] e-a3 period=3s on rep=9 611.3s ok
+[48/52] e-a3 period=3s off rep=9 2403.4s ok
+[49/52] e-a3 period=3s on-stall3 rep=9 332.6s ok
+[50/52] e-a3 period=10s on-stall3 rep=5 387.6s ok
+[51/52] e-a3 period=10s on rep=5 407.2s ok
+[52/52] e-a3 period=10s off rep=5 1682.9s ok
+wrote docs/benchmarks/phase-a/summary.md
+=== done 2026-12-28T14:54:00-05:00

@@ -1,0 +1,10 @@
+{
+  "state_mib=16": {
+    "calibration_steps": 62,
+    "step_s": 0.0025737715549156315
+  },
+  "state_mib=64": {
+    "calibration_steps": 30,
+    "step_s": 0.011413796194668474
+  }
+}

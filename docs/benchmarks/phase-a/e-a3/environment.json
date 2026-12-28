@@ -1,0 +1,359 @@
+{
+  "command": "scripts/bench_phase_a.py run --experiment e-a3 --bin build-release/bin --dsn=$DSN --pg-container epochflow-bench-postgres-1 --out docs/benchmarks/phase-a",
+  "git": "e973ce9",
+  "os": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "cpu": "Intel(R) Core(TM) Ultra 7 255H, 16 logical CPUs",
+  "memory": "20001 MiB",
+  "python": "3.13.13",
+  "started_at": "2026-12-28T02:14:30+00:00",
+  "database": {
+    "host": "127.0.0.1",
+    "port": "15433",
+    "dbname": "epochflow_bench"
+  },
+  "postgres": "16.15 (Debian 16.15-1.pgdg13+2)",
+  "durability": {
+    "fsync": "on",
+    "full_page_writes": "on",
+    "max_wal_size": "1GB",
+    "shared_buffers": "128MB",
+    "synchronous_commit": "on",
+    "wal_sync_method": "fdatasync"
+  },
+  "build_type": {
+    "phase-a": "Release"
+  },
+  "artifact_filesystem": "ext4",
+  "artifact_fdatasync_ms": 0.833,
+  "artifact_free_bytes": 712560447488,
+  "blob_reserve_bytes": 1073741824,
+  "order_seed": 1,
+  "smoke": false,
+  "parameters": {
+    "reps": 10,
+    "workers": 4,
+    "jobs": 16,
+    "state_mib": 16,
+    "job_s": 60,
+    "interval_s": 5,
+    "kill_periods_s": [
+      10,
+      3
+    ],
+    "lease_ms": 1000,
+    "reclaim_ms": 100,
+    "gc_grace_ms": 30000,
+    "gc_interval_ms": 10000,
+    "max_attempts": 50,
+    "timeout_s": 3600
+  },
+  "planned": [
+    [
+      "period=3s",
+      "on-stall3",
+      2
+    ],
+    [
+      "period=3s",
+      "on",
+      2
+    ],
+    [
+      "period=3s",
+      "off",
+      2
+    ],
+    [
+      "period=10s",
+      "on-stall3",
+      6
+    ],
+    [
+      "period=10s",
+      "off",
+      6
+    ],
+    [
+      "period=10s",
+      "on",
+      6
+    ],
+    [
+      "period=3s",
+      "on",
+      8
+    ],
+    [
+      "period=3s",
+      "off",
+      8
+    ],
+    [
+      "period=3s",
+      "on-stall3",
+      8
+    ],
+    [
+      "period=3s",
+      "off",
+      10
+    ],
+    [
+      "period=3s",
+      "on-stall3",
+      10
+    ],
+    [
+      "period=3s",
+      "on",
+      10
+    ],
+    [
+      "period=10s",
+      "on-stall3",
+      10
+    ],
+    [
+      "period=10s",
+      "off",
+      10
+    ],
+    [
+      "period=10s",
+      "on",
+      10
+    ],
+    [
+      "period=10s",
+      "on-stall3",
+      1
+    ],
+    [
+      "period=10s",
+      "off",
+      1
+    ],
+    [
+      "period=10s",
+      "on",
+      1
+    ],
+    [
+      "period=3s",
+      "on",
+      7
+    ],
+    [
+      "period=3s",
+      "on-stall3",
+      7
+    ],
+    [
+      "period=3s",
+      "off",
+      7
+    ],
+    [
+      "period=10s",
+      "on",
+      2
+    ],
+    [
+      "period=10s",
+      "off",
+      2
+    ],
+    [
+      "period=10s",
+      "on-stall3",
+      2
+    ],
+    [
+      "period=3s",
+      "on",
+      6
+    ],
+    [
+      "period=3s",
+      "on-stall3",
+      6
+    ],
+    [
+      "period=3s",
+      "off",
+      6
+    ],
+    [
+      "period=10s",
+      "on",
+      7
+    ],
+    [
+      "period=10s",
+      "off",
+      7
+    ],
+    [
+      "period=10s",
+      "on-stall3",
+      7
+    ],
+    [
+      "period=3s",
+      "on-stall3",
+      1
+    ],
+    [
+      "period=3s",
+      "on",
+      1
+    ],
+    [
+      "period=3s",
+      "off",
+      1
+    ],
+    [
+      "period=3s",
+      "on-stall3",
+      4
+    ],
+    [
+      "period=3s",
+      "on",
+      4
+    ],
+    [
+      "period=3s",
+      "off",
+      4
+    ],
+    [
+      "period=3s",
+      "on-stall3",
+      5
+    ],
+    [
+      "period=3s",
+      "off",
+      5
+    ],
+    [
+      "period=3s",
+      "on",
+      5
+    ],
+    [
+      "period=3s",
+      "on",
+      3
+    ],
+    [
+      "period=3s",
+      "on-stall3",
+      3
+    ],
+    [
+      "period=3s",
+      "off",
+      3
+    ],
+    [
+      "period=10s",
+      "on-stall3",
+      8
+    ],
+    [
+      "period=10s",
+      "off",
+      8
+    ],
+    [
+      "period=10s",
+      "on",
+      8
+    ],
+    [
+      "period=10s",
+      "off",
+      4
+    ],
+    [
+      "period=10s",
+      "on",
+      4
+    ],
+    [
+      "period=10s",
+      "on-stall3",
+      4
+    ],
+    [
+      "period=10s",
+      "on-stall3",
+      9
+    ],
+    [
+      "period=10s",
+      "off",
+      9
+    ],
+    [
+      "period=10s",
+      "on",
+      9
+    ],
+    [
+      "period=10s",
+      "on-stall3",
+      3
+    ],
+    [
+      "period=10s",
+      "on",
+      3
+    ],
+    [
+      "period=10s",
+      "off",
+      3
+    ],
+    [
+      "period=3s",
+      "on",
+      9
+    ],
+    [
+      "period=3s",
+      "off",
+      9
+    ],
+    [
+      "period=3s",
+      "on-stall3",
+      9
+    ],
+    [
+      "period=10s",
+      "on-stall3",
+      5
+    ],
+    [
+      "period=10s",
+      "on",
+      5
+    ],
+    [
+      "period=10s",
+      "off",
+      5
+    ]
+  ],
+  "revisions": [
+    {
+      "at": "2026-12-28T02:14:30+00:00",
+      "command": "scripts/bench_phase_a.py run --experiment e-a3 --bin build-release/bin --dsn=$DSN --pg-container epochflow-bench-postgres-1 --out docs/benchmarks/phase-a",
+      "git": "e973ce9"
+    }
+  ]
+}
