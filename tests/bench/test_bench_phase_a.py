@@ -150,6 +150,15 @@ class ArtifactTest(unittest.TestCase):
             self.assertEqual(pa.blob_problem(root, digest, 5), "digest mismatch")
             self.assertEqual(pa.misnamed_blobs(root), [digest])
 
+    def test_directory_bytes_leaves_out_the_store_marker(self):
+        with tempfile.TemporaryDirectory() as root:
+            with open(os.path.join(root, pa.STORE_MARKER), "wb") as f:
+                f.write(b"x" * 83)
+            os.makedirs(os.path.join(root, "tmp"))
+            with open(os.path.join(root, "tmp", "partial"), "wb") as f:
+                f.write(b"y" * 7)
+            self.assertEqual(pa.directory_bytes(root), 7)
+
     def test_excess_over_referenced_and_recently_written_bytes(self):
         writes = [(100.0, 30), (200.0, 10)]
         self.assertEqual(pa.artifact_excess([(200.0, 100, 40)], writes, window_s=40), 50)
@@ -205,6 +214,23 @@ class CriteriaTest(unittest.TestCase):
         r = row("e-a3", "period=10s", "on", goodput=1.0, gc_deleted=0, state_mib=16,
                 max_checkpoint_rows=2, worker_peak_rss_kib=1000, artifact_excess_bytes=0)
         self.assertEqual(verdicts(data_for("e-a3", [r]))["AC-A9"], "inconclusive")
+
+    def test_marker_counted_by_older_rows_is_not_excess(self):
+        base = dict(goodput=1.0, gc_deleted=1, state_mib=16, max_checkpoint_rows=2,
+                    worker_peak_rss_kib=1000)
+        # Rows written before the fix counted the 83-byte marker in every sample.
+        legacy = row("e-a3", "period=10s", "on", artifact_excess_bytes=83,
+                     artifact_samples=[[1.0, 83, 0], [2.0, 1083, 1000]], **base)
+        got = {i: (v, e) for i, v, e in pa.criteria(data_for("e-a3", [legacy]))}["AC-A9"]
+        self.assertEqual(got[0], "met")
+        self.assertIn("1 runs over only by the store marker", got[1])
+        # Beyond the marker it is still excess.
+        legacy["artifact_excess_bytes"] = 84
+        self.assertEqual(verdicts(data_for("e-a3", [legacy]))["AC-A9"], "not met")
+        # Newer rows leave the marker out already, so nothing is subtracted.
+        fixed = row("e-a3", "period=10s", "on", artifact_excess_bytes=83, marker_excluded=True,
+                    artifact_samples=[[1.0, 0, 0]], **base)
+        self.assertEqual(verdicts(data_for("e-a3", [fixed]))["AC-A9"], "not met")
 
     def test_correctness_and_dangling_are_counted_over_excluded_runs_too(self):
         rows = [row("e-a2", "mib=16", "on", excluded="x", digest_mismatches=1,

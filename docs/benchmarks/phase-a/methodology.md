@@ -218,3 +218,13 @@ unit-tested and smoke-tested before measured runs.
    baseline is `e077807`, the last commit before the first Phase A change to a
    binary's behaviour (`946b7e8`). It contains the helper, which no job path
    uses.
+2. **2026-12-28, after the measured run: marker bytes in AC-A9.** The sampler
+   counted the store's identity file (`epochflow-blobstore`, 82 to 84 bytes of
+   `system_identifier=... database=... schema=...`) as artifact bytes. As
+   pre-registered, AC-A9 was therefore **not met** in 107 of 140 E-A1 and E-A3
+   runs, every one by exactly the marker size, including **off** runs that write
+   no blob. The marker is store metadata, not artifact bytes as NFR-A7 means
+   them, so the sampler now leaves it out, and rows from this run have it
+   subtracted at aggregation: in each, the first sample holds the marker alone
+   (82 to 84 bytes, nothing referenced). With it subtracted, no run exceeds the
+   bound. The raw rows are unchanged; the threshold is unchanged.

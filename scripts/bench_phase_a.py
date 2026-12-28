@@ -79,6 +79,9 @@ SMOKE = {
 }
 
 ARTIFACT_SLACK_S = 5  # a write is logged after its commit, not when it lands
+# The store's identity file (src/blob/fs_blob_store.h): metadata, not artifact bytes.
+STORE_MARKER = "epochflow-blobstore"
+MAX_MARKER_BYTES = 4096  # kMaxIdentityBytes
 FAULT_TIMEOUT_S = 120
 
 
@@ -305,14 +308,27 @@ def misnamed_blobs(root):
 
 
 def directory_bytes(root):
+    """Bytes of the files under `root`, except the store marker."""
     total = 0
     for directory, _, names in os.walk(root):
         for name in names:
+            if directory == root and name == STORE_MARKER:
+                continue
             try:
                 total += os.lstat(os.path.join(directory, name)).st_size
             except FileNotFoundError:
                 pass
     return total
+
+
+def legacy_marker_bytes(r):
+    """Marker bytes that a row written before `marker_excluded` counted in every
+    sample: the first sample, taken before any blob is referenced, when it is no
+    larger than a marker can be. 0 when that cannot be told, so nothing is excused."""
+    if r.get("marker_excluded") or not r.get("artifact_samples"):
+        return 0
+    _, total, referenced = r["artifact_samples"][0]
+    return total if referenced == 0 and 0 < total <= MAX_MARKER_BYTES else 0
 
 
 def artifact_excess(samples, writes, window_s):
@@ -539,6 +555,7 @@ class Run:
             "bytes_written": int(sum(b for _, b in writes)),
             "artifact_bytes_max": max((s[1] for s in self.sampler.samples), default=0),
             "artifact_excess_bytes": artifact_excess(self.sampler.samples, writes, window_s),
+            "marker_excluded": True,
             "artifact_samples": self.sampler.samples,
             "sampler_errors": self.sampler.errors,
             "worker_peak_rss_kib": max(self.sampler.hwm_kib.values(), default=None),
@@ -967,7 +984,8 @@ def run_e_a4(ctx, name, arm, rep):
         checks["invariant checker empty"] = result["invariant_violations"] == 0
         checks["no dangling reference"] = not result["dangling"] and not short_grace
         metrics = r.metrics(120 + 60)
-        del metrics["artifact_samples"], metrics["artifact_excess_bytes"]
+        for key in ("artifact_samples", "artifact_excess_bytes", "marker_excluded"):
+            del metrics[key]
         return {"state_mib": mib, "steps": steps, "checkpoint_every": every, **s.extra,
                 **result, **metrics, "dangling_short_grace": short_grace,
                 "checks": checks, "passed": all(checks.values())}
@@ -1435,13 +1453,17 @@ def criteria(data):
     over_rows = sum(r["max_checkpoint_rows"] > 2 for r in bounded)
     over_rss = sum((r["worker_peak_rss_kib"] or 0) > (2 * r["state_mib"] + 100) * 1024
                    for r in bounded)
-    over_bytes = sum((r["artifact_excess_bytes"] or 0) > 0 for r in bounded)
+    excess = [(r["artifact_excess_bytes"] or 0, legacy_marker_bytes(r)) for r in bounded]
+    over_bytes = sum(e - m > 0 for e, m in excess)
+    marker_only = sum(e > 0 and e - m <= 0 for e, m in excess)
     idle_gc = sum(r["arm"] != OFF and not r["gc_deleted"] for r in rows["e-a3"])
     result = verdict(not (over_rows or over_rss or over_bytes) if bounded else None)
     if result == "met" and (idle_gc or not rows["e-a3"]):
         result = "inconclusive"
     out.append(("AC-A9", result,
-                f"runs over: rows {over_rows}, RSS {over_rss}, artifact bytes {over_bytes}; "
+                f"runs over: rows {over_rows}, RSS {over_rss}, artifact bytes {over_bytes} "
+                f"({marker_only} runs over only by the store marker, which rows before the "
+                "fix counted; see the methodology's deviations); "
                 f"E-A3 on runs without a GC deletion: {idle_gc}"))
 
     totals = [coverage(env, r) for env, r in data.values()]
