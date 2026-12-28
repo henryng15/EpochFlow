@@ -94,7 +94,9 @@ constexpr const char* kUsage = R"(usage: epochflow-worker [flags]
   --artifact-failure-backoff-ms=N
                               pause after checkpoints could not be loaded,
                               before reporting it and again before the next
-                              job (default 5000)
+                              job (default 5000). Process isolation (not yet
+                              selectable) also waits it before reporting a
+                              worker-local fault, then exits
   --rpc-timeout-ms=N          deadline per RPC (default 5000)
   --idle-backoff-ms=N         wait when no job is available (default 200)
   --help
