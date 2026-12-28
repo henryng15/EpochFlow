@@ -71,6 +71,35 @@ v1::ChildMessage Confirm(const std::string& operation) {
   return message;
 }
 
+// Starts "job-1", records the provider charge in `charges` and never confirms.
+int ChargeAndHang(epochflow::ipc::Channel& channel, const std::string& charges) {
+  v1::ChildMessage request = Begin("job-1");
+  request.mutable_begin_external()->set_request("account=a;amount_cents=5");
+  channel.Send(request);
+  v1::SupervisorMessage answer;
+  channel.Receive(answer);
+  std::ofstream(charges, std::ios::app) << "job-1 charged" << std::endl;
+  Sleep();
+}
+
+// Applies one ledger entry, waits for the SIGTERM of a cancel, and reports the
+// reply's status.
+int ApplyThenAwaitCancel(epochflow::ipc::Channel& channel, const sigset_t& sigterm) {
+  v1::ChildMessage request;
+  request.mutable_apply_ledger()->set_operation_id("op");
+  request.mutable_apply_ledger()->set_account("a");
+  channel.Send(request);
+  v1::SupervisorMessage answer;
+  channel.Receive(answer);
+  int signal = 0;
+  ::sigwait(&sigterm, &signal);
+  v1::ChildMessage reply;
+  reply.mutable_result()->set_succeeded(
+      std::to_string(answer.apply_ledger().status()));
+  channel.Send(reply);
+  return 0;
+}
+
 // A task that starts an external operation and then ends badly, by `mode`.
 int External(epochflow::ipc::Channel& channel, const std::string& mode, const sigset_t& sigterm) {
   v1::SupervisorMessage answer;
@@ -187,11 +216,15 @@ int main(int argc, char** argv) {
                                               (mode == "wrong-version" ? 1 : 0));
   if (mode == "bad-hello") hello.mutable_result()->set_succeeded("early");
   // Before TaskStart can arrive, so that no SIGTERM races it.
-  if (mode.starts_with("ignore-sigterm")) ::signal(SIGTERM, SIG_IGN);
+  if (mode.starts_with("ignore-sigterm") || mode == "begin-charge-hang") {
+    ::signal(SIGTERM, SIG_IGN);
+  }
   sigset_t sigterm;
   sigemptyset(&sigterm);
   sigaddset(&sigterm, SIGTERM);
-  if (mode == "after-cancel" || mode == "begin-late-confirm") ::sigprocmask(SIG_BLOCK, &sigterm, nullptr);
+  if (mode == "after-cancel" || mode == "begin-late-confirm" || mode == "apply-then-await-cancel") {
+    ::sigprocmask(SIG_BLOCK, &sigterm, nullptr);
+  }
   channel.Send(hello);
 
   if (mode == "never-read") Sleep();
@@ -203,7 +236,11 @@ int main(int argc, char** argv) {
     return 0;
   }
 
+  if (mode == "begin-charge-hang") {
+    return ChargeAndHang(channel, message.start().config().provider_log());
+  }
   if (mode.starts_with("begin-") || mode == "confirm-without-start") return External(channel, mode, sigterm);
+  if (mode == "apply-then-await-cancel") return ApplyThenAwaitCancel(channel, sigterm);
 
   if (mode.starts_with("commit")) return Commit(channel, mode);
   if (mode == "after-cancel") return AfterCancel(channel, sigterm);

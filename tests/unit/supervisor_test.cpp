@@ -1181,7 +1181,7 @@ TEST(Supervisor, ShortCheckpointDigestIsViolation) {
   EXPECT_TRUE(source.calls.empty());
 }
 
-TEST(Supervisor, NoNewOperationIsForwardedAfterCancellation) {
+TEST(Supervisor, NoNewEffectAfterLeaseLost) {
   Fixture fixture;
   for (const bool shutdown : {false, true}) {
     SCOPED_TRACE(shutdown ? "shutdown" : "lease lost");
@@ -1208,6 +1208,110 @@ TEST(Supervisor, NoNewOperationIsForwardedAfterCancellation) {
     EXPECT_EQ(Succeeded(result), std::format("{} {} {}", stale, stale, commit));
     EXPECT_EQ(source.calls, shutdown ? std::vector<std::string>{"commit job=1 generation=1 step=1"}
                                      : std::vector<std::string>{});
+    ExpectNoChildren();
+  }
+}
+
+// A provider call that returns within the grace is still recorded.
+TEST(Supervisor, ConfirmIsForwardedAfterLeaseLost) {
+  Fixture fixture;
+  Proxied source;
+  const Assignment a = source.Submit("x");
+  std::stop_source lease;
+  SupervisorOptions options = Options(fixture.Mode("begin-late-confirm"));
+  options.log = [&lease](std::string_view line) {
+    if (line.find("operation started") != std::string_view::npos) lease.request_stop();
+  };
+  Supervisor supervisor(options, source);
+  supervisor.SelfCheck();
+  source.calls.clear();
+  supervisor.Run(a, lease.get_token());
+
+  EXPECT_EQ(source.calls, (std::vector<std::string>{"begin job=1 generation=1 op=op",
+                                                    "confirm op=op"}));
+  ASSERT_EQ(source.Fail(a.job_id, a.generation, "x", true), CommitStatus::kAccepted);
+  const Assignment next = source.Take();
+  EXPECT_EQ(source.inner.BeginExternal(next.job_id, next.generation, "op", "request").state,
+            ExternalState::kConfirmed);
+  ExpectNoChildren();
+}
+
+// A provider call that outlasts the grace dies with its task: the intent stays
+// STARTED, and neither the next attempt nor the last one's reclaim charges again.
+TEST(Supervisor, CallBeyondTheGraceIsNeverRepeated) {
+  Fixture fixture;
+  for (const int max_attempts : {1, 3}) {
+    SCOPED_TRACE(max_attempts);
+    TempDir dir;
+    Proxied source;
+    source.store.Submit({kExternal, max_attempts});
+    const Assignment a = source.Take();
+    SupervisorOptions options = Options(fixture.Mode("begin-charge-hang"));
+    options.provider_log = (dir.path() / "provider.log").string();
+    options.kill_grace = milliseconds{200};
+    std::stop_source lease;
+    {
+      Supervisor supervisor(options, source);
+      supervisor.SelfCheck();
+      std::jthread lose([&] {
+        WaitUntil([&] { return Lines(options.provider_log) == 1; });
+        lease.request_stop();
+      });
+      supervisor.Run(a, lease.get_token());
+    }
+    EXPECT_EQ(std::ranges::count(source.calls, "confirm op=job-1"), 0);
+
+    source.clock.Advance(std::chrono::seconds{11});
+    ASSERT_EQ(source.store.ReclaimExpired(), 1u);
+    if (max_attempts == 1) {
+      EXPECT_EQ(source.store.Get(a.job_id)->state, JobState::kUnknown);
+    } else {
+      // The next attempt, by the real task with the same provider.
+      options.task_binary = EPOCHFLOW_TASK_BIN;
+      const HandlerResult next = RunWith(source, source.Take(), options);
+      EXPECT_TRUE(std::holds_alternative<JobUnknown>(next)) << Succeeded(next);
+    }
+    EXPECT_EQ(Lines(options.provider_log), 1u);
+    ExpectNoChildren();
+  }
+}
+
+// The cancel is acted on when the call in flight returns; the store, not the
+// supervisor, decides that call.
+TEST(Supervisor, LeaseLostMidRequestCancelsAfterReply) {
+  struct LosingDuringCall : Proxied {
+    std::stop_source lease;
+    bool reclaimed = false;
+    OperationOutcome ApplyLedger(JobId id, Generation g, const std::string& op,
+                                 const LedgerEntry& e) override {
+      lease.request_stop();
+      if (reclaimed) {
+        clock.Advance(std::chrono::seconds{11});
+        store.ReclaimExpired();
+      }
+      std::this_thread::sleep_for(milliseconds{50});
+      const OperationOutcome outcome = Proxied::ApplyLedger(id, g, op, e);
+      calls.push_back("apply returned");
+      return outcome;
+    }
+  };
+  Fixture fixture;
+  for (const bool reclaimed : {false, true}) {
+    SCOPED_TRACE(reclaimed ? "reclaimed" : "still held");
+    LosingDuringCall source;
+    source.reclaimed = reclaimed;
+    const Assignment a = source.Submit("x");
+    OrderedApi api;
+    api.calls = &source.calls;
+    Supervisor supervisor(Options(fixture.Mode("apply-then-await-cancel")), source, api);
+    supervisor.SelfCheck();
+    source.calls.clear();
+    const HandlerResult result = supervisor.Run(a, source.lease.get_token());
+    EXPECT_EQ(Succeeded(result),
+              std::to_string(reclaimed ? v1::STATUS_STALE : v1::STATUS_ACCEPTED));
+    ASSERT_GE(source.calls.size(), 3u);
+    EXPECT_EQ(source.calls[1], "apply returned");
+    EXPECT_EQ(source.calls[2], std::format("kill {}", SIGTERM));
     ExpectNoChildren();
   }
 }
