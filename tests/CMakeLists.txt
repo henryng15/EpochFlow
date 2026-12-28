@@ -7,6 +7,7 @@ set(CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE PRE_TEST)
 
 # Unit tests: no external services. CTest label "unit".
 add_executable(epochflow_unit_tests
+  unit/channel_test.cpp
   unit/dependency_smoke_test.cpp
   unit/faults_test.cpp
   unit/flags_test.cpp
@@ -29,8 +30,13 @@ add_executable(epochflow_unit_tests
 target_include_directories(epochflow_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(epochflow_unit_tests PRIVATE
   EPOCHFLOW_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
-  EPOCHFLOW_TASK_BIN="$<TARGET_FILE:epochflow-task>")
-add_dependencies(epochflow_unit_tests epochflow-task)
+  EPOCHFLOW_TASK_BIN="$<TARGET_FILE:epochflow-task>"
+  EPOCHFLOW_KEEP_DUMPABLE_LIB="$<TARGET_FILE:epochflow_keep_dumpable>")
+# Preloaded into epochflow-task by one test. Not instrumented under TSan.
+add_library(epochflow_keep_dumpable MODULE support/keep_dumpable.cpp)
+target_compile_options(epochflow_keep_dumpable PRIVATE -fno-sanitize=all)
+target_link_libraries(epochflow_keep_dumpable PRIVATE ${CMAKE_DL_LIBS})
+add_dependencies(epochflow_unit_tests epochflow-task epochflow_keep_dumpable)
 target_link_libraries(epochflow_unit_tests PRIVATE
   epochflow epochflow_blob epochflow_ipc gRPC::grpc++ protobuf::libprotobuf PkgConfig::PQXX GTest::gtest_main)
 gtest_discover_tests(epochflow_unit_tests PROPERTIES LABELS unit)
@@ -40,6 +46,11 @@ add_test(NAME unit.task_links_no_grpc
   COMMAND sh -c "libs=$(ldd \"$1\") && ! echo \"$libs\" | grep -E 'libgrpc|libgpr'" sh
           $<TARGET_FILE:epochflow-task>)
 set_tests_properties(unit.task_links_no_grpc PROPERTIES LABELS unit)
+# Nor contain gRPC code linked statically. The main symbol shows nm saw symbols.
+add_test(NAME unit.task_has_no_grpc_symbols
+  COMMAND sh -c "syms=$(nm -C \"$1\") && echo \"$syms\" | grep -q ' T main$' && ! echo \"$syms\" | grep -i grpc" sh
+          $<TARGET_FILE:epochflow-task>)
+set_tests_properties(unit.task_has_no_grpc_symbols PROPERTIES LABELS unit)
 
 # Integration tests: need PostgreSQL via EPOCHFLOW_DSN, skipped otherwise.
 # CTest label "db".

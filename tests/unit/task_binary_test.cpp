@@ -25,6 +25,8 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
+#include <fstream>
+#include <iostream>
 #include <memory>
 #include <string>
 #include <system_error>
@@ -40,7 +42,7 @@ using std::chrono::milliseconds;
 // A spawned task, killed and reaped when it goes out of scope.
 class Task {
  public:
-  explicit Task(pid_t claimed_parent = ::getpid()) {
+  explicit Task(pid_t claimed_parent = ::getpid(), const char* preload = nullptr) {
     int fds[2];
     EXPECT_EQ(::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, fds), 0);
     fd_ = fds[0];
@@ -50,7 +52,12 @@ class Task {
     std::string binary = EPOCHFLOW_TASK_BIN;
     std::string parent = std::format("--parent-pid={}", claimed_parent);
     char* argv[] = {binary.data(), parent.data(), nullptr};
-    EXPECT_EQ(::posix_spawn(&pid_, binary.c_str(), &actions, nullptr, argv, environ), 0);
+    std::vector<char*> env;
+    for (char** var = environ; *var != nullptr; ++var) env.push_back(*var);
+    std::string load = preload == nullptr ? "" : std::format("LD_PRELOAD={}", preload);
+    if (preload != nullptr) env.push_back(load.data());
+    env.push_back(nullptr);
+    EXPECT_EQ(::posix_spawn(&pid_, binary.c_str(), &actions, nullptr, argv, env.data()), 0);
     posix_spawn_file_actions_destroy(&actions);
     ::close(fds[1]);
     channel_ = std::make_unique<ipc::Channel>(fd_);
@@ -145,10 +152,25 @@ TEST(TaskBinary, SendsNothingBeforeTaskStart) {
   if (::geteuid() != 0) {  // not dumpable: its /proc files are root's
     EXPECT_LT(::open(std::format("/proc/{}/environ", task.pid()).c_str(), O_RDONLY), 0);
     EXPECT_EQ(errno, EACCES);
+  } else {
+    std::cout << "skipping the non-dumpable check: running as root, which can read any /proc\n";
   }
   // A supervisor that only wanted the version check just closes the socket.
   task.Close();
   EXPECT_EQ(task.Wait(), 0);
+}
+
+TEST(TaskBinary, ChannelIsCloseOnExecWhileRunning) {
+  // The shim keeps the task dumpable, so its /proc files stay readable.
+  Task task(::getpid(), EPOCHFLOW_KEEP_DUMPABLE_LIB);
+  ASSERT_TRUE(task.Receive().has_hello());
+  std::ifstream info(std::format("/proc/{}/fdinfo/3", task.pid()));
+  std::string key;
+  std::string value;
+  while (info >> key >> value && key != "flags:") {
+  }
+  ASSERT_EQ(key, "flags:");
+  EXPECT_NE(std::stoul(value, nullptr, 8) & O_CLOEXEC, 0u);
 }
 
 TEST(TaskBinary, EchoMatchesThreadMode) {
