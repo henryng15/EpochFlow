@@ -268,6 +268,7 @@ struct Proxied : WorkSource {
   std::vector<std::string> calls;
   bool ledger_throws = false;
   int confirm_failures = 0;  // confirmations that throw, from now on
+  bool confirm_throws_int = false;  // not a std::exception
   std::optional<CheckpointStatus> commit_status;  // else the store's answer
   std::vector<std::int64_t> commits;              // step of every commit
   std::vector<CheckpointRef> refs;                // added to each acquired job
@@ -313,6 +314,7 @@ struct Proxied : WorkSource {
   CommitStatus ConfirmExternal(const std::string& op, const std::string& request,
                                const std::string& confirmation) override {
     calls.push_back("confirm op=" + op);
+    if (confirm_throws_int) throw 1;
     if (confirm_failures > 0) {
       --confirm_failures;
       throw std::runtime_error("confirmation lost");
@@ -1070,6 +1072,29 @@ TEST(Supervisor, ConfirmWithoutStartIsViolation) {
             "started");
   EXPECT_TRUE(source.calls.empty());
   ExpectNoChildren();
+}
+
+TEST(Supervisor, NonStandardExceptionWithOpenIntentIsUnknown) {
+  Fixture fixture;
+  for (const bool from_source : {false, true}) {
+    SCOPED_TRACE(from_source ? "the confirmation throws" : "the log throws");
+    Proxied source;
+    source.confirm_throws_int = from_source;
+    const Assignment a = source.Submit("x");
+    SupervisorOptions options =
+        Options(fixture.Mode(from_source ? "begin-confirm-die" : "begin-then-die"));
+    if (from_source) {
+      HoldUntilTaskExits(options);
+    } else {
+      options.log = [](std::string_view line) {
+        if (line.find("operation started") != std::string_view::npos) throw 1;
+      };
+    }
+    HandlerResult result;
+    ASSERT_NO_THROW(result = RunWith(source, a, options));
+    EXPECT_TRUE(std::holds_alternative<JobUnknown>(result)) << Succeeded(result);
+    ExpectNoChildren();
+  }
 }
 
 TEST(Supervisor, ExceptionWithOpenIntentIsUnknown) {

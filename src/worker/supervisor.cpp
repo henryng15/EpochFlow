@@ -205,13 +205,16 @@ class Supervisor::Session {
       Reap();
       RetryConfirms();
       return Classify();
-    } catch (const std::exception& e) {
+    } catch (...) {
       // An open intent must not become the retryable failure that InvokeHandler
       // would make of this (I17). The group goes first (I14).
       Reap();
       RetryConfirms();
       if (!IntentOpen() || lease_lost_.stop_requested()) throw;
-      return OpenIntentUnknown(e.what());
+      SafeLog("task pid={}: the supervisor failed with an external intent open", logged_pid_);
+      // Built beforehand: nothing here may throw, or the attempt would be
+      // retried.
+      return JobUnknown{std::move(failed_with_intent_)};
     }
   }
 
@@ -538,6 +541,8 @@ class Supervisor::Session {
           }
         } catch (const std::exception& e) {
           SafeLog("task pid={}: confirmation retry failed: {}", logged_pid_, e.what());
+        } catch (...) {
+          SafeLog("task pid={}: confirmation retry failed", logged_pid_);
         }
       }
     }
@@ -718,6 +723,8 @@ class Supervisor::Session {
     std::optional<std::string> confirmation;  // sent, and not yet answered
   };
   std::map<std::pair<std::string, std::string>, Intent> intents_;
+  std::string failed_with_intent_ =
+      "external operation started and not confirmed: the supervisor failed";
   std::optional<v1::TaskResult> result_;
   std::string fault_;      // worker-local: the task never got to run
   std::string violation_;  // the task broke the protocol
