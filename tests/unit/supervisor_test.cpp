@@ -1404,12 +1404,20 @@ struct LosingSource : WorkSource {
   milliseconds lease{900};
   StoreWorkSource inner{store, lease};
   std::atomic<bool> refuse{false};  // Renew answers stale from now on
-  bool drop_renewals = false;  // every Renew waits out its deadline and throws
+  // After one slow renewal, every Renew waits out its deadline and throws.
+  bool drop_renewals = false;
+  std::atomic<int> renewals{0};
   std::atomic<int> reports{0};
 
   std::optional<Assignment> Acquire(const WorkerId& w) override { return inner.Acquire(w); }
   CommitStatus Renew(JobId id, Generation g) override {
     if (drop_renewals) {
+      if (renewals++ == 0) {
+        // Recorded now, answered as late as the clamped deadline allows.
+        const CommitStatus status = inner.Renew(id, g);
+        std::this_thread::sleep_for(lease / 3 - milliseconds{20});
+        return status;
+      }
       std::this_thread::sleep_for(lease / 3);  // the clamped deadline
       throw std::runtime_error("renewal dropped");
     }
@@ -1534,7 +1542,10 @@ TEST(Supervisor, GroupDeadBeforeReassignmentPlusGrace) {
   EXPECT_TRUE(worker.RunOnce());
   ASSERT_TRUE(WaitUntil([&] { return source.store.Get(1)->state == JobState::kPending; }));
   coordinator.join();
-  EXPECT_LE(dead - reassigned, options.kill_grace + milliseconds{200});
+  EXPECT_EQ(source.renewals, 2);
+  EXPECT_LE(dead - reassigned, options.kill_grace + milliseconds{100});
+  // The loss was seen late: nearly the whole grace ran after the reclaim.
+  EXPECT_GE(dead - reassigned, options.kill_grace - milliseconds{100});
   EXPECT_EQ(source.reports, 0);
   ExpectNoChildren();
 }
