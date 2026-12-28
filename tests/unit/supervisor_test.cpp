@@ -6,6 +6,7 @@
 #include "support/manual_clock.h"
 #include "support/temp_dir.h"
 #include "support/wait.h"
+#include "worker/external_provider.h"
 #include "worker/supervisor.h"
 #include "worker/tasks.h"
 
@@ -263,6 +264,7 @@ struct Proxied : WorkSource {
   StoreWorkSource inner{store, std::chrono::seconds{10}};
   std::vector<std::string> calls;
   bool ledger_throws = false;
+  int confirm_failures = 0;  // confirmations that throw, from now on
 
   Assignment Submit(const std::string& payload) {
     store.Submit({payload, 3});
@@ -299,6 +301,10 @@ struct Proxied : WorkSource {
   CommitStatus ConfirmExternal(const std::string& op, const std::string& request,
                                const std::string& confirmation) override {
     calls.push_back("confirm op=" + op);
+    if (confirm_failures > 0) {
+      --confirm_failures;
+      throw std::runtime_error("confirmation lost");
+    }
     return inner.ConfirmExternal(op, request, confirmation);
   }
   CheckpointStatus CommitCheckpoint(JobId id, Generation g, std::int64_t step,
@@ -774,6 +780,228 @@ TEST(Supervisor, SigtermIgnoringTaskIsKilledAfterGrace) {
   EXPECT_GE(api.killed[1] - api.killed[0], options.kill_grace);
   EXPECT_EQ(api.calls.back(), std::format("reaped {}", task));
   EXPECT_TRUE(Gone(task));
+  ExpectNoChildren();
+}
+
+// --- external operations -----------------------------------------------------
+
+std::size_t Lines(const std::filesystem::path& file) {
+  std::ifstream in(file);
+  std::size_t count = 0;
+  for (std::string line; std::getline(in, line);) ++count;
+  return count;
+}
+
+constexpr const char* kExternal = "task=external;account=a;amount_cents=5";
+
+// The kind of outcome, and for success its text without the confirmation.
+std::string Kind(const HandlerResult& result) {
+  if (const auto* ok = std::get_if<JobSucceeded>(&result)) {
+    return ok->result.ends_with(";reused=true") ? "success reused" : "success";
+  }
+  if (const auto* failed = std::get_if<JobFailed>(&result)) {
+    return std::string("failed: ") + failed->reason + (failed->retryable ? " (retry)" : "");
+  }
+  return "unknown";
+}
+
+TEST(Supervisor, ExternalMatchesThreadHandler) {
+  TempDir dir;
+  struct Case {
+    const char* name;
+    std::function<void(Proxied&, Assignment&)> setup;
+    std::size_t charges;
+  };
+  // Leaves an intent of an earlier attempt, and takes the next one.
+  const auto begin = [](Proxied& source, Assignment& a) {
+    ASSERT_EQ(source.inner
+                  .BeginExternal(a.job_id, a.generation, "job-1", "account=a;amount_cents=5")
+                  .state,
+              ExternalState::kStart);
+    source.Fail(a.job_id, a.generation, "died", true);
+    a = source.Take();
+  };
+  const std::vector<Case> cases = {
+      {"confirmed", [](Proxied&, Assignment&) {}, 1},
+      {"reused",
+       [&](Proxied& source, Assignment& a) {
+         begin(source, a);
+         source.inner.ConfirmExternal("job-1", "account=a;amount_cents=5", "earlier");
+       },
+       0},
+      {"in doubt", begin, 0},
+      {"reconciled as failed",
+       [](Proxied& source, Assignment& a) {
+         source.inner.BeginExternal(a.job_id, a.generation, "job-1", "account=a;amount_cents=5");
+         source.MarkUnknown(a.job_id, a.generation, "?");
+         ASSERT_EQ(source.store.ReconcileExternal(a.job_id, "job-1", JobState::kFailed, "none"),
+                   CommitStatus::kAccepted);
+         source.store.Submit({kExternal + std::string(";op=job-1"), 3});
+         a = source.Take();
+       },
+       0},
+      {"lost confirmation", [](Proxied& source, Assignment&) { source.confirm_failures = 1000; },
+       1},
+  };
+  int n = 0;
+  for (const Case& c : cases) {
+    SCOPED_TRACE(c.name);
+    const auto thread_log = dir.path() / std::format("thread-{}", ++n);
+    const auto process_log = dir.path() / std::format("process-{}", n);
+
+    Proxied thread_source;
+    Assignment thread_job = thread_source.Submit(kExternal);
+    c.setup(thread_source, thread_job);
+    FileProvider provider(thread_log);
+    TaskOptions task_options;
+    task_options.provider = &provider;
+    const HandlerResult thread = InvokeHandler(MakeTaskHandler(thread_source, task_options),
+                                               thread_job, std::stop_token{});
+
+    Proxied source;
+    Assignment job = source.Submit(kExternal);
+    c.setup(source, job);
+    SupervisorOptions options = Options();
+    options.provider_log = process_log;
+    const HandlerResult process = RunWith(source, job, options);
+
+    // A lost confirmation's text names the transport error, which differs.
+    if (std::string(c.name) == "lost confirmation") {
+      EXPECT_EQ(Kind(thread), "unknown");
+    }
+    EXPECT_EQ(Kind(process), Kind(thread)) << Succeeded(process);
+    EXPECT_EQ(Lines(thread_log), c.charges);
+    EXPECT_EQ(Lines(process_log), c.charges);
+    ExpectNoChildren();
+  }
+}
+
+// The fixture ends right after START: whether it charged cannot be known.
+TEST(Supervisor, CrashWithOpenIntentIsUnknown) {
+  Fixture fixture;
+  Proxied source;
+  const Assignment a = source.Submit("x");
+  const HandlerResult result = RunWith(source, a, Options(fixture.Mode("begin-then-die")));
+  EXPECT_EQ(Succeeded(result),
+            "unknown: external operation started and not confirmed: task exited with status 3 "
+            "without a result");
+  ExpectNoChildren();
+}
+
+TEST(Supervisor, FailedResultWithOpenIntentIsUnknown) {
+  Fixture fixture;
+  for (const char* mode : {"begin-failed-result", "begin-success-result"}) {
+    SCOPED_TRACE(mode);
+    Proxied source;
+    const Assignment a = source.Submit("x");
+    const HandlerResult result = RunWith(source, a, Options(fixture.Mode(mode)));
+    EXPECT_TRUE(std::holds_alternative<JobUnknown>(result)) << Succeeded(result);
+  }
+}
+
+// Records the group signals among the source's calls, in order.
+struct OrderedApi : ProcessApi {
+  std::vector<std::string>* calls = nullptr;
+  int Kill(pid_t pid, int signal) override {
+    calls->push_back(std::format("kill {}", signal));
+    return ProcessApi::Kill(pid, signal);
+  }
+};
+
+// Holds the supervisor once it answered START, so that the task is dead, with
+// its next frames buffered, before they are read.
+void PauseAfterStart(SupervisorOptions& options) {
+  options.log = [](std::string_view line) {
+    if (line.find("operation started") != std::string_view::npos) {
+      std::this_thread::sleep_for(milliseconds{300});
+    }
+  };
+}
+
+TEST(Supervisor, BufferedConfirmClosesIntent) {
+  Fixture fixture;
+  Proxied source;
+  const Assignment a = source.Submit("x");
+  OrderedApi api;
+  api.calls = &source.calls;
+  SupervisorOptions options = Options(fixture.Mode("begin-confirm-die"));
+  PauseAfterStart(options);
+  Supervisor supervisor(options, source, api);
+  supervisor.SelfCheck();
+  source.calls.clear();
+  const HandlerResult result = supervisor.Run(a, std::stop_token{});
+
+  EXPECT_EQ(Succeeded(result), "failed: task exited with status 3 without a result");
+  EXPECT_TRUE(std::get<JobFailed>(result).retryable);
+  ASSERT_GE(source.calls.size(), 3u);
+  EXPECT_EQ(source.calls[0], "begin job=1 generation=1 op=op");
+  EXPECT_EQ(source.calls[1], std::format("kill {}", SIGKILL));  // the group first
+  EXPECT_EQ(source.calls[2], "confirm op=op");
+  ASSERT_EQ(source.Fail(a.job_id, a.generation, "x", true), CommitStatus::kAccepted);
+  const Assignment next = source.Take();
+  const ExternalBegin begin =
+      source.inner.BeginExternal(next.job_id, next.generation, "op", "request");
+  EXPECT_EQ(begin.state, ExternalState::kConfirmed);
+  EXPECT_EQ(begin.result, "confirmation");
+}
+
+TEST(Supervisor, RetriesFailedBufferedConfirm) {
+  Fixture fixture;
+  Proxied source;
+  source.confirm_failures = 1;
+  const Assignment a = source.Submit("x");
+  SupervisorOptions options = Options(fixture.Mode("begin-confirm-die"));
+  PauseAfterStart(options);
+  const HandlerResult result = RunWith(source, a, options);
+  EXPECT_EQ(Succeeded(result), "failed: task exited with status 3 without a result");
+  EXPECT_EQ(std::ranges::count(source.calls, "confirm op=op"), 2);
+}
+
+TEST(Supervisor, BufferedBeginIsNotForwarded) {
+  Fixture fixture;
+  Proxied source;
+  const Assignment a = source.Submit("x");
+  SupervisorOptions options = Options(fixture.Mode("begin-then-begin"));
+  PauseAfterStart(options);
+  const HandlerResult result = RunWith(source, a, options);
+  EXPECT_TRUE(std::holds_alternative<JobUnknown>(result)) << Succeeded(result);
+  EXPECT_EQ(source.calls, (std::vector<std::string>{"begin job=1 generation=1 op=op"}));
+}
+
+TEST(Supervisor, HalfWrittenConfirmIsUnknown) {
+  Fixture fixture;
+  Proxied source;
+  const Assignment a = source.Submit("x");
+  const HandlerResult result = RunWith(source, a, Options(fixture.Mode("begin-half-confirm")));
+  EXPECT_TRUE(std::holds_alternative<JobUnknown>(result)) << Succeeded(result);
+  EXPECT_EQ(std::ranges::count(source.calls, "confirm op=op"), 0);
+}
+
+TEST(Supervisor, ConfirmWithoutStartIsViolation) {
+  Fixture fixture;
+  Proxied source;
+  const Assignment a = source.Submit("x");
+  const HandlerResult result = RunWith(source, a, Options(fixture.Mode("confirm-without-start")));
+  EXPECT_EQ(Succeeded(result),
+            "failed: task protocol violation: a confirmation of an operation that was not "
+            "started");
+  EXPECT_TRUE(source.calls.empty());
+  ExpectNoChildren();
+}
+
+TEST(Supervisor, ExceptionWithOpenIntentIsUnknown) {
+  Fixture fixture;
+  Proxied source;
+  const Assignment a = source.Submit("x");
+  SupervisorOptions options = Options(fixture.Mode("begin-then-die"));
+  options.log = [](std::string_view line) {
+    if (line.find("operation started") != std::string_view::npos) {
+      throw std::runtime_error("injected");
+    }
+  };
+  HandlerResult result;
+  ASSERT_NO_THROW(result = RunWith(source, a, options));
+  EXPECT_TRUE(std::holds_alternative<JobUnknown>(result)) << Succeeded(result);
   ExpectNoChildren();
 }
 

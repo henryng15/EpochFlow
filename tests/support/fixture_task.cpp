@@ -55,6 +55,56 @@ void Sleep() {
   while (true) ::pause();
 }
 
+v1::ChildMessage Begin(const std::string& operation) {
+  v1::ChildMessage message;
+  message.mutable_begin_external()->set_operation_id(operation);
+  message.mutable_begin_external()->set_request("request");
+  return message;
+}
+
+v1::ChildMessage Confirm(const std::string& operation) {
+  v1::ChildMessage message;
+  auto& body = *message.mutable_confirm_external();
+  body.set_operation_id(operation);
+  body.set_request("request");
+  body.set_confirmation("confirmation");
+  return message;
+}
+
+// A task that starts an external operation and then ends badly, by `mode`.
+int External(epochflow::ipc::Channel& channel, const std::string& mode) {
+  v1::SupervisorMessage answer;
+  if (mode == "confirm-without-start") {
+    channel.Send(Confirm("op"));
+    channel.Receive(answer);
+    Sleep();
+  }
+  channel.Send(Begin("op"));
+  channel.Receive(answer);
+  if (mode == "begin-then-die") return 3;
+  if (mode == "begin-confirm-die") {
+    channel.Send(Confirm("op"));
+    return 3;
+  }
+  if (mode == "begin-half-confirm") {
+    const std::string frame = epochflow::ipc::EncodeFrame(Confirm("op"));
+    if (::send(3, frame.data(), frame.size() / 2, MSG_NOSIGNAL) < 0) return 1;
+    return 3;
+  }
+  if (mode == "begin-then-begin") {
+    channel.Send(Begin("second"));
+    return 3;
+  }
+  v1::ChildMessage reply;
+  if (mode == "begin-failed-result") {
+    reply.mutable_result()->mutable_failed()->set_reason("gave up");
+  } else {
+    reply.mutable_result()->set_succeeded("done");
+  }
+  channel.Send(reply);
+  return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -83,6 +133,8 @@ int main(int argc, char** argv) {
   } catch (const epochflow::ipc::ChannelClosed&) {
     return 0;
   }
+
+  if (mode.starts_with("begin-") || mode == "confirm-without-start") return External(channel, mode);
 
   v1::ChildMessage reply;
   std::string result = state;

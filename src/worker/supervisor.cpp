@@ -17,6 +17,7 @@
 #include <cerrno>
 #include <chrono>
 #include <format>
+#include <map>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -75,6 +76,20 @@ v1::SupervisorMessage TaskStartFor(const Assignment& a, const SupervisorOptions&
   config.set_fault_skip(0);
   config.set_fault_count(0);
   return message;
+}
+
+v1::ExternalState ToProto(ExternalState state) {
+  switch (state) {
+    case ExternalState::kStart:
+      return v1::EXTERNAL_STATE_START;
+    case ExternalState::kInDoubt:
+      return v1::EXTERNAL_STATE_IN_DOUBT;
+    case ExternalState::kConfirmed:
+      return v1::EXTERNAL_STATE_CONFIRMED;
+    case ExternalState::kFailed:
+      return v1::EXTERNAL_STATE_FAILED;
+  }
+  return v1::EXTERNAL_STATE_UNSPECIFIED;
 }
 
 v1::Status ToProto(CommitStatus status) {
@@ -136,7 +151,7 @@ class Supervisor::Session {
   std::string Spawn() {
     const SpawnedTask task = SpawnTask(api_, options_.task_binary);
     if (!task.error.empty()) return task.error;
-    pid_ = task.pid;
+    pid_ = logged_pid_ = task.pid;
     fd_ = task.channel;
     pidfd_ = api_.PidfdOpen(pid_);
     if (pidfd_ < 0) return Errno("pidfd_open");
@@ -164,10 +179,20 @@ class Supervisor::Session {
       const std::uint64_t one = 1;
       [[maybe_unused]] const ssize_t n = ::write(wake_, &one, sizeof(one));
     });
-    Watch();
-    KillAndDrain();
-    Reap();
-    return Classify();
+    try {
+      Watch();
+      KillAndDrain();
+      Reap();
+      RetryConfirms();
+      return Classify();
+    } catch (const std::exception& e) {
+      // An open intent must not become the retryable failure that InvokeHandler
+      // would make of this (I17). The group goes first (I14).
+      Reap();
+      RetryConfirms();
+      if (!IntentOpen() || lease_lost_.stop_requested()) throw;
+      return OpenIntentUnknown(e.what());
+    }
   }
 
  private:
@@ -212,6 +237,9 @@ class Supervisor::Session {
         [[maybe_unused]] const ssize_t n = ::read(wake_, &count, sizeof(count));
         continue;  // the cause first
       }
+      // Exited: what it left is read after the group is killed, so that no
+      // descendant can add to it, and as the last words of a dead task.
+      if (fds[1].revents != 0 && state_ != State::kStarting) return;
       if ((fds[0].revents & POLLOUT) != 0) Flush();
       if (!eof_ && (fds[0].revents & (POLLIN | POLLHUP | POLLERR)) != 0) Read();
       // A self-check ends here.
@@ -340,6 +368,15 @@ class Supervisor::Session {
           if (draining_) return;
           ApplyLedger(message.apply_ledger(), *reply.mutable_apply_ledger());
           break;
+        case v1::ChildMessage::kBeginExternal:
+          // From a dead task it would record an intent for a call that never
+          // happened.
+          if (draining_) return;
+          BeginExternal(message.begin_external(), *reply.mutable_begin_external());
+          break;
+        case v1::ChildMessage::kConfirmExternal:
+          if (!ConfirmExternal(message.confirm_external(), reply)) return;
+          break;
         default:
           if (draining_) return;
           reply.set_call_failed("the supervisor does not proxy this call yet");
@@ -352,6 +389,10 @@ class Supervisor::Session {
     outbox_ = ipc::EncodeFrame(reply);
     replying_ = true;
     Flush();
+    // Logged once the reply is on its way: from here the provider may be called.
+    if (reply.has_begin_external() && reply.begin_external().state() == v1::EXTERNAL_STATE_START) {
+      Log(std::format("task pid={}: external operation started", pid_));
+    }
   }
 
   // True, and logged, if a new operation must not be forwarded any more. The
@@ -373,6 +414,74 @@ class Supervisor::Session {
     reply.set_status(ToProto(outcome.status));
     reply.set_entry_id(outcome.result);
     reply.set_deduplicated(outcome.deduplicated);
+  }
+
+  void BeginExternal(const v1::BeginExternal& request, v1::ExternalReply& reply) {
+    if (Refused("BeginExternal")) {
+      reply.set_status(v1::STATUS_STALE);
+      return;
+    }
+    // A call that throws leaves no intent here: the task got no START and
+    // cannot call the provider.
+    const ExternalBegin begin =
+        source_.BeginExternal(assignment_->job_id, assignment_->generation,
+                              request.operation_id(), request.request());
+    reply.set_status(ToProto(begin.status));
+    reply.set_result(begin.result);
+    if (begin.status != CommitStatus::kAccepted) return;
+    reply.set_state(ToProto(begin.state));
+    if (begin.state == ExternalState::kStart) {
+      intents_.try_emplace({request.operation_id(), request.request()});
+    }
+  }
+
+  // False, with a violation, if this attempt never got START for the operation.
+  // Forwarded even after cancellation: it records what already happened.
+  bool ConfirmExternal(const v1::ConfirmExternal& request, v1::SupervisorMessage& reply) {
+    const auto found = intents_.find({request.operation_id(), request.request()});
+    if (found == intents_.end()) {
+      violation_ = "a confirmation of an operation that was not started";
+      return false;
+    }
+    Intent& intent = found->second;
+    // Kept until the store answers: a call that throws is retried after the
+    // task is gone.
+    intent.confirmation = request.confirmation();
+    const CommitStatus status = source_.ConfirmExternal(
+        request.operation_id(), request.request(), request.confirmation());
+    intent.confirmation.reset();
+    if (status == CommitStatus::kAccepted) intent.open = false;
+    reply.mutable_confirm_external()->set_status(ToProto(status));
+    return true;
+  }
+
+  bool IntentOpen() const {
+    return std::ranges::any_of(intents_, [](const auto& entry) { return entry.second.open; });
+  }
+
+  // For an open intent whose confirmation the store never answered: the call
+  // is idempotent and unfenced, so it is tried again before classifying.
+  void RetryConfirms() noexcept {
+    constexpr int kTries = 3;
+    for (auto& [key, intent] : intents_) {
+      for (int attempt = 0; attempt < kTries && intent.open && intent.confirmation; ++attempt) {
+        if (attempt > 0) std::this_thread::sleep_for(milliseconds{50});
+        try {
+          if (source_.ConfirmExternal(key.first, key.second, *intent.confirmation) ==
+              CommitStatus::kAccepted) {
+            intent.open = false;
+          } else {
+            intent.confirmation.reset();  // rejected: asking again changes nothing
+          }
+        } catch (const std::exception& e) {
+          SafeLog("task pid={}: confirmation retry failed: {}", logged_pid_, e.what());
+        }
+      }
+    }
+  }
+
+  static JobUnknown OpenIntentUnknown(const std::string& how) {
+    return {"external operation started and not confirmed: " + how};
   }
 
   // The task sends nothing between a request and its whole reply: anything it
@@ -477,7 +586,23 @@ class Supervisor::Session {
     }
   }
 
+  // With an open intent, every end other than lease loss is UNKNOWN (I17): a
+  // failure would re-run or fail the job, a success would claim an unrecorded
+  // charge (I8).
   HandlerResult Classify() const {
+    HandlerResult ended = Ended();
+    if (!IntentOpen() || lease_lost_.stop_requested() ||
+        std::holds_alternative<JobUnknown>(ended)) {
+      return ended;
+    }
+    if (const auto* failed = std::get_if<JobFailed>(&ended)) {
+      return OpenIntentUnknown(failed->reason);
+    }
+    return OpenIntentUnknown("the task reported success");
+  }
+
+  // How the task ended, open intents aside.
+  HandlerResult Ended() const {
     const char* cause = lease_lost_.stop_requested() ? "lease lost" : "worker shutdown";
     if (result_) return ToHandlerResult(*result_);
     if (cancelled_) return JobFailed{std::format("task cancelled: {}", cause)};
@@ -494,6 +619,7 @@ class Supervisor::Session {
   const int wake_;
 
   pid_t pid_ = -1;  // and process group; -1 once reaped
+  pid_t logged_pid_ = -1;  // the same, kept after reaping
   int pidfd_ = -1;
   int fd_ = -1;
   int status_ = 0;
@@ -509,6 +635,12 @@ class Supervisor::Session {
   bool draining_ = false;
   bool limited_ = false;  // Hello accepted and limits applied
   bool cancelled_ = false;
+  // Operations answered START in this attempt, by (operation id, request).
+  struct Intent {
+    bool open = true;
+    std::optional<std::string> confirmation;  // sent, and not yet answered
+  };
+  std::map<std::pair<std::string, std::string>, Intent> intents_;
   std::optional<v1::TaskResult> result_;
   std::string fault_;      // worker-local: the task never got to run
   std::string violation_;  // the task broke the protocol
