@@ -6,9 +6,9 @@ Defines, before any measured run, how Phase B measures the cost and benefit of
 running tasks in separate processes and checks correctness under faults, fixes
 the acceptance criteria, and fixes the gate that decides the default isolation
 mode. Results will go in `summary.md`; after the first measured run this page
-changes only through a dated amendment at the end. Status: **thresholds
-accepted 2026-12-27**, to be frozen by committing this page before any run.
-Nothing has been measured.
+changes only through a dated amendment at the end. Status: **frozen
+2026-12-28** (thresholds accepted 2026-12-27, committed before any Phase B
+run). Nothing has been measured.
 
 ## Context and terminology
 
