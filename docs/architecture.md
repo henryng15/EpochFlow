@@ -232,6 +232,7 @@ See [invariants.md](invariants.md).
 | `src/rpc/convert.*` | Wire conversion and status mapping |
 | `src/worker/tasks.*`, `src/worker/external_provider.*` | Demonstration tasks and the simulated provider |
 | `src/worker/train.*`, `src/worker/train_checkpoint.*` | `task=train` workload; saving and resuming its checkpoints |
+| `src/worker/faults.*` | `--fault` hooks on effects, checkpoint saves and commits; lost-message faults and `checkpoint-over-charge` stay in `apps/worker_main.cpp` |
 | `src/runner/local_runner.*` | In-process workers and reclaimer |
 | `scripts/check-invariants.sql` | SQL invariant checker |
 | `apps/` | `epochflow-coordinator`, `epochflow-worker`, `epochflowctl` |

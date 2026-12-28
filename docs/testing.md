@@ -113,7 +113,8 @@ lease, workers, and a provider log. Failures come from the worker's `--fault`
 flag, which fires once per process at a precise point (`raise()` on the
 calling thread, so the process stops before running another line), from
 SIGCONT by the harness, from SIGKILL of the coordinator, and from changes to
-the artifact directory. The flags work in every build, so the benchmark drives
+the artifact directory. The hooks on effects, saves and commits are in
+`src/worker/faults.*`. The flags work in every build, so the benchmark drives
 the same faults ([flags](operations.md#configuration)).
 
 | Scenario | Expected outcome |
