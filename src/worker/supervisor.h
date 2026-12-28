@@ -56,7 +56,7 @@ class Supervisor {
 
   // Run before the first acquire. Makes this process the child subreaper with
   // SIGCHLD at its default, then spawns the task binary once and checks its
-  // Hello. Throws std::runtime_error.
+  // Hello. Throws std::runtime_error. Run refuses to spawn until it succeeded.
   void SelfCheck();
 
   // One attempt. A worker-local fault is a retryable JobFailed with
@@ -72,6 +72,7 @@ class Supervisor {
   SupervisorOptions options_;
   ProcessApi& api_;
   std::atomic<bool> shutdown_{false};
+  std::atomic<bool> ready_{false};  // SelfCheck succeeded
   int wake_ = -1;  // eventfd: a cancel cause may have appeared
 };
 

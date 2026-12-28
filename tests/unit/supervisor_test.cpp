@@ -46,6 +46,19 @@ class Fixture {
     }
     return link;
   }
+  // The same path, first answering as a real task so that a self-check passes;
+  // Mode() after it would not replace it.
+  std::filesystem::path Good(const std::string& mode) {
+    const auto link = dir_.path() / mode;
+    std::filesystem::remove(link);
+    std::filesystem::create_symlink(EPOCHFLOW_TASK_BIN, link);
+    return link;
+  }
+  // Replaces it with the misbehaving fixture, as a bad upgrade would.
+  void Replace(const std::string& mode) {
+    std::filesystem::remove(dir_.path() / mode);
+    Mode(mode);
+  }
 
  private:
   TempDir dir_;
@@ -211,6 +224,7 @@ Assignment Job(std::string payload) {
 
 HandlerResult RunOnce(const std::filesystem::path& binary, const Assignment& a) {
   Supervisor supervisor(Options(binary));
+  supervisor.SelfCheck();
   return supervisor.Run(a, std::stop_token{});
 }
 
@@ -263,6 +277,7 @@ TEST(Supervisor, LargeAssignmentDoesNotBlockLoop) {
 
   // A task that never reads it must not keep a cancel from being seen.
   Supervisor supervisor(Options(fixture.Mode("never-read")));
+  supervisor.SelfCheck();
   std::jthread cancel([&supervisor] {
     std::this_thread::sleep_for(milliseconds{200});
     supervisor.ForceShutdown();
@@ -279,6 +294,7 @@ TEST(Supervisor, HangAfterResultIsKilled) {
   SupervisorOptions options = Options(fixture.Mode("hang-after-result"));
   options.kill_grace = milliseconds{200};
   Supervisor supervisor(options);
+  supervisor.SelfCheck();
   const auto start = std::chrono::steady_clock::now();
   const HandlerResult result = supervisor.Run(Job("x"), std::stop_token{});
   EXPECT_GE(std::chrono::steady_clock::now() - start, options.kill_grace);
@@ -292,7 +308,7 @@ bool Gone(pid_t pid) { return ::kill(pid, 0) == -1 && errno == ESRCH; }
 TEST(Supervisor, GrandchildIsKilledAndReaped) {
   Fixture fixture;
   Supervisor supervisor(Options(fixture.Mode("grandchild")));
-  Supervisor(Options()).SelfCheck();  // makes this process the subreaper
+  supervisor.SelfCheck();
   const HandlerResult result = supervisor.Run(Job("x"), std::stop_token{});
   ASSERT_TRUE(std::holds_alternative<JobSucceeded>(result)) << Succeeded(result);
   EXPECT_TRUE(Gone(std::stoi(Succeeded(result))));
@@ -321,7 +337,10 @@ TEST(Supervisor, SignalsGroupBeforeReapingLeader) {
     RecordingApi api;
     SupervisorOptions options = Options(fixture.Mode(mode));
     options.kill_grace = milliseconds{100};
-    Supervisor(options, api).Run(Job("x"), std::stop_token{});
+    Supervisor supervisor(options, api);
+    supervisor.SelfCheck();
+    api.calls.clear();
+    supervisor.Run(Job("x"), std::stop_token{});
     ASSERT_GE(api.calls.size(), 2u);
     // Every signal to the group first, then the one reap, then nothing.
     const std::string& last = api.calls.back();
@@ -342,8 +361,12 @@ TEST(Supervisor, LogsEscapedDescendant) {
   };
   SupervisorOptions options = Options(fixture.Mode("setsid"));
   options.log = [&lines](std::string_view line) { lines.emplace_back(line); };
-  Supervisor(Options()).SelfCheck();
-  const HandlerResult result = Supervisor(options).Run(Job("x"), std::stop_token{});
+  HandlerResult result;
+  {
+    Supervisor supervisor(options);
+    supervisor.SelfCheck();
+    result = supervisor.Run(Job("x"), std::stop_token{});
+  }
   ASSERT_TRUE(std::holds_alternative<JobSucceeded>(result)) << Succeeded(result);
   const pid_t escaped = std::stoi(Succeeded(result));
   EXPECT_FALSE(Gone(escaped));  // detected, not contained
@@ -355,7 +378,11 @@ TEST(Supervisor, LogsEscapedDescendant) {
   ASSERT_EQ(::waitid(P_PID, static_cast<id_t>(escaped), &info, WEXITED | WNOWAIT), 0);
   lines.clear();
   options.task_binary = EPOCHFLOW_TASK_BIN;
-  Supervisor(options).Run(Job("x"), std::stop_token{});
+  {
+    Supervisor supervisor(options);
+    supervisor.SelfCheck();
+    supervisor.Run(Job("x"), std::stop_token{});
+  }
   EXPECT_TRUE(logged(std::format("reaped leftover process pid={}", escaped).c_str()));
   EXPECT_TRUE(Gone(escaped));
   ExpectNoChildren();
@@ -366,15 +393,18 @@ struct StuckApi : ProcessApi {
   bool member = false;  // else the leader
   int waits = 0;
   bool blocking = false;
+  bool armed = false;  // after the self-check
   void Count(int options) {
     ++waits;
     blocking = blocking || (options & WNOHANG) == 0;
   }
   pid_t Wait4(pid_t pid, int* status, int options) override {
+    if (!armed) return ProcessApi::Wait4(pid, status, options);
     Count(options);
     return member ? ProcessApi::Wait4(pid, status, options) : 0;
   }
   int WaitId(idtype_t type, id_t id, siginfo_t* info, int options) override {
+    if (!armed) return ProcessApi::WaitId(type, id, info, options);
     Count(options);
     if (!member || type != P_PGID) return ProcessApi::WaitId(type, id, info, options);
     info->si_pid = 0;
@@ -396,7 +426,10 @@ TEST(Supervisor, ReapDeadlineExitsWorker) {
           api.member = member;
           SupervisorOptions options = Options();
           options.reap_timeout = milliseconds{200};
-          Supervisor(options, api).Run(Job("x"), std::stop_token{});
+          Supervisor supervisor(options, api);
+          supervisor.SelfCheck();
+          api.armed = true;
+          supervisor.Run(Job("x"), std::stop_token{});
         },
         ::testing::ExitedWithCode(42), "");
   }
@@ -431,6 +464,7 @@ TEST(Supervisor, ExceptionInSupervisorStillReapsBeforeReturn) {
     throw std::runtime_error("injected");
   };
   Supervisor supervisor(options);
+  supervisor.SelfCheck();
   EXPECT_THROW(supervisor.Run(Job("x"), std::stop_token{}), std::runtime_error);
   ASSERT_GT(task, 0);
   EXPECT_TRUE(Gone(task));
@@ -441,34 +475,41 @@ TEST(Supervisor, WorkerFaultsAreOneRetryableFailure) {
   Fixture fixture;
   struct Case {
     const char* name;
-    std::filesystem::path binary;
-    const char* call = "";
+    const char* cause;      // expected in the reason
+    const char* mode = "";  // fixture behaviour after the self-check
+    const char* call = "";  // system call that fails after it
     int error = EPERM;
   };
-  const std::filesystem::path task = EPOCHFLOW_TASK_BIN;
   const std::vector<Case> cases = {
-      {"missing binary", "/nonexistent/epochflow-task"},
-      {"EMFILE", task, "socketpair", EMFILE},
-      {"EAGAIN", task, "spawn", EAGAIN},
-      {"pidfd_open", task, "pidfd_open"},
-      {"exit before Hello", fixture.Mode("no-hello-exit")},
-      {"no Hello in time", fixture.Mode("no-hello-hang")},
-      {"bad Hello", fixture.Mode("bad-hello")},
-      {"wrong version", fixture.Mode("wrong-version")},
-      {"prlimit", task, "prlimit"},
+      {"missing binary", "posix_spawn"},
+      {"EMFILE", "socketpair", "", "socketpair", EMFILE},
+      {"EAGAIN", "posix_spawn", "", "spawn", EAGAIN},
+      {"pidfd_open", "pidfd_open", "", "pidfd_open"},
+      {"exit before Hello", "before Hello", "no-hello-exit"},
+      {"no Hello in time", "no Hello in time", "no-hello-hang"},
+      {"bad Hello", "first message is not Hello", "bad-hello"},
+      {"wrong version", "protocol version 2", "wrong-version"},
+      {"prlimit", "prlimit", "", "prlimit"},
   };
   for (const Case& c : cases) {
     SCOPED_TRACE(c.name);
     FailingApi api;
-    api.fail = c.call;
     api.error = c.error;
-    SupervisorOptions options = Options(c.binary);
+    const std::string mode = c.mode;
+    SupervisorOptions options = Options(fixture.Good(mode.empty() ? c.name : mode));
     options.handshake_timeout = milliseconds{500};
     options.artifact_failure_backoff = milliseconds{1234};
-    const HandlerResult result = Supervisor(options, api).Run(Job("x"), std::stop_token{});
+    Supervisor supervisor(options, api);
+    supervisor.SelfCheck();
+    // Only now does it break.
+    api.fail = c.call;
+    if (!mode.empty()) fixture.Replace(mode);
+    if (std::string(c.name) == "missing binary") std::filesystem::remove(options.task_binary);
+    const HandlerResult result = supervisor.Run(Job("x"), std::stop_token{});
     const auto* failed = std::get_if<JobFailed>(&result);
     ASSERT_NE(failed, nullptr) << Succeeded(result);
     EXPECT_TRUE(failed->reason.starts_with("worker-local fault: ")) << failed->reason;
+    EXPECT_NE(failed->reason.find(c.cause), std::string::npos) << failed->reason;
     EXPECT_TRUE(failed->retryable);
     EXPECT_TRUE(failed->exit_worker);
     EXPECT_EQ(failed->backoff, milliseconds{1234});
@@ -481,7 +522,9 @@ TEST(Supervisor, CancelDuringHandshakeIsNotAFault) {
   Fixture fixture;
   for (const bool shutdown : {false, true}) {
     SCOPED_TRACE(shutdown ? "shutdown" : "lease lost");
-    Supervisor supervisor(Options(fixture.Mode("no-hello-hang")));
+    Supervisor supervisor(Options(fixture.Good("no-hello-hang")));
+    supervisor.SelfCheck();
+    fixture.Replace("no-hello-hang");
     std::stop_source lease;
     std::jthread cancel([&] {
       std::this_thread::sleep_for(milliseconds{100});
@@ -498,6 +541,38 @@ TEST(Supervisor, CancelDuringHandshakeIsNotAFault) {
                                           : "failed: task cancelled: lease lost");
     EXPECT_FALSE(std::get<JobFailed>(result).exit_worker);
     ExpectNoChildren();
+  }
+}
+
+struct CountingApi : ProcessApi {
+  int spawns = 0;
+  int Spawn(pid_t* pid, const char* path, const posix_spawn_file_actions_t* actions,
+            const posix_spawnattr_t* attributes, char* const argv[]) override {
+    ++spawns;
+    return ProcessApi::Spawn(pid, path, actions, attributes, argv);
+  }
+};
+
+// Without it this process is not the subreaper, and reaping could not keep I14.
+TEST(Supervisor, RunRequiresSelfCheck) {
+  CountingApi api;
+  const auto refused = [&] {
+    Supervisor supervisor(Options(), api);
+    const HandlerResult result = supervisor.Run(Job("x"), std::stop_token{});
+    const auto* failed = std::get_if<JobFailed>(&result);
+    return failed != nullptr && failed->exit_worker &&
+           failed->reason == "worker-local fault: the self-check has not succeeded";
+  };
+  EXPECT_TRUE(refused());
+  EXPECT_EQ(api.spawns, 0);
+  // A failed self-check does not count.
+  FailingApi broken;
+  broken.fail = "prlimit";
+  {
+    Supervisor failing(Options(), broken);
+    EXPECT_THROW(failing.SelfCheck(), std::runtime_error);
+    const HandlerResult result = failing.Run(Job("x"), std::stop_token{});
+    EXPECT_TRUE(std::get<JobFailed>(result).exit_worker);
   }
 }
 
