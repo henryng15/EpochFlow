@@ -8,6 +8,8 @@
 #include <signal.h>
 #include <sys/eventfd.h>
 #include <sys/socket.h>
+#include <sys/wait.h>
+#include <string.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -19,7 +21,6 @@
 #include <stdexcept>
 #include <string>
 #include <system_error>
-#include <thread>
 #include <utility>
 
 namespace epochflow {
@@ -40,13 +41,71 @@ int Remaining(Steady::time_point deadline) {
   return static_cast<int>(std::max(milliseconds{0}, left).count());
 }
 
+// The settings of one assignment, every field set: proto3 zeros are used as
+// given.
+v1::SupervisorMessage TaskStartFor(const Assignment& a, const SupervisorOptions& options) {
+  v1::SupervisorMessage message;
+  auto& start = *message.mutable_start();
+  start.set_job_id(a.job_id);
+  start.set_generation(a.generation);
+  start.set_attempt(a.attempt);
+  start.set_lease_ms(a.lease.count());
+  start.set_payload(a.payload);
+  for (const CheckpointRef& ref : a.checkpoints) {
+    auto& out = *start.add_checkpoints();
+    out.set_step(ref.step);
+    out.set_generation(ref.generation);
+    out.set_digest(std::string(ref.digest.begin(), ref.digest.end()));
+    out.set_size_bytes(ref.size_bytes);
+  }
+  auto& config = *start.mutable_config();
+  config.set_work_ms(options.work.count());
+  config.set_work_after_effect_ms(options.work_after_effect.count());
+  config.set_provider_log(options.provider_log);
+  config.set_blob_dir(options.blob_dir);
+  config.set_blob_reserve_bytes(options.blob_reserve_bytes);
+  config.set_worker_id(options.worker_id);
+  config.set_load_failure_backoff_ms(options.artifact_failure_backoff.count());
+  config.set_log_steps(options.log_steps);
+  config.set_commit_attempts(options.commit_attempts);
+  config.set_commit_backoff_ms(options.commit_backoff.count());
+  // Fault injection inside the task is not wired up yet.
+  config.set_fault("");
+  config.set_fault_skip(0);
+  config.set_fault_count(0);
+  return message;
+}
+
+HandlerResult ToHandlerResult(const v1::TaskResult& result) {
+  switch (result.outcome_case()) {
+    case v1::TaskResult::kSucceeded:
+      return JobSucceeded{result.succeeded()};
+    case v1::TaskResult::kFailed:
+      return JobFailed{result.failed().reason(), result.failed().retryable(),
+                       milliseconds{result.failed().backoff_ms()}};
+    default:
+      return JobUnknown{result.unknown()};
+  }
+}
+
+std::string DescribeExit(int status) {
+  if (WIFSIGNALED(status)) {
+    const int signal = WTERMSIG(status);
+    const char* name = ::sigabbrev_np(signal);
+    return std::format("task killed by signal {} (SIG{})", signal, name ? name : "?");
+  }
+  return std::format("task exited with status {} without a result", WEXITSTATUS(status));
+}
+
 }  // namespace
 
-// One spawned task, from the spawn until its process is reaped.
+// One spawned task, from the spawn until its process group is gone. Used by one
+// thread.
 class Supervisor::Session {
  public:
   explicit Session(Supervisor& owner)
-      : options_(owner.options_), api_(owner.api_) {}
+      : options_(owner.options_), api_(owner.api_), shutdown_(owner.shutdown_),
+        wake_(owner.wake_) {}
   // Kills and reaps whatever is left, on every path out (I14).
   ~Session() { Reap(); }
   Session(const Session&) = delete;
@@ -62,73 +121,265 @@ class Supervisor::Session {
     return {};
   }
 
-  // Waits for a valid Hello and applies the task's limits. Empty, or why the
+  // The self-check: a valid Hello and the limits applied, then the channel is
+  // closed, which a task without TaskStart takes as its end. Empty, or why the
   // task must not be given work.
-  std::string Handshake() {
-    const auto deadline = Steady::now() + options_.handshake_timeout;
-    std::array<char, 4096> chunk;
-    try {
-      while (true) {
-        if (const auto body = decoder_.Next()) {
-          v1::ChildMessage message;
-          ipc::ParseFrame(*body, message);
-          if (!message.has_hello()) return "the task's first message is not Hello";
-          const auto version = message.hello().protocol_version();
-          if (version != ipc::kTaskProtocolVersion) {
-            return std::format("the task speaks protocol version {}, not {}", version,
-                               ipc::kTaskProtocolVersion);
-          }
-          break;
-        }
-        pollfd ready{fd_, POLLIN, 0};
-        const int events = ::poll(&ready, 1, Remaining(deadline));
-        if (events < 0 && errno != EINTR) return Errno("poll");
-        if (events == 0) return "the task sent no Hello in time";
-        const ssize_t n = ::recv(fd_, chunk.data(), chunk.size(), 0);
-        if (n > 0) {
-          decoder_.Feed({chunk.data(), static_cast<std::size_t>(n)});
-        } else if (n == 0 || (errno != EINTR && errno != EAGAIN)) {
-          return "the task closed the channel before Hello";
-        }
-      }
-    } catch (const ipc::FrameError& e) {
-      return e.what();
+  std::string Check() {
+    Watch();
+    if (fault_.empty() && !limited_) fault_ = "the task ended before Hello";
+    if (fault_.empty()) {
+      Close(fd_);
+      pollfd exited{pidfd_, POLLIN, 0};
+      ::poll(&exited, 1, static_cast<int>(options_.kill_grace.count()));
     }
-    const rlimit no_core{0, 0};
-    if (api_.Prlimit(pid_, RLIMIT_CORE, &no_core) != 0) return Errno("prlimit");
-    return {};
+    return fault_;
   }
 
-  // Closes the channel, which a task that has no TaskStart takes as its end.
-  void Dismiss() {
-    Close(fd_);
-    pollfd exited{pidfd_, POLLIN, 0};
-    ::poll(&exited, 1, static_cast<int>(options_.kill_grace.count()));
+  HandlerResult Attempt(const Assignment& assignment, std::stop_token lease_lost) {
+    assignment_ = &assignment;
+    lease_lost_ = lease_lost;
+    const std::stop_callback wake(lease_lost, [this] {
+      const std::uint64_t one = 1;
+      [[maybe_unused]] const ssize_t n = ::write(wake_, &one, sizeof(one));
+    });
+    Watch();
+    KillAndDrain();
+    Reap();
+    return Classify();
   }
 
  private:
+  enum class State { kStarting, kRunning, kCancelling, kFinishing };
+
   static void Close(int& fd) {
     if (fd >= 0) ::close(fd);
     fd = -1;
   }
 
+  void Log(const std::string& line) const {
+    if (options_.log) options_.log(std::format("worker={} {}", options_.worker_id, line));
+  }
+
+  bool CancelRequested() const {
+    return assignment_ != nullptr && (shutdown_ || lease_lost_.stop_requested());
+  }
+
+  // Runs the protocol until the task has exited or has to be killed.
+  void Watch() {
+    deadline_ = Steady::now() + options_.handshake_timeout;
+    while (fault_.empty() && violation_.empty()) {
+      if (CancelRequested() && !cancelled_) {
+        cancelled_ = true;
+        // No work has started: there is nothing to wind down.
+        if (state_ == State::kStarting) return;
+        if (state_ == State::kRunning) {
+          state_ = State::kCancelling;
+          api_.Kill(-pid_, SIGTERM);
+          deadline_ = Steady::now() + options_.kill_grace;
+        }
+      }
+      const short events = static_cast<short>((eof_ ? 0 : POLLIN) | (outbox_.empty() ? 0 : POLLOUT));
+      std::array<pollfd, 3> fds{pollfd{events == 0 ? -1 : fd_, events, 0},
+                                pollfd{pidfd_, POLLIN, 0}, pollfd{wake_, POLLIN, 0}};
+      if (::poll(fds.data(), fds.size(), deadline_ ? Remaining(*deadline_) : -1) < 0) {
+        if (errno == EINTR) continue;
+        throw std::system_error(errno, std::generic_category(), "poll");
+      }
+      if (fds[2].revents != 0) {
+        std::uint64_t count = 0;
+        [[maybe_unused]] const ssize_t n = ::read(wake_, &count, sizeof(count));
+        continue;  // the cause first
+      }
+      if ((fds[0].revents & POLLOUT) != 0) Flush();
+      if (!eof_ && (fds[0].revents & (POLLIN | POLLHUP | POLLERR)) != 0) Read();
+      // A self-check ends here.
+      if (assignment_ == nullptr && limited_) return;
+      if (fds[1].revents != 0) return;  // exited
+      if (deadline_ && Steady::now() >= *deadline_) {
+        if (state_ == State::kStarting) fault_ = "the task sent no Hello in time";
+        return;
+      }
+    }
+  }
+
+  // Reads once; false when nothing more can be read now.
+  bool Read() {
+    std::array<char, 64 * 1024> chunk;
+    const ssize_t n = ::recv(fd_, chunk.data(), chunk.size(), 0);
+    if (n < 0 && errno == EINTR) return true;
+    if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) return false;
+    if (n <= 0) {
+      OnEof();
+      return false;
+    }
+    decoder_.Feed({chunk.data(), static_cast<std::size_t>(n)});
+    try {
+      while (fault_.empty() && violation_.empty()) {
+        const auto body = decoder_.Next();
+        if (!body) break;
+        v1::ChildMessage message;
+        ipc::ParseFrame(*body, message);
+        OnMessage(message);
+      }
+    } catch (const ipc::FrameError& e) {
+      (state_ == State::kStarting ? fault_ : violation_) = e.what();
+    }
+    return true;
+  }
+
+  // Normal during the task's exit; a task that stays is killed after the grace.
+  void OnEof() {
+    eof_ = true;
+    outbox_.clear();
+    if (draining_) return;
+    if (state_ == State::kStarting) {
+      fault_ = "the task closed the channel before Hello";
+    } else if (state_ == State::kRunning) {
+      deadline_ = Steady::now() + options_.kill_grace;
+    }
+  }
+
+  void OnMessage(const v1::ChildMessage& message) {
+    if (state_ == State::kStarting) {
+      OnHello(message);
+      return;
+    }
+    if (state_ == State::kFinishing) {
+      Log(std::format("task pid={} sent a frame after its result; ignored", pid_));
+      return;
+    }
+    switch (message.body_case()) {
+      case v1::ChildMessage::kResult:
+        if (message.result().outcome_case() == v1::TaskResult::OUTCOME_NOT_SET) {
+          violation_ = "a result without an outcome";
+          return;
+        }
+        result_ = message.result();
+        if (state_ == State::kRunning) {
+          state_ = State::kFinishing;
+          deadline_ = Steady::now() + options_.kill_grace;
+        }
+        return;
+      case v1::ChildMessage::kApplyLedger:
+      case v1::ChildMessage::kBeginExternal:
+      case v1::ChildMessage::kConfirmExternal:
+      case v1::ChildMessage::kCommitCheckpoint:
+        OnRequest();
+        return;
+      case v1::ChildMessage::kHello:
+        violation_ = "a second Hello";
+        return;
+      case v1::ChildMessage::BODY_NOT_SET:
+        violation_ = "a message without a body";
+        return;
+    }
+  }
+
+  void OnHello(const v1::ChildMessage& message) {
+    if (!message.has_hello()) {
+      fault_ = "the task's first message is not Hello";
+      return;
+    }
+    const auto version = message.hello().protocol_version();
+    if (version != ipc::kTaskProtocolVersion) {
+      fault_ = std::format("the task speaks protocol version {}, not {}", version,
+                           ipc::kTaskProtocolVersion);
+      return;
+    }
+    if (draining_) return;  // already gone: nothing to limit or to start
+    const rlimit no_core{0, 0};
+    if (api_.Prlimit(pid_, RLIMIT_CORE, &no_core) != 0) {
+      fault_ = Errno("prlimit");
+      return;
+    }
+    limited_ = true;
+    deadline_.reset();
+    if (assignment_ == nullptr) return;
+    outbox_ = ipc::EncodeFrame(TaskStartFor(*assignment_, options_));
+    state_ = State::kRunning;
+    Log(std::format("task pid={} started job={} generation={}", pid_, assignment_->job_id,
+                    assignment_->generation));
+    Flush();
+  }
+
+  // Fenced operations are not proxied yet: the task gets a failed call.
+  void OnRequest() {
+    if (draining_) return;
+    if (!outbox_.empty()) {
+      violation_ = "a request before the previous one was answered";
+      return;
+    }
+    v1::SupervisorMessage reply;
+    reply.set_call_failed("the supervisor does not proxy this call yet");
+    outbox_ = ipc::EncodeFrame(reply);
+    Flush();
+  }
+
+  void Flush() {
+    while (!outbox_.empty()) {
+      const ssize_t n = ::send(fd_, outbox_.data(), outbox_.size(), MSG_NOSIGNAL);
+      if (n >= 0) {
+        outbox_.erase(0, static_cast<std::size_t>(n));
+      } else if (errno == EAGAIN || errno == EWOULDBLOCK) {
+        return;
+      } else if (errno != EINTR) {
+        outbox_.clear();  // the task is gone; its exit says how
+      }
+    }
+  }
+
+  // Kills the group first, so that no descendant can add to what is read.
+  void KillAndDrain() {
+    api_.Kill(-pid_, SIGKILL);
+    draining_ = true;
+    // Bounded: a descendant that left the group may still hold the channel.
+    for (std::size_t reads = 0; reads < 256 && !eof_ && Read(); ++reads) {
+    }
+  }
+
   void Reap() noexcept {
     if (pid_ <= 0) return;
     api_.Kill(-pid_, SIGKILL);
-    int status = 0;
-    while (api_.Wait4(pid_, &status, 0) < 0 && errno == EINTR) {
+    while (api_.Wait4(pid_, &status_, 0) < 0 && errno == EINTR) {
     }
     pid_ = -1;
     Close(pidfd_);
     Close(fd_);
   }
 
+  HandlerResult Classify() const {
+    const char* cause = lease_lost_.stop_requested() ? "lease lost" : "worker shutdown";
+    if (result_) return ToHandlerResult(*result_);
+    if (cancelled_) return JobFailed{std::format("task cancelled: {}", cause)};
+    if (!fault_.empty()) return JobFailed{fault_};
+    if (!violation_.empty()) return JobFailed{"task protocol violation: " + violation_};
+    if (!limited_) return JobFailed{"the task ended before TaskStart"};
+    return JobFailed{DescribeExit(status_)};
+  }
+
   const SupervisorOptions& options_;
   ProcessApi& api_;
+  const std::atomic<bool>& shutdown_;
+  const int wake_;
+
   pid_t pid_ = -1;  // and process group; -1 once reaped
   int pidfd_ = -1;
   int fd_ = -1;
+  int status_ = 0;
+
+  const Assignment* assignment_ = nullptr;  // null in a self-check
+  std::stop_token lease_lost_;
+  State state_ = State::kStarting;
+  std::optional<Steady::time_point> deadline_;
   ipc::FrameDecoder decoder_;
+  std::string outbox_;
+  bool eof_ = false;
+  bool draining_ = false;
+  bool limited_ = false;  // Hello accepted and limits applied
+  bool cancelled_ = false;
+  std::optional<v1::TaskResult> result_;
+  std::string fault_;      // worker-local: the task never got to run
+  std::string violation_;  // the task broke the protocol
 };
 
 Supervisor::Supervisor(SupervisorOptions options, ProcessApi& api)
@@ -144,16 +395,22 @@ void Supervisor::SelfCheck() {
   if (api_.SetSubreaper() != 0) throw std::runtime_error(Errno("PR_SET_CHILD_SUBREAPER"));
   Session session(*this);
   std::string error = session.Spawn();
-  if (error.empty()) error = session.Handshake();
+  if (error.empty()) error = session.Check();
   if (!error.empty()) throw std::runtime_error("task self-check: " + error);
-  session.Dismiss();
 }
 
-HandlerResult Supervisor::Run(const Assignment&, std::stop_token) {
-  return JobFailed{"not implemented"};
+HandlerResult Supervisor::Run(const Assignment& assignment, std::stop_token lease_lost) {
+  Session session(*this);
+  const std::string error = session.Spawn();
+  if (!error.empty()) return JobFailed{error};
+  return session.Attempt(assignment, lease_lost);
 }
 
-void Supervisor::ForceShutdown() {}
+void Supervisor::ForceShutdown() {
+  shutdown_ = true;
+  const std::uint64_t one = 1;
+  [[maybe_unused]] const ssize_t n = ::write(wake_, &one, sizeof(one));
+}
 
 JobHandler MakeProcessHandler(Supervisor& supervisor) {
   return [&supervisor](const Assignment& a, std::stop_token lost) {

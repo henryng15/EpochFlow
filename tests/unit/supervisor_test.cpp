@@ -2,9 +2,12 @@
 // fixture binary where the task has to misbehave.
 
 #include "ipc/channel.h"
+#include "store/in_memory_job_store.h"
+#include "support/manual_clock.h"
 #include "support/temp_dir.h"
 #include "support/wait.h"
 #include "worker/supervisor.h"
+#include "worker/tasks.h"
 
 #include "epochflow/task/v1/task.pb.h"
 
@@ -193,6 +196,94 @@ TEST(Supervisor, SelfCheckRejectsMismatch) {
     EXPECT_THROW(Supervisor(Options(), api).SelfCheck(), std::runtime_error);
     ExpectNoChildren();
   }
+}
+
+Assignment Job(std::string payload) {
+  Assignment a;
+  a.job_id = 1;
+  a.generation = 1;
+  a.attempt = 1;
+  a.lease = std::chrono::seconds{10};
+  a.payload = std::move(payload);
+  return a;
+}
+
+HandlerResult RunOnce(const std::filesystem::path& binary, const Assignment& a) {
+  Supervisor supervisor(Options(binary));
+  return supervisor.Run(a, std::stop_token{});
+}
+
+std::string Succeeded(const HandlerResult& result) {
+  if (const auto* ok = std::get_if<JobSucceeded>(&result)) return ok->result;
+  if (const auto* failed = std::get_if<JobFailed>(&result)) return "failed: " + failed->reason;
+  return "unknown: " + std::get<JobUnknown>(result).reason;
+}
+
+TEST(Supervisor, EchoMatchesThreadHandler) {
+  const std::string payload("hello \xff\x80 world");
+  ManualClock clock;
+  InMemoryJobStore store(clock);
+  StoreWorkSource source(store, std::chrono::seconds{10});
+  store.Submit({payload, 3});
+  const auto assignment = source.Acquire("w");
+  ASSERT_TRUE(assignment);
+  const HandlerResult thread = MakeTaskHandler(source, {})(*assignment, std::stop_token{});
+
+  EXPECT_EQ(Succeeded(RunOnce(EPOCHFLOW_TASK_BIN, *assignment)), Succeeded(thread));
+  ExpectNoChildren();
+}
+
+// Refused until the supervisor proxies them (E3); the task must not hang.
+TEST(Supervisor, FencedRequestsAreRefusedForNow) {
+  const HandlerResult result =
+      RunOnce(EPOCHFLOW_TASK_BIN, Job("task=payment;account=a;amount_cents=1"));
+  const auto* failed = std::get_if<JobFailed>(&result);
+  ASSERT_NE(failed, nullptr);
+  EXPECT_EQ(failed->reason,
+            "handler threw: proxied call failed: the supervisor does not proxy this call yet");
+  EXPECT_TRUE(failed->retryable);
+  EXPECT_FALSE(failed->exit_worker);
+}
+
+TEST(Supervisor, EndWithoutResultIsRetryableFailure) {
+  Fixture fixture;
+  const HandlerResult result = RunOnce(fixture.Mode("exit-without-result"), Job("x"));
+  EXPECT_EQ(Succeeded(result), "failed: task exited with status 3 without a result");
+  EXPECT_TRUE(std::get<JobFailed>(result).retryable);
+  ExpectNoChildren();
+}
+
+TEST(Supervisor, LargeAssignmentDoesNotBlockLoop) {
+  const Assignment large = Job(std::string(4 * 1024 * 1024, 'x'));
+  Fixture fixture;
+  EXPECT_EQ(Succeeded(RunOnce(fixture.Mode("slow-reader"), large)),
+            std::to_string(large.payload.size()));
+  EXPECT_EQ(Succeeded(RunOnce(EPOCHFLOW_TASK_BIN, large)), "processed:" + large.payload);
+
+  // A task that never reads it must not keep a cancel from being seen.
+  Supervisor supervisor(Options(fixture.Mode("never-read")));
+  std::jthread cancel([&supervisor] {
+    std::this_thread::sleep_for(milliseconds{200});
+    supervisor.ForceShutdown();
+  });
+  const auto start = std::chrono::steady_clock::now();
+  const HandlerResult result = supervisor.Run(large, std::stop_token{});
+  EXPECT_LT(std::chrono::steady_clock::now() - start, std::chrono::seconds{5});
+  EXPECT_EQ(Succeeded(result), "failed: task cancelled: worker shutdown");
+  ExpectNoChildren();
+}
+
+TEST(Supervisor, HangAfterResultIsKilled) {
+  Fixture fixture;
+  SupervisorOptions options = Options(fixture.Mode("hang-after-result"));
+  options.kill_grace = milliseconds{200};
+  Supervisor supervisor(options);
+  const auto start = std::chrono::steady_clock::now();
+  const HandlerResult result = supervisor.Run(Job("x"), std::stop_token{});
+  EXPECT_GE(std::chrono::steady_clock::now() - start, options.kill_grace);
+  EXPECT_LT(std::chrono::steady_clock::now() - start, std::chrono::seconds{5});
+  EXPECT_TRUE(std::holds_alternative<JobSucceeded>(result)) << Succeeded(result);
+  ExpectNoChildren();
 }
 
 }  // namespace

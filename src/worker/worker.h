@@ -24,6 +24,9 @@ struct JobFailed {
   // Wait that Worker takes before reporting the failure, with the lease still
   // renewed, and again before its next acquire. Zero: none.
   Duration backoff{};
+  // The worker itself cannot run tasks (a worker-local fault, ADR 0012):
+  // Worker reports this failure, then stops acquiring.
+  bool exit_worker = false;
 };
 
 // The outcome of an external effect cannot be determined (for example the
