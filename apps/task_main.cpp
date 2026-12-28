@@ -125,6 +125,11 @@ int RunTask(epochflow::ipc::Channel& channel, std::stop_token stop) {
                                          config.fault_count()));
   }
 
+  if (config.blob_reserve_bytes() < 0 || config.load_failure_backoff_ms() < 0 ||
+      config.commit_backoff_ms() < 0) {
+    throw std::runtime_error("protocol violation: a negative reserve or backoff in TaskConfig");
+  }
+
   std::unique_ptr<FileProvider> provider;
   if (!config.provider_log().empty()) {
     provider = std::make_unique<FileProvider>(config.provider_log(),

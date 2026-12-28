@@ -264,6 +264,17 @@ TEST(TaskBinary, RejectsUnimplementedFaultSettings) {
   }
 }
 
+TEST(TaskBinary, RejectsNegativeSettings) {
+  std::vector<v1::SupervisorMessage> starts(3, Start("x"));
+  starts[0].mutable_start()->mutable_config()->set_blob_reserve_bytes(-1);
+  starts[1].mutable_start()->mutable_config()->set_load_failure_backoff_ms(-1);
+  starts[2].mutable_start()->mutable_config()->set_commit_backoff_ms(-1);
+  for (const auto& start : starts) {
+    SCOPED_TRACE(start.start().config().DebugString());
+    EXPECT_TRUE(Refuses(start));
+  }
+}
+
 // The flags an exec or a fault would reveal are checked in a forked child.
 TEST(TaskProcess, HardeningIsApplied) {
   const pid_t parent = ::getpid();

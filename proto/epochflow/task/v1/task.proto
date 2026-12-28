@@ -51,7 +51,10 @@ message TaskStart {
   TaskConfig config = 7;
 }
 
-// The worker's task settings, mirrored from its flags.
+// The worker's task settings, mirrored from its flags. The supervisor must set
+// every field: proto3 zeros are used as given (blob_reserve_bytes = 0 disables
+// the reserve, load_failure_backoff_ms = 0 means no wait, commit_attempts = 0
+// means a single try). A negative reserve or backoff is a violation.
 message TaskConfig {
   int64 work_ms = 1;
   int64 work_after_effect_ms = 2;

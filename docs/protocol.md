@@ -184,6 +184,11 @@ rejects the non-UTF-8 that payloads may hold.
 **Version.** `Hello` carries `protocol_version` (currently 1). A supervisor
 refuses any other value.
 
+**Settings.** The supervisor sets every `TaskConfig` field, because proto3
+zeros are used as given: `blob_reserve_bytes = 0` disables the reserve,
+`load_failure_backoff_ms = 0` means no wait and `commit_attempts = 0` means a
+single try. The task treats a negative reserve or backoff as a violation.
+
 **Violations.** A length of 0 or above 8 MiB, an unparseable message, a message
 without a body, anything out of the order above, a confirmation of an operation
 that was not answered `START`, a missing enum value or a negative failure
