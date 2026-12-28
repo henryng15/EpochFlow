@@ -304,7 +304,7 @@ class ProcessFaultScenarios(ProcessIsolation, FaultScenarios):
         # The task died, not the worker; the fault fired once.
         self.assertIsNone(worker.poll())
         self.assertEqual(c.log("w1").count("fault=crash-after-effect firing"), 1)
-        self.assertIn(f"reported failure job={first} generation=1", c.log("w1"))
+        self.assertIn(f"job={first} generation=1: task killed by signal 9", c.log("w1"))
         self.assertEqual(c.job(first)["result"], "ledger_entry=1;deduplicated=true")
         self.assertEqual(c.trace(first), ["1|w1|REQUEUED", "2|w1|COMPLETED"])
         self.assertEqual(c.trace(second), ["1|w1|COMPLETED"])
@@ -632,7 +632,7 @@ class ProcessCheckpointFaultScenarios(ProcessIsolation, CheckpointFaultScenarios
         self.assertIsNone(worker.poll())
         log = c.log("w1")
         self.assertEqual(log.count(f"fault={fault} firing"), 1)
-        self.assertIn(f"reported failure job={job} generation=1", log)
+        self.assertIn(f"job={job} generation=1: task killed by signal 9", log)
         self.assertIn(f"resumed from step={resume_step}", log)
         self.assertEqual(c.trace(job), ["1|w1|REQUEUED", "2|w1|COMPLETED"])
 

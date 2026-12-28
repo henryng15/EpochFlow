@@ -684,6 +684,11 @@ class Supervisor::Session {
   // charge (I8).
   HandlerResult Classify() const {
     HandlerResult ended = Ended();
+    // The report carries no reason into any log, so say it here.
+    if (const auto* failed = std::get_if<JobFailed>(&ended); failed != nullptr && !result_) {
+      Log(std::format("task pid={} job={} generation={}: {}", logged_pid_, assignment_->job_id,
+                      assignment_->generation, failed->reason));
+    }
     if (!IntentOpen() || lease_lost_.stop_requested() ||
         std::holds_alternative<JobUnknown>(ended)) {
       return ended;

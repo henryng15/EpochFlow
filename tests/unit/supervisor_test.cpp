@@ -1536,6 +1536,25 @@ TEST(Supervisor, LeaseLostWhileHandlingHelloSendsNoTaskStart) {
   ExpectNoChildren();
 }
 
+TEST(Supervisor, LogsHowATaskEndedWithoutAResult) {
+  Fixture fixture;
+  for (const bool killed : {false, true}) {
+    SCOPED_TRACE(killed ? "signal" : "exit");
+    Proxied source;
+    SupervisorOptions options =
+        Options(killed ? std::filesystem::path(EPOCHFLOW_TASK_BIN)
+                       : fixture.Mode("exit-without-result"));
+    if (killed) options.fault = "crash-after-effect";
+    std::string log;
+    options.log = [&](std::string_view line) { log += std::string(line) + "\n"; };
+    RunWith(source, source.Submit(kPayment), options);
+    const char* how = killed ? "task killed by signal 9 (SIGKILL)"
+                             : "task exited with status 3 without a result";
+    EXPECT_NE(log.find(std::format("job=1 generation=1: {}", how)), std::string::npos) << log;
+    ExpectNoChildren();
+  }
+}
+
 // The worst case of the cancellation bound: the last successful renewal is
 // answered late and the next one is dropped, so the loss is seen only about when
 // the coordinator reclaims the job. The old group, which ignores SIGTERM, is
