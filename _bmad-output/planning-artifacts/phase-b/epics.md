@@ -41,7 +41,7 @@ them fail. Test names are proposals.
 
 ### Story 0.1: Accept the Phase B decisions
 
-Covers: all FR (planning). Depends on: none.
+Covers: all FR (planning). Depends on: none. **Status: done** (accepted 2026-12-28).
 
 1. **Given** OQ-B1..B9, decided 2026-12-27, **when** the user reviews the revised
    package, **then** ADRs 0010-0012 are Accepted or revised.
@@ -51,7 +51,7 @@ Covers: all FR (planning). Depends on: none.
 
 ### Story 0.2: Freeze the benchmark methodology
 
-Covers: G5, NFR-B1..B9. Depends on: 0.1.
+Covers: G5, NFR-B1..B9. Depends on: 0.1. **Status: done** (frozen 2026-12-28).
 
 1. **Given** the draft, **when** it is committed before any Phase B run,
    **then** AC-B1..B12 each have a numeric or yes/no threshold and later changes
