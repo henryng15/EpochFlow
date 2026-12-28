@@ -113,7 +113,12 @@ worker with SIGKILL mid-job and expects another worker to finish the job with
 name it is started as (no `Hello`, wrong version, a grandchild that ignores
 `SIGTERM`, a descendant that leaves the group, and so on). System calls that
 cannot be made to fail for real (`pidfd_open`, `prlimit`, a process that cannot
-be reaped) are failed through `ProcessApi` (`src/worker/task_spawn.h`).
+be reaped) are failed through `ProcessApi` (`src/worker/task_spawn.h`). The
+proxied calls go to an in-memory store that records them and can fail them; the
+safety cases are a stale generation, a second request before the reply, a task
+that dies with an external intent open or a confirmation still buffered, and a
+pause fault that stops both processes. The train log lines of the task are
+matched with the pattern read from `scripts/bench_phase_a.py`.
 `e2e.task_binary_replaced_with_incompatible_version` uses
 `epochflow_supervisor_worker`, a test worker that runs tasks through the
 supervisor, because `epochflow-worker` has no process mode yet.

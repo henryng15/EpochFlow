@@ -232,12 +232,12 @@ See [invariants.md](invariants.md).
 | `src/rpc/convert.*` | Wire conversion and status mapping |
 | `src/worker/tasks.*`, `src/worker/external_provider.*` | Demonstration tasks and the simulated provider |
 | `src/worker/train.*`, `src/worker/train_checkpoint.*` | `task=train` workload; saving and resuming its checkpoints |
-| `src/worker/faults.*` | `--fault` hooks on effects, checkpoint saves and commits; lost-message faults and `checkpoint-over-charge` stay in `apps/worker_main.cpp` |
+| `src/worker/faults.*` | `--fault` hooks on effects, checkpoint saves and commits, linked by the worker and the task; lost-message faults and `checkpoint-over-charge` stay in `apps/worker_main.cpp` |
 | `src/runner/local_runner.*` | In-process workers and reclaimer |
 | `proto/epochflow/task/v1/`, `src/ipc/frame.*`, `src/ipc/channel.*` | Task protocol messages (protobuf only) and framing |
 | `src/ipc/ipc_work_source.*`, `src/ipc/task_process.*` | `WorkSource` and process hardening inside a task process |
 | `apps/task_main.cpp` | `epochflow-task`: one attempt over fd 3 |
-| `src/worker/task_spawn.*`, `src/worker/supervisor.*` | Spawn, handshake, watch, kill and reap one task process; reachable from tests only until `--isolation=process` exists |
+| `src/worker/task_spawn.*`, `src/worker/supervisor.*` | Spawn, handshake, watch, kill and reap one task process; proxy its fenced operations to the worker's `WorkSource` and track open external intents; reachable from tests only until `--isolation=process` exists |
 | `scripts/check-invariants.sql` | SQL invariant checker |
 | `apps/` | `epochflow-coordinator`, `epochflow-worker`, `epochflow-task`, `epochflowctl` |
 | `Dockerfile`, `docker-compose.yml` | Image and demo deployment |
@@ -291,8 +291,11 @@ supervisor, a `JobHandler` inside the `Worker` loop, does this per attempt:
 
 A worker-local fault (no usable task process) returns a failure with
 `exit_worker`: `Worker` reports it after the backoff, stops acquiring, and the
-process is meant to exit non-zero. Fenced requests are not forwarded yet, and
-there is no timeout or memory limit. In the diagrams, dashed borders
+process is meant to exit non-zero. Fenced requests (ledger, external
+operations, checkpoint commits) are forwarded under the assignment's job id and
+generation, and an external operation left open ends `UNKNOWN`
+([task protocol](protocol.md#task-protocol)). There is no timeout or memory
+limit. In the diagrams, dashed borders
 and lines mark Phase B; colour and dash conventions are in
 [diagrams/README.md](diagrams/README.md).
 

@@ -191,11 +191,11 @@ single try. The task treats a negative reserve or backoff as a violation.
 
 **Violations.** A length of 0 or above 8 MiB, an unparseable message, a message
 without a body, anything out of the order above, a confirmation of an operation
-that was not answered `START`, a missing enum value or a negative failure
-backoff is a protocol violation, and the supervisor kills the task's process
-group. The supervisor does not yet check for a negative failure backoff, nor
-clamp a large one to `--artifact-failure-backoff-ms` (both come with checkpoint
-proxying, story 3.2b). Any byte the task sends between a request and the whole
+that was not answered `START`, a checkpoint digest that is not 32 bytes, a
+missing enum value or a negative failure backoff is a protocol violation, and
+the supervisor kills the task's process group. A failure backoff above
+`--artifact-failure-backoff-ms` is not a violation: the supervisor lowers it to
+that value, since the worker waits it with the lease renewed. Any byte the task sends between a request and the whole
 reply to it is a violation too. The task treats a reply of the wrong kind, or one it cannot read, as
 fatal: it sends nothing further and exits.
 
@@ -211,9 +211,18 @@ its parent. Otherwise it is killed when the thread that spawned it exits, is not
 dumpable, makes fd 3 close-on-exec and blocking, and sends `Hello`. A handler
 exception becomes a retryable failed result, as in thread mode. The exit status
 is 0 after a result or after the channel closed before `TaskStart`, and
-non-zero otherwise. Of the fault settings, the task implements only `fault =
-external-timeout`; any other name, or a non-zero `fault_skip` or `fault_count`,
-ends it with status 1 and no result.
+non-zero otherwise.
+
+**Faults in the task.** `fault` may be `external-timeout`,
+`crash-after-effect`, `pause-before-effect`, `crash-mid-put`,
+`crash-before-commit`, `crash-after-commit`, `pause-before-commit`, `disk-full`
+or `reserve-reached`, with the meaning of the worker's `--fault`; a crash kills
+the task, not the worker, and a pause stops the worker and then the task. Any
+other name, or a negative `fault_skip` or `fault_count`, ends the task with
+status 1 and no result. The supervisor sets the three fields only in the first
+`TaskStart` of the worker process, so a fault happens at most once per worker
+(`external-timeout` too, unlike thread mode, where every call times out);
+`fault_skip` and `fault_count` count within that one task.
 
 The task ends with status 1, sending no result, as soon as its channel breaks:
 a lost peer, an unreadable or wrong reply, or a frame it did not ask for (also
@@ -253,8 +262,12 @@ logged and not forwarded; so is `CommitCheckpoint` when the cause is lease loss.
 From a task that has exited, only `ConfirmExternal` and `CommitCheckpoint` (not
 after lease loss) are forwarded, after its group is killed; a buffered
 `BeginExternal` is dropped, since it would record an intent for a call that
-never happened. A buffered result still counts. `CommitCheckpoint` is not
-proxied yet: it is answered `call_failed`.
+never happened. A buffered result still counts.
+
+**Checkpoints.** The task writes and syncs the blob itself, then sends
+`CommitCheckpoint`; the supervisor never touches blob bytes and commits under
+the assignment's generation (I9, I10). Each of the six checkpoint statuses
+reaches the task unchanged.
 
 **Open intent (I17).** A `BeginExternal` answered `START` opens an intent, which
 an accepted `ConfirmExternal` for the same operation and request closes. A
