@@ -23,9 +23,10 @@ COPY sql sql
 COPY src src
 COPY apps apps
 COPY tests tests
+# epochflow-task must sit next to epochflow-worker in the image (ADR 0010).
 # Two parallel compile jobs (preset) keep peak memory low.
 RUN cmake --preset dev -DCMAKE_BUILD_TYPE=Release \
- && cmake --build --preset dev --target epochflow-coordinator epochflow-worker epochflowctl
+ && cmake --build --preset dev --target epochflow-coordinator epochflow-worker epochflow-task epochflowctl
 
 FROM base AS runtime
 RUN apt-get update \

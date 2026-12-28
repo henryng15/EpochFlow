@@ -9,3 +9,8 @@ target_link_libraries(epochflow-worker PRIVATE epochflow_rpc)
 
 add_executable(epochflowctl epochflowctl.cpp)
 target_link_libraries(epochflowctl PRIVATE epochflow_rpc)
+
+# Runs one attempt for a worker (ADR 0010); found next to epochflow-worker.
+# Must not link gRPC.
+add_executable(epochflow-task task_main.cpp)
+target_link_libraries(epochflow-task PRIVATE epochflow_ipc)

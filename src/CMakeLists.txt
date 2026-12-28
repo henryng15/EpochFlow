@@ -37,6 +37,7 @@ add_library(epochflow_ipc STATIC
   ipc/channel.cpp
   ipc/frame.cpp
   ipc/ipc_work_source.cpp
+  ipc/task_process.cpp
 )
 target_link_libraries(epochflow_ipc PUBLIC epochflow epochflow_task_proto)
 

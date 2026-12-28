@@ -126,6 +126,9 @@ reaction to each result is in
 | `src/client/coordinator_client.*` | Client; implements `WorkSource`; throws `RpcError` |
 | `src/rpc/convert.*` | Domain/proto conversion and status mapping, shared by both sides |
 | `src/worker/worker.*` | Renewal cadence, lost-lease handling, report retries |
+| `proto/epochflow/task/v1/task.proto` | Task protocol schema |
+| `src/ipc/*` | Task protocol framing, the blocking channel, `IpcWorkSource` |
+| `apps/task_main.cpp` | The task's side of the handshake and result |
 
 ## Operating and testing
 
@@ -193,6 +196,16 @@ fatal: it sends nothing further and exits.
 becomes an exception, as a transport error does in thread mode, and a later call
 may still succeed. A closed peer is an error, not `SIGPIPE`. `Acquire`,
 `Renew` and the report methods throw `std::logic_error`.
+
+**Task process.** `epochflow-task --parent-pid=<worker pid>` takes the channel
+on fd 3. It exits, sending nothing, if that pid is not its parent. Otherwise it
+is killed when the thread that spawned it exits, is not dumpable, marks fd 3
+close-on-exec, and sends `Hello`. A channel closed before `TaskStart` ends it
+with status 0. `SIGTERM` stops the handler through its stop token and the task
+still sends its `TaskResult` (a task stopped during simulated work reports the
+retryable failure `lease lost`). A handler exception becomes a retryable failed
+result, as in thread mode. The exit status is 0 after a result and non-zero
+otherwise. Of the `--fault` names, the task acts only on `external-timeout`.
 
 ## Related documents
 

@@ -234,8 +234,11 @@ See [invariants.md](invariants.md).
 | `src/worker/train.*`, `src/worker/train_checkpoint.*` | `task=train` workload; saving and resuming its checkpoints |
 | `src/worker/faults.*` | `--fault` hooks on effects, checkpoint saves and commits; lost-message faults and `checkpoint-over-charge` stay in `apps/worker_main.cpp` |
 | `src/runner/local_runner.*` | In-process workers and reclaimer |
+| `proto/epochflow/task/v1/`, `src/ipc/frame.*`, `src/ipc/channel.*` | Task protocol messages (protobuf only) and framing |
+| `src/ipc/ipc_work_source.*`, `src/ipc/task_process.*` | `WorkSource` and process hardening inside a task process |
+| `apps/task_main.cpp` | `epochflow-task`: one attempt over fd 3. Built and tested; no worker spawns it yet |
 | `scripts/check-invariants.sql` | SQL invariant checker |
-| `apps/` | `epochflow-coordinator`, `epochflow-worker`, `epochflowctl` |
+| `apps/` | `epochflow-coordinator`, `epochflow-worker`, `epochflow-task`, `epochflowctl` |
 | `Dockerfile`, `docker-compose.yml` | Image and demo deployment |
 | `scripts/bench.py`, `scripts/demo-docker.sh` | Chaos benchmark and Docker demo |
 | `proto/epochflow/v1/` | Protocol schema |
@@ -272,8 +275,10 @@ point, with the limitations Phases A and B address, is
 
 ## Planned evolution: Phase B (proposed, not implemented)
 
-Nothing in Phase B exists in the code yet. In the diagrams, dashed borders and
-lines mark it; colour and dash conventions are in
+Only the task's side exists: the `epochflow-task` binary and the [task
+protocol](protocol.md#task-protocol). The supervisor that would spawn it does
+not, so every job still runs on a worker thread. In the diagrams, dashed borders
+and lines mark Phase B; colour and dash conventions are in
 [diagrams/README.md](diagrams/README.md).
 
 ### Phase B: process isolation and enforced cancellation

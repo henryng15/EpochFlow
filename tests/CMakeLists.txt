@@ -19,6 +19,7 @@ add_executable(epochflow_unit_tests
   unit/local_runner_test.cpp
   unit/reclaimer_test.cpp
   unit/sha256_test.cpp
+  unit/task_binary_test.cpp
   unit/tasks_test.cpp
   unit/train_checkpoint_test.cpp
   unit/train_test.cpp
@@ -27,10 +28,18 @@ add_executable(epochflow_unit_tests
 )
 target_include_directories(epochflow_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(epochflow_unit_tests PRIVATE
-  EPOCHFLOW_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+  EPOCHFLOW_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
+  EPOCHFLOW_TASK_BIN="$<TARGET_FILE:epochflow-task>")
+add_dependencies(epochflow_unit_tests epochflow-task)
 target_link_libraries(epochflow_unit_tests PRIVATE
   epochflow epochflow_blob epochflow_ipc gRPC::grpc++ protobuf::libprotobuf PkgConfig::PQXX GTest::gtest_main)
 gtest_discover_tests(epochflow_unit_tests PROPERTIES LABELS unit)
+
+# epochflow-task must not load any gRPC library (ADR 0011).
+add_test(NAME unit.task_links_no_grpc
+  COMMAND sh -c "libs=$(ldd \"$1\") && ! echo \"$libs\" | grep -E 'libgrpc|libgpr'" sh
+          $<TARGET_FILE:epochflow-task>)
+set_tests_properties(unit.task_links_no_grpc PROPERTIES LABELS unit)
 
 # Integration tests: need PostgreSQL via EPOCHFLOW_DSN, skipped otherwise.
 # CTest label "db".
