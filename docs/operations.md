@@ -59,10 +59,13 @@ and no coordinator change are needed, and both kinds of worker can run side by
 side. Upgrade: install both binaries, then restart the worker. Roll back with
 `--isolation=thread`.
 
-A first `SIGINT` or `SIGTERM` lets the running job finish; a second cancels its
-task (`SIGTERM`, then `SIGKILL` after the grace), and the attempt is reported as
-a retryable failure, or `UNKNOWN` with an unconfirmed external operation. A
-worker in thread mode ignores further signals.
+A first `SIGINT` or `SIGTERM` lets the running job finish. A second cancels its
+task (`SIGTERM`, then `SIGKILL` after the grace): the attempt is reported as a
+retryable failure, or `UNKNOWN` with an unconfirmed external operation, and the
+worker exits 0. A further signal while a grace is running, or a second one while
+a grace from a lost lease or a finished task is running, kills the task at once.
+`SIGSTOP` and `SIGCONT` do not disturb the wait for signals. A worker in thread
+mode ignores further signals.
 
 ### Docker Compose
 

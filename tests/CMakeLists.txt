@@ -107,6 +107,12 @@ add_test(NAME e2e.task_binary_replaced_with_incompatible_version
 set_tests_properties(e2e.task_binary_replaced_with_incompatible_version
   PROPERTIES LABELS e2e TIMEOUT 120)
 
+# The first and later termination signals, both isolation modes.
+add_test(NAME e2e.second_signal
+  COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/e2e/second_signal_test.sh ${PROJECT_BINARY_DIR}/bin
+    $<TARGET_FILE:epochflow_fixture_task>)
+set_tests_properties(e2e.second_signal PROPERTIES LABELS e2e TIMEOUT 120)
+
 # Coordinator restart against PostgreSQL. Needs EPOCHFLOW_DSN and psql; the
 # script exits 77 (reported as skipped) without them. CTest labels "e2e", "db".
 add_test(NAME e2e.restart

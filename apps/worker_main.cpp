@@ -116,7 +116,8 @@ constexpr const char* kUsage = R"(usage: epochflow-worker [flags]
   --help
 
 Stops on SIGINT or SIGTERM after the job in progress finishes and is reported.
-With --isolation=process a second signal cancels that job.
+With --isolation=process a second signal cancels that job, and one during its
+grace kills the task at once.
 Logs events to stderr.
 )";
 

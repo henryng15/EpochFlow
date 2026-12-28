@@ -163,7 +163,7 @@ class Supervisor::Session {
  public:
   explicit Session(Supervisor& owner)
       : options_(owner.options_), source_(owner.source_), api_(owner.api_),
-        shutdown_(owner.shutdown_), fault_armed_(owner.fault_armed_), wake_(owner.wake_) {}
+        shutdowns_(owner.shutdowns_), fault_armed_(owner.fault_armed_), wake_(owner.wake_) {}
   // Kills and reaps whatever is left, on every path out (I14).
   ~Session() { Reap(); }
   Session(const Session&) = delete;
@@ -232,13 +232,19 @@ class Supervisor::Session {
   }
 
   bool CancelRequested() const {
-    return assignment_ != nullptr && (shutdown_ || lease_lost_.stop_requested());
+    return assignment_ != nullptr && (shutdowns_ > 0 || lease_lost_.stop_requested());
   }
 
   // Runs the protocol until the task has exited or has to be killed.
   void Watch() {
     deadline_ = Steady::now() + options_.handshake_timeout;
     while (fault_.empty() && violation_.empty()) {
+      // A further shutdown request while a grace is running ends it (FR-B10).
+      const int shutdowns = shutdowns_;
+      if (assignment_ != nullptr && state_ != State::kStarting && deadline_ &&
+          shutdowns > grace_shutdowns_) {
+        return;
+      }
       if (CancelRequested() && !cancelled_) {
         cancelled_ = true;
         // No work has started: there is nothing to wind down.
@@ -246,7 +252,7 @@ class Supervisor::Session {
         if (state_ == State::kRunning) {
           state_ = State::kCancelling;
           api_.Kill(-pid_, SIGTERM);
-          deadline_ = Steady::now() + options_.kill_grace;
+          StartGrace(shutdowns);
         }
       }
       const short events = static_cast<short>((eof_ ? 0 : POLLIN) | (outbox_.empty() ? 0 : POLLOUT));
@@ -274,6 +280,13 @@ class Supervisor::Session {
         return;
       }
     }
+  }
+
+  // The task has until the grace is over to exit. `shutdowns` are the requests
+  // already acted on or older than the grace; a further one ends it at once.
+  void StartGrace(int shutdowns) {
+    deadline_ = Steady::now() + options_.kill_grace;
+    grace_shutdowns_ = shutdowns;
   }
 
   // Reads once; false when nothing more can be read now.
@@ -309,7 +322,7 @@ class Supervisor::Session {
     if (state_ == State::kStarting) {
       fault_ = "the task closed the channel before Hello";
     } else if (state_ == State::kRunning) {
-      deadline_ = Steady::now() + options_.kill_grace;
+      StartGrace(shutdowns_);
     }
   }
 
@@ -332,7 +345,7 @@ class Supervisor::Session {
         if (result_->has_failed() && !BoundBackoff(*result_->mutable_failed())) return;
         if (state_ == State::kRunning) {
           state_ = State::kFinishing;
-          deadline_ = Steady::now() + options_.kill_grace;
+          StartGrace(shutdowns_);
         }
         return;
       case v1::ChildMessage::kApplyLedger:
@@ -713,7 +726,7 @@ class Supervisor::Session {
   const SupervisorOptions& options_;
   WorkSource& source_;
   ProcessApi& api_;
-  const std::atomic<bool>& shutdown_;
+  const std::atomic<int>& shutdowns_;
   bool& fault_armed_;
   const int wake_;
 
@@ -728,6 +741,7 @@ class Supervisor::Session {
   State state_ = State::kStarting;
   std::optional<Steady::time_point> deadline_;
   std::optional<Steady::time_point> reap_deadline_;
+  int grace_shutdowns_ = 0;
   ipc::FrameDecoder decoder_;
   std::string outbox_;
   bool replying_ = false;  // outbox_ answers a request
@@ -782,7 +796,7 @@ void Supervisor::SelfCheck() {
 HandlerResult Supervisor::Run(const Assignment& assignment, std::stop_token lease_lost) {
   // Without the subreaper and a default SIGCHLD, reaping could not keep I14.
   if (!ready_) return WorkerFault(options_, "the self-check has not succeeded");
-  if (shutdown_) return JobFailed{"task cancelled: worker shutdown"};
+  if (shutdowns_ > 0) return JobFailed{"task cancelled: worker shutdown"};
   Session session(*this);
   const std::string error = session.Spawn();
   if (!error.empty()) return WorkerFault(options_, error);
@@ -790,7 +804,7 @@ HandlerResult Supervisor::Run(const Assignment& assignment, std::stop_token leas
 }
 
 void Supervisor::ForceShutdown() {
-  shutdown_ = true;
+  ++shutdowns_;
   const std::uint64_t one = 1;
   [[maybe_unused]] const ssize_t n = ::write(wake_, &one, sizeof(one));
 }

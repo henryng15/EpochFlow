@@ -79,7 +79,9 @@ class Supervisor {
   // exit_worker set.
   HandlerResult Run(const Assignment& assignment, std::stop_token lease_lost);
 
-  // Cancels the running attempt and fails every later one without spawning.
+  // Cancels the running attempt and fails every later one without spawning. A
+  // call while a grace is already running (from an earlier call, a lost lease,
+  // or a result received) kills the group at once.
   // Those are retryable failures that cost the job an attempt, so also request
   // the Worker's stop (first), or it keeps acquiring jobs to fail them.
   void ForceShutdown();
@@ -97,7 +99,7 @@ class Supervisor {
   SupervisorOptions options_;
   WorkSource& source_;
   ProcessApi& api_;
-  std::atomic<bool> shutdown_{false};
+  std::atomic<int> shutdowns_{0};  // ForceShutdown calls
   std::atomic<bool> ready_{false};  // SelfCheck succeeded
   bool fault_armed_ = true;         // no TaskStart has carried the fault yet
   int wake_ = -1;  // eventfd: a cancel cause may have appeared

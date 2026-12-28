@@ -1499,6 +1499,62 @@ TEST(Supervisor, PauseFaultStopsWorkerAndTask) {
   ::waitpid(worker, &status, 0);
 }
 
+TEST(Supervisor, ShutdownWithOpenIntentIsUnknown) {
+  Fixture fixture;
+  Proxied source;
+  const Assignment a = source.Submit("x");
+  SupervisorOptions options = Options(fixture.Mode("begin-hang"));
+  Supervisor* running = nullptr;
+  options.log = [&running](std::string_view line) {
+    if (line.find("operation started") != std::string_view::npos) running->ForceShutdown();
+  };
+  Supervisor supervisor(options, source);
+  running = &supervisor;
+  supervisor.SelfCheck();
+  const HandlerResult result = supervisor.Run(a, std::stop_token{});
+  ASSERT_TRUE(std::holds_alternative<JobUnknown>(result)) << Succeeded(result);
+  ExpectNoChildren();
+}
+
+// A forced shutdown while a grace is running, whatever started it, ends the
+// group at once.
+TEST(Supervisor, ShutdownDuringAGraceKillsAtOnce) {
+  Fixture fixture;
+  struct Case {
+    const char* name;
+    const char* mode;
+    int shutdowns;  // the last one comes during the grace
+    bool lose_lease;
+  };
+  for (const Case& c : {Case{"lease lost", "ignore-sigterm", 1, true},
+                        Case{"shutdown", "ignore-sigterm", 2, false},
+                        Case{"after the result", "hang-after-result", 1, false}}) {
+    SCOPED_TRACE(c.name);
+    SupervisorOptions options = Options(fixture.Mode(c.mode));
+    options.kill_grace = std::chrono::seconds{30};
+    std::atomic<bool> started = false;
+    options.log = [&started](std::string_view line) {
+      if (line.find(" started job=") != std::string_view::npos) started = true;
+    };
+    Supervisor supervisor(options, Source());
+    supervisor.SelfCheck();
+    std::stop_source lease;
+    std::jthread signals([&] {
+      WaitUntil([&] { return started.load(); });
+      std::this_thread::sleep_for(milliseconds{100});
+      if (c.lose_lease) lease.request_stop();
+      for (int i = 0; i < c.shutdowns; ++i) {
+        std::this_thread::sleep_for(milliseconds{200});
+        supervisor.ForceShutdown();
+      }
+    });
+    const auto start = std::chrono::steady_clock::now();
+    supervisor.Run(Job("x"), lease.get_token());
+    EXPECT_LT(std::chrono::steady_clock::now() - start, std::chrono::seconds{5});
+    ExpectNoChildren();
+  }
+}
+
 // --- lease loss (story 3.3) --------------------------------------------------
 
 // A store on the real clock whose renewals stop reaching it, or are refused.

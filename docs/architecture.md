@@ -203,6 +203,7 @@ See [invariants.md](invariants.md).
 
 | Failure | Behavior |
 | --- | --- |
+| Second termination signal (`--isolation=process`) | Task cancelled; retryable failure, or `UNKNOWN` with an unconfirmed external operation; the worker exits 0 |
 | Handler throws | Retryable failure; re-queued while attempts remain and the stall limit is not reached (I12) |
 | Renewal rejected or errors (including RPC failure) | Handler is cancelled via its stop token; result discarded |
 | Result report fails in transport | Retried with the same generation (idempotent); if all tries fail, lease expiry recovers the job |
@@ -309,8 +310,8 @@ process exits non-zero. Fenced requests (ledger, external operations,
 checkpoint commits) are forwarded under the assignment's job id and generation,
 and an external operation left open ends `UNKNOWN`
 ([task protocol](protocol.md#task-protocol)). A second termination signal
-cancels the running task. Not yet built: a task timeout, a memory limit, and
-killing at once on a signal that arrives during a grace.
+cancels the running task, and one that arrives while a grace is running kills it
+at once. Not yet built: a task timeout and a memory limit.
 
 In the diagrams, dashed borders and lines mark Phase B and were drawn before it
 was built; colour and dash conventions are in

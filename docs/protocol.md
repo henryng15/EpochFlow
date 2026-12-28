@@ -249,8 +249,9 @@ waits 5 s for `Hello`, sets `RLIMIT_CORE=0` and sends `TaskStart` with every
 failed `prlimit` is a worker-local fault. A lost lease or forced shutdown before
 `TaskStart` is queued kills the group with `SIGKILL` at once, since no work has run; afterwards it sends
 `SIGTERM` to the group and `SIGKILL` after the grace (`--task-kill-grace-ms`, 1 s). The same grace
-bounds the exit after a result or after the channel closed. The process group is
-killed and reaped on every path (I14).
+bounds the exit after a result or after the channel closed. A forced shutdown
+requested while such a grace (or a cancel's) is already running kills the group
+at once. The process group is killed and reaped on every path (I14).
 
 **Proxied calls.** The supervisor makes each call on the worker's `WorkSource`
 under the job id and generation of the assignment it runs (I15) and answers with

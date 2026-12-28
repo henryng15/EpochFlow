@@ -111,6 +111,7 @@ int External(epochflow::ipc::Channel& channel, const std::string& mode, const si
   channel.Send(Begin("op"));
   channel.Receive(answer);
   if (mode == "begin-then-die") return 3;
+  if (mode == "begin-hang") Sleep();
   if (mode == "begin-late-confirm") {
     // The confirmation is written after the SIGTERM and then the task hangs.
     int signal = 0;
