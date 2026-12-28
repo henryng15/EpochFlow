@@ -272,7 +272,7 @@ Results are in the [Phase A summary](benchmarks/phase-a/summary.md).
 | worker | `--fault-count` | 1 | Test only: length of the `disk-full` and `reserve-reached` window, in saves |
 | worker | `--blob-dir` | none | Artifact directory shared with the coordinator; `task=train` saves and loads checkpoints there; checked at startup. Without it nothing is saved, and a job that has checkpoints fails |
 | worker | `--blob-reserve-bytes` | 1073741824 | Free space a checkpoint write must leave on that filesystem |
-| worker | `--artifact-failure-backoff-ms` | 5000 | Pause after checkpoints could not be loaded, before reporting and again before the next job. The same wait precedes the report of a worker-local fault under process isolation (not yet selectable), after which the worker exits |
+| worker | `--artifact-failure-backoff-ms` | 5000 | Pause after checkpoints could not be loaded, before reporting and again before the next job. The same wait precedes the report of a worker-local fault under process isolation (not yet selectable), after which the worker exits; there it also caps the failure backoff a task asks for |
 | worker | `--rpc-timeout-ms` | 5000 | Deadline per RPC |
 | worker | `--idle-backoff-ms` | 200 | Wait when no job is available |
 | epochflowctl | `--coordinator` | `127.0.0.1:50051` | Coordinator address |
