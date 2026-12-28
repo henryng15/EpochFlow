@@ -1,7 +1,8 @@
 // epochflow-worker: acquires jobs from a coordinator and runs the demonstration
 // tasks (src/worker/tasks.h): payment (idempotent ledger entry), external
 // (charge through a provider without idempotency keys), train (checkpointed),
-// or echo. --fault injects one failure at a chosen point, for the
+// or echo, in this process or, with --isolation=process, one epochflow-task
+// process per job (src/worker/supervisor.h). --fault injects one failure at a chosen point, for the
 // fault-injection tests and the benchmark.
 
 #include "client/coordinator_client.h"
@@ -10,6 +11,7 @@
 #include "common/signals.h"
 #include "worker/external_provider.h"
 #include "worker/faults.h"
+#include "worker/supervisor.h"
 #include "worker/tasks.h"
 #include "worker/worker.h"
 
@@ -26,6 +28,7 @@
 #include <format>
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -41,13 +44,24 @@ constexpr const char* kUsage = R"(usage: epochflow-worker [flags]
 
   --coordinator=HOST:PORT     coordinator address (default 127.0.0.1:50051)
   --worker-id=ID              identity shown in job records (default HOST-PID)
+  --isolation=thread|process  where tasks run: in this process (default), or one
+                              epochflow-task process per job
+  --task-binary=PATH          task executable (default: epochflow-task next to
+                              this binary)
+  --task-kill-grace-ms=N      SIGTERM (or a result) to SIGKILL of a task
+                              (default 1000)
+  --task-reap-timeout-ms=N    exit if a killed task is not reaped in N ms
+                              (default 60000)
+                              The --task-* flags need --isolation=process
   --work-ms=N                 simulated processing time per job, spent before
                               its side effect (default 0)
   --work-after-effect-ms=N    simulated processing after a side effect, before
                               reporting (default 0)
   --provider-log=PATH         file used as the simulated external provider
                               (required for task=external jobs)
-  --fault=NAME                inject one failure, once per process:
+  --fault=NAME                inject one failure, once per process. With
+                              --isolation=process a fault around a task's side
+                              effect, save or commit acts in the first task:
                                 crash-before-work    SIGKILL right after acquire
                                 crash-after-effect   SIGKILL right after the side
                                                      effect, before recording or
@@ -94,14 +108,15 @@ constexpr const char* kUsage = R"(usage: epochflow-worker [flags]
   --artifact-failure-backoff-ms=N
                               pause after checkpoints could not be loaded,
                               before reporting it and again before the next
-                              job (default 5000). Process isolation (not yet
-                              selectable) also waits it before reporting a
-                              worker-local fault, then exits
+                              job (default 5000). With --isolation=process also
+                              the wait before reporting a worker-local fault,
+                              after which the worker exits
   --rpc-timeout-ms=N          deadline per RPC (default 5000)
   --idle-backoff-ms=N         wait when no job is available (default 200)
   --help
 
 Stops on SIGINT or SIGTERM after the job in progress finishes and is reported.
+With --isolation=process a second signal cancels that job.
 Logs events to stderr.
 )";
 
@@ -201,6 +216,19 @@ void CheckBlobDir(const std::filesystem::path& dir,
   }
 }
 
+constexpr const char* kTaskFlags[] = {"task-binary", "task-kill-grace-ms",
+                                      "task-reap-timeout-ms"};
+
+// A duration flag in [minimum, INT_MAX] ms, so that it fits a poll timeout.
+std::chrono::milliseconds Milliseconds(const epochflow::Flags& flags, const std::string& name,
+                                       std::int64_t fallback, std::int64_t minimum) {
+  const std::int64_t value = flags.GetInt(name, fallback);
+  if (value < minimum || value > std::numeric_limits<int>::max()) {
+    throw std::invalid_argument(std::format("--{} must be >= {}", name, minimum));
+  }
+  return std::chrono::milliseconds{value};
+}
+
 std::string DefaultWorkerId() {
   char host[256] = {};
   if (gethostname(host, sizeof(host) - 1) != 0) return std::format("worker-{}", getpid());
@@ -217,13 +245,25 @@ int main(int argc, char** argv) {
                       {"coordinator", "worker-id", "work-ms", "rpc-timeout-ms", "idle-backoff-ms",
                        "provider-log", "fault", "work-after-effect-ms", "blob-dir",
                        "blob-reserve-bytes", "artifact-failure-backoff-ms", "fault-skip", "fault-count",
-                       "log-steps", "help"});
+                       "log-steps", "isolation", "task-binary", "task-kill-grace-ms",
+                       "task-reap-timeout-ms", "help"});
     if (flags.Has("help") || !flags.positional().empty()) {
       std::cout << kUsage;
       return flags.Has("help") ? 0 : 2;
     }
     const auto work = std::chrono::milliseconds{flags.GetInt("work-ms", 0)};
     if (work.count() < 0) throw std::invalid_argument("--work-ms must be >= 0");
+
+    const std::string isolation = flags.GetString("isolation", "thread");
+    if (isolation != "thread" && isolation != "process") {
+      throw std::invalid_argument("--isolation must be thread or process");
+    }
+    const bool process = isolation == "process";
+    for (const char* name : kTaskFlags) {
+      if (!process && flags.Has(name)) {
+        throw std::invalid_argument(std::format("--{} needs --isolation=process", name));
+      }
+    }
 
     const std::string fault = flags.GetString("fault", "");
     const bool checkpoint_fault =
@@ -245,6 +285,7 @@ int main(int argc, char** argv) {
 
     ClientOptions client_options;
     client_options.rpc_timeout = Duration{flags.GetInt("rpc-timeout-ms", 5000)};
+    client_options.clamp_renew_to_lease = process;
     CoordinatorClient client(flags.GetString("coordinator", "127.0.0.1:50051"), client_options);
     using Loss = LossyWorkSource::Loss;
     LossyWorkSource lossy(client, fault == "drop-report-ack" ? Loss::kFirstReportAck
@@ -327,17 +368,75 @@ int main(int argc, char** argv) {
     // A checkpoint commit is retried like a result report.
     task_options.checkpoints.commit_attempts = options.report_attempts;
     task_options.checkpoints.commit_backoff = options.report_backoff;
-    Worker worker(source, MakeTaskHandler(source, task_options), worker_id, options);
 
-    std::jthread thread([&](std::stop_token stop) { worker.Run(stop); });
-    LogToStderr(std::format("worker={} started{}", worker.id(),
+    // Process isolation: the worker reports to, and the supervisor proxies the
+    // task's calls to, `lossy`. The commit faults run in the task.
+    std::optional<Supervisor> supervisor;
+    if (process) {
+      SupervisorOptions task;
+      task.task_binary = flags.Has("task-binary")
+                             ? std::filesystem::path(flags.GetString("task-binary", ""))
+                             : std::filesystem::read_symlink("/proc/self/exe").parent_path() /
+                                   "epochflow-task";
+      task.kill_grace = Milliseconds(flags, "task-kill-grace-ms", 1000, 0);
+      task.reap_timeout = Milliseconds(flags, "task-reap-timeout-ms", 60000, 1);
+      task.artifact_failure_backoff = backoff;
+      task.work = task_options.work;
+      task.work_after_effect = task_options.work_after_effect;
+      task.provider_log = flags.GetString("provider-log", "");
+      task.blob_dir = flags.GetString("blob-dir", "");
+      task.blob_reserve_bytes = reserve;
+      task.worker_id = worker_id;
+      task.log_steps = task_options.checkpoints.log_steps;
+      task.commit_attempts = options.report_attempts;
+      task.commit_backoff = options.report_backoff;
+      if (std::ranges::find(kTaskFaults, fault) != std::end(kTaskFaults)) {
+        task.fault = fault;
+        task.fault_skip = fault_skip;
+        task.fault_count = fault_count;
+      }
+      task.log = LogToStderr;
+      supervisor.emplace(std::move(task), lossy);
+      supervisor->SelfCheck();  // before the first acquire
+    }
+    Worker worker(process ? static_cast<WorkSource&>(lossy) : source,
+                  process ? MakeProcessHandler(*supervisor)
+                          : MakeTaskHandler(source, task_options),
+                  worker_id, options);
+
+    std::atomic<bool> done{false};
+    std::jthread thread([&](std::stop_token stop) {
+      worker.Run(stop);
+      done = true;
+    });
+    LogToStderr(std::format("worker={} started{}{}", worker.id(),
+                            process ? " isolation=process" : "",
                             fault.empty() ? "" : " fault=" + fault));
-    const int signal = WaitForTerminationSignal();
-    LogToStderr(std::format("worker={} signal {} received; finishing current job", worker.id(),
-                            signal));
-    thread.request_stop();
+    if (!process) {
+      const int signal = WaitForTerminationSignal();
+      LogToStderr(std::format("worker={} signal {} received; finishing current job", worker.id(),
+                              signal));
+      thread.request_stop();
+      thread.join();
+      return 0;
+    }
+    // The first signal lets the job finish, a later one cancels its task. The
+    // worker thread also ends on its own after a worker-local fault.
+    bool stopping = false;
+    while (!done) {
+      const auto signal = WaitForTerminationSignal(std::chrono::milliseconds{100});
+      if (!signal) continue;
+      LogToStderr(std::format("worker={} signal {} received; {} current job", worker.id(), *signal,
+                              stopping ? "cancelling" : "finishing"));
+      if (stopping) {
+        supervisor->ForceShutdown();
+      } else {
+        thread.request_stop();  // before any cancel, so nothing more is acquired
+        stopping = true;
+      }
+    }
     thread.join();
-    return 0;
+    return worker.unusable() ? 1 : 0;
   } catch (const std::invalid_argument& e) {
     std::cerr << "error: " << e.what() << "\n\n" << kUsage;
     return 2;

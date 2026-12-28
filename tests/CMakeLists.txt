@@ -95,14 +95,15 @@ gtest_discover_tests(epochflow_grpc_tests PROPERTIES LABELS grpc)
 add_test(NAME e2e.smoke
   COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/e2e/smoke_test.sh ${PROJECT_BINARY_DIR}/bin)
 set_tests_properties(e2e.smoke PROPERTIES LABELS e2e TIMEOUT 120)
+add_test(NAME e2e.smoke_process
+  COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/e2e/smoke_test.sh ${PROJECT_BINARY_DIR}/bin
+    --isolation=process)
+set_tests_properties(e2e.smoke_process PROPERTIES LABELS e2e TIMEOUT 120)
 
-# The task binary replaced under a running worker. The worker is a test program:
-# epochflow-worker runs tasks in threads only.
-add_executable(epochflow_supervisor_worker support/supervisor_worker.cpp)
-target_link_libraries(epochflow_supervisor_worker PRIVATE epochflow_supervisor epochflow_rpc)
+# The task binary replaced under a running worker.
 add_test(NAME e2e.task_binary_replaced_with_incompatible_version
   COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/e2e/task_binary_replaced_test.sh ${PROJECT_BINARY_DIR}/bin
-    $<TARGET_FILE:epochflow_supervisor_worker> $<TARGET_FILE:epochflow_fixture_task>)
+    $<TARGET_FILE:epochflow_fixture_task>)
 set_tests_properties(e2e.task_binary_replaced_with_incompatible_version
   PROPERTIES LABELS e2e TIMEOUT 120)
 
@@ -111,6 +112,11 @@ set_tests_properties(e2e.task_binary_replaced_with_incompatible_version
 add_test(NAME e2e.restart
   COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/e2e/restart_test.sh ${PROJECT_BINARY_DIR}/bin)
 set_tests_properties(e2e.restart PROPERTIES LABELS "e2e;db" TIMEOUT 120 SKIP_RETURN_CODE 77)
+add_test(NAME e2e.restart_process
+  COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/e2e/restart_test.sh ${PROJECT_BINARY_DIR}/bin
+    --isolation=process)
+set_tests_properties(e2e.restart_process PROPERTIES
+  LABELS "e2e;db" TIMEOUT 120 SKIP_RETURN_CODE 77)
 
 # SIGKILL of a train worker after a checkpoint: another worker resumes and gets
 # the digest of an uninterrupted run. Same prerequisites as e2e.restart.
@@ -122,8 +128,12 @@ set_tests_properties(e2e.checkpoint_resume PROPERTIES
 # Fault injection with real processes and PostgreSQL (Python standard library
 # unittest). Exits 77 (skipped) without EPOCHFLOW_DSN or psql. Labels "faults",
 # "db".
-add_test(NAME faults COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/faults/test_faults.py)
-set_tests_properties(faults PROPERTIES
+# The same scenarios with --isolation=process are a second test.
+add_test(NAME faults COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/faults/test_faults.py
+  FaultScenarios CheckpointFaultScenarios)
+add_test(NAME faults.process COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/faults/test_faults.py
+  ProcessFaultScenarios ProcessCheckpointFaultScenarios)
+set_tests_properties(faults faults.process PROPERTIES
   LABELS "faults;db" TIMEOUT 300 SKIP_RETURN_CODE 77
   ENVIRONMENT "EPOCHFLOW_BIN=${PROJECT_BINARY_DIR}/bin")
 

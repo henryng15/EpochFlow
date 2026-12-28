@@ -3,11 +3,13 @@
 # the coordinator and a worker holding a lease are both killed with SIGKILL;
 # a restarted coordinator on the same database still knows every job, and the
 # interrupted job is recovered on attempt 2.
-# Usage: restart_test.sh <bin-dir>. Needs EPOCHFLOW_DSN and psql; exits 77
+# Usage: restart_test.sh <bin-dir> [worker flags]. Needs EPOCHFLOW_DSN and psql; exits 77
 # (skipped) without them.
 set -euo pipefail
 
-bin="${1:?usage: restart_test.sh <bin-dir>}"
+bin="${1:?usage: restart_test.sh <bin-dir> [worker flags]}"
+shift
+flags=("$@")
 if [[ -z "${EPOCHFLOW_DSN:-}" ]] || ! command -v psql >/dev/null; then
   echo "SKIP: needs EPOCHFLOW_DSN and psql"
   exit 77
@@ -51,7 +53,7 @@ field() { ctl get "$1" | sed -n "s/^$2=//p"; }
 
 start_worker() {  # name, work-ms
   "$bin/epochflow-worker" --coordinator="$addr" --worker-id="$1" --work-ms="$2" \
-    --idle-backoff-ms=20 2>"$work/$1.log" &
+    --idle-backoff-ms=20 "${flags[@]}" 2>"$work/$1.log" &
   pids+=($!)
   last_pid=$!
 }
@@ -88,5 +90,10 @@ for id in "${ids[@]:1}"; do
   [[ "$(field "$id" attempts)" == 1 ]] || fail "job $id ran more than once"
 done
 [[ "$(psql "$dsn" -tAc 'SELECT count(*) FROM jobs')" == 5 ]] || fail "unexpected job count"
+
+if [[ " ${flags[*]} " == *" --isolation=process "* ]]; then
+  grep -q ' task pid=[0-9]* started job=' "$work/w1.log" "$work/w2.log" ||
+    fail "no job ran in a task process"
+fi
 
 echo "PASS"

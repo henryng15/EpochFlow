@@ -47,6 +47,7 @@ class Cluster:
         self.reclaim_ms = reclaim_ms
         self.schema = f"{prefix}_{os.getpid()}_{Cluster._counter}" if dsn else None
         self.coordinator_args = list(coordinator_args)
+        self.worker_args = []  # given to every worker started from now on
         if pool_size is not None:
             self.coordinator_args.append(f"--db-pool-size={pool_size}")
         self.dir = tempfile.mkdtemp(prefix="epochflow-faults-")
@@ -91,7 +92,8 @@ class Cluster:
         args = [f"{self.bin}/epochflow-worker", f"--coordinator={self.address}",
                 f"--worker-id={name}", f"--provider-log={self.provider_log}",
                 "--idle-backoff-ms=20", "--rpc-timeout-ms=500", f"--work-ms={work_ms}",
-                f"--work-after-effect-ms={work_after_effect_ms}", *extra_args]
+                f"--work-after-effect-ms={work_after_effect_ms}", *self.worker_args,
+                *extra_args]
         if fault:
             args.append(f"--fault={fault}")
         proc = subprocess.Popen(args, stderr=self.open(f"{name}.log", "a"))
@@ -105,8 +107,22 @@ class Cluster:
 
     def state(self, name):
         """Kernel process state letter: 'T' when stopped by SIGSTOP."""
-        with open(f"/proc/{self.processes[name].pid}/stat") as f:
+        return self.process_state(self.processes[name].pid)
+
+    @staticmethod
+    def process_state(pid):
+        with open(f"/proc/{pid}/stat") as f:
             return f.read().rsplit(")", 1)[1].split()[0]
+
+    def task_pid(self, name):
+        """The task process of worker `name` (--isolation=process), or None."""
+        pid = self.processes[name].pid
+        for thread in os.listdir(f"/proc/{pid}/task"):
+            with open(f"/proc/{pid}/task/{thread}/children") as f:
+                children = f.read().split()
+            if children:
+                return int(children[0])
+        return None
 
     def close(self):
         procs = list(self.processes.values()) + self.retired + (

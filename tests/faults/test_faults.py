@@ -4,7 +4,9 @@
 Each scenario starts a coordinator and workers in a fresh database schema,
 injects one failure (worker --fault, SIGSTOP/SIGCONT, SIGKILL of the
 coordinator), and checks the documented outcome plus every invariant in
-scripts/check-invariants.sql. See docs/testing.md.
+scripts/check-invariants.sql. The Process* classes run every scenario with
+--isolation=process, overriding those whose outcome differs. See
+docs/testing.md.
 
 Environment: EPOCHFLOW_BIN (directory with the binaries) and EPOCHFLOW_DSN.
 Exits 77 (skipped) when EPOCHFLOW_DSN or psql is missing. Standard library only.
@@ -35,6 +37,7 @@ def with_cluster(test):
     @functools.wraps(test)
     def run(self):
         cluster = Cluster(BIN, DSN, prefix="faults", lease_ms=LEASE_MS)
+        cluster.worker_args = list(self.worker_args)
         try:
             test(self, cluster)
             self.assertEqual(cluster.violations(), [], "invariant violations")
@@ -54,7 +57,40 @@ def external(op, cents=500, account="alice"):
     return f"task=external;op={op};account={account};amount_cents={cents}"
 
 
-class FaultScenarios(unittest.TestCase):
+class Scenarios(unittest.TestCase):
+    """How a --fault that stops a worker is waited for and undone."""
+
+    worker_args = ()
+
+    def wait_paused(self, c, name):
+        c.wait_for(lambda: c.state(name) == "T", f"worker {name} to stop")
+
+    def resume(self, c, name):
+        os.kill(c.processes[name].pid, signal.SIGCONT)
+
+
+class ProcessIsolation:
+    """A pause fault in a task stops the task and its worker: both count, and
+    the task is resumed first."""
+
+    worker_args = ("--isolation=process",)
+
+    def wait_paused(self, c, name):
+        def both():
+            task = c.task_pid(name)
+            return (c.state(name) == "T"
+                    and (task is None or c.process_state(task) == "T"))
+
+        c.wait_for(both, f"worker {name} and its task to stop")
+
+    def resume(self, c, name):
+        task = c.task_pid(name)
+        if task is not None:
+            os.kill(task, signal.SIGCONT)
+        os.kill(c.processes[name].pid, signal.SIGCONT)
+
+
+class FaultScenarios(Scenarios):
 
     @with_cluster
     def test_crash_before_work_is_reassigned(self, c):
@@ -85,20 +121,23 @@ class FaultScenarios(unittest.TestCase):
         self.assertEqual(c.ledger_entries("order-1"), ["1|1"])  # and only once
         self.assertIn("deduplicated operation=order-1", c.log("coordinator"))
 
+    def wait_stale_effect(self, c, job):
+        c.wait_for(lambda: f"rejected operation=order-1 job={job} generation=1 status=STALE"
+                   in c.log("coordinator"), "the stale effect to be rejected")
+
     @with_cluster
     def test_paused_worker_cannot_apply_effect_after_reassignment(self, c):
         c.start_coordinator()
         [job] = c.submit(payment("order-1"))
         c.start_worker("paused", fault="pause-before-effect")
-        c.wait_for(lambda: c.state("paused") == "T", "worker to stop before its effect")
+        self.wait_paused(c, "paused")
 
         c.start_worker("rescuer")
         c.wait_states([job], {"COMPLETED"})
         self.assertEqual(c.ledger_entries("order-1"), ["1|2"])  # applied by generation 2
 
-        os.kill(c.processes["paused"].pid, signal.SIGCONT)  # the stale worker resumes
-        c.wait_for(lambda: f"rejected operation=order-1 job={job} generation=1 status=STALE"
-                   in c.log("coordinator"), "the stale effect to be rejected")
+        self.resume(c, "paused")  # the stale worker resumes
+        self.wait_stale_effect(c, job)
         self.assertEqual(c.ledger_entries("order-1"), ["1|2"])
         j = c.job(job)
         self.assertEqual((j["state"], j["generation"], j["result"]),
@@ -110,7 +149,7 @@ class FaultScenarios(unittest.TestCase):
         c.start_coordinator()
         [job] = c.submit(payment("order-1"))
         c.start_worker("paused", fault="pause-before-report")
-        c.wait_for(lambda: c.state("paused") == "T", "worker to stop before reporting")
+        self.wait_paused(c, "paused")
 
         c.start_worker("rescuer")
         c.wait_states([job], {"COMPLETED"})
@@ -246,6 +285,46 @@ class FaultScenarios(unittest.TestCase):
         self.assertIn("in doubt operation=charge-2", c.log("coordinator"))
 
 
+class ProcessFaultScenarios(ProcessIsolation, FaultScenarios):
+
+    def wait_stale_effect(self, c, job):
+        # The request the task had ready is fenced by the coordinator, or, if
+        # the worker noticed the lost lease first, refused by its supervisor.
+        c.wait_for(lambda: f"rejected operation=order-1 job={job} generation=1 status=STALE"
+                   in c.log("coordinator")
+                   or "ApplyLedger not forwarded after cancellation" in c.log("paused"),
+                   "the stale effect to be rejected")
+
+    @with_cluster
+    def test_crash_after_effect_is_deduplicated(self, c):
+        c.start_coordinator()
+        first, second = (c.submit(payment(op))[0] for op in ("order-1", "order-2"))
+        worker = c.start_worker("w1", fault="crash-after-effect")
+        c.wait_states([first, second], {"COMPLETED"})
+        # The task died, not the worker; the fault fired once.
+        self.assertIsNone(worker.poll())
+        self.assertEqual(c.log("w1").count("fault=crash-after-effect firing"), 1)
+        self.assertIn(f"reported failure job={first} generation=1", c.log("w1"))
+        self.assertEqual(c.job(first)["result"], "ledger_entry=1;deduplicated=true")
+        self.assertEqual(c.trace(first), ["1|w1|REQUEUED", "2|w1|COMPLETED"])
+        self.assertEqual(c.trace(second), ["1|w1|COMPLETED"])
+        self.assertEqual(len(c.ledger_entries("order-1")), 1)
+
+    @with_cluster
+    def test_crash_during_external_call_is_never_charged_twice(self, c):
+        c.start_coordinator()
+        [job] = c.submit(external("charge-2"))
+        worker = c.start_worker("w1", fault="crash-after-effect")
+        c.wait_states([job], {"UNKNOWN"})
+        self.assertIsNone(worker.poll())
+        j = c.job(job)
+        self.assertEqual((j["attempts"], j["generation"]), ("1", "1"))
+        self.assertIn("started and not confirmed: task killed by signal 9", j["error"])
+        time.sleep(2 * LEASE_MS / 1000)
+        self.assertEqual(c.job(job)["state"], "UNKNOWN")
+        self.assertEqual(len(c.provider_charges("charge-2")), 1)
+
+
 # --- checkpointed train jobs (task=train, --blob-dir) ------------------------
 
 # 2 MiB, so a blob takes more than one write; saves at steps 10, 20, ..., 50.
@@ -323,7 +402,7 @@ def stored_blobs(c):
     return out
 
 
-class CheckpointFaultScenarios(unittest.TestCase):
+class CheckpointFaultScenarios(Scenarios):
 
     def assert_completed_like_reference(self, c, job, expected, attempts):
         c.wait_states([job], {"COMPLETED"})
@@ -361,22 +440,29 @@ class CheckpointFaultScenarios(unittest.TestCase):
     def test_crash_after_commit(self, c):
         self.crash_and_resume(c, "crash-after-commit", skip=1, resume_step=20)
 
+    def wait_stale_commit(self, c, job):
+        c.wait_for(lambda: f"rejected checkpoint job={job} generation=1 step=10 status=STALE"
+                   in c.log("coordinator"), "the stale checkpoint to be rejected")
+
     @with_cluster
     def test_stale_checkpoint_after_reassignment(self, c):
         start_store_coordinator(c)
         expected = reference_result(c, TRAIN)
         [job] = c.submit(TRAIN)
         start_train_worker(c, "paused", fault="pause-before-commit")
-        c.wait_for(lambda: c.state("paused") == "T", "worker to stop before its commit")
+        self.wait_paused(c, "paused")
 
         start_train_worker(c, "rescuer")
         self.assert_completed_like_reference(c, job, expected, attempts=2)
-        os.kill(c.processes["paused"].pid, signal.SIGCONT)
-        c.wait_for(lambda: f"rejected checkpoint job={job} generation=1 step=10 status=STALE"
-                   in c.log("coordinator"), "the stale checkpoint to be rejected")
+        self.resume(c, "paused")
+        self.wait_stale_commit(c, job)
         c.wait_for(lambda: "assignment no longer current" in c.log("paused"), "the task to stop")
         self.assertEqual([r for r in checkpoints(c, job) if r[1] == 1], [])
         self.assertIsNone(c.processes["paused"].poll(), "resumed worker should keep running")
+
+    def lose_worker_after_two_commits(self, c):
+        crashed = start_train_worker(c, "crashed", fault="crash-before-commit", skip=2)
+        self.assertEqual(crashed.wait(timeout=TIMEOUT_S), -signal.SIGKILL)
 
     def damage_and_resume(self, c, damage, newest, resume_log):
         """Two checkpoints are committed and the worker dies; `damage` is applied
@@ -384,8 +470,7 @@ class CheckpointFaultScenarios(unittest.TestCase):
         start_store_coordinator(c)
         expected = reference_result(c, TRAIN)
         [job] = c.submit(TRAIN)
-        crashed = start_train_worker(c, "crashed", fault="crash-before-commit", skip=2)
-        self.assertEqual(crashed.wait(timeout=TIMEOUT_S), -signal.SIGKILL)
+        self.lose_worker_after_two_commits(c)
         rows = checkpoints(c, job)
         self.assertEqual([r[0] for r in rows], [20, 10])
         for row in rows[:newest]:
@@ -492,11 +577,11 @@ class CheckpointFaultScenarios(unittest.TestCase):
         expected = reference_result(c, payload)
         [job] = c.submit(payload)
         start_train_worker(c, "w1", fault="pause-before-commit", skip=1)
-        c.wait_for(lambda: c.state("w1") == "T", "worker to stop before its commit")
+        self.wait_paused(c, "w1")
         # Only the first checkpoint is referenced; wait for the other blob to go.
         [(_, _, first, _)] = checkpoints(c, job)
         c.wait_for(lambda: set(stored_blobs(c)) == {first}, "the uncommitted blob to be collected")
-        os.kill(c.processes["w1"].pid, signal.SIGCONT)
+        self.resume(c, "w1")
 
         dangling = []
 
@@ -532,6 +617,38 @@ class CheckpointFaultScenarios(unittest.TestCase):
         j = c.job(job)
         self.assertEqual((j["state"], j["attempts"], j["progress_step"]), ("UNKNOWN", "1", ""))
         self.assertEqual(len(c.provider_charges("charge-ckpt")), 1)
+
+
+class ProcessCheckpointFaultScenarios(ProcessIsolation, CheckpointFaultScenarios):
+
+    def crash_and_resume(self, c, fault, skip, resume_step):
+        """The task dies at `fault`; the worker reports it, and its next task,
+        which is not faulted, resumes from `resume_step`."""
+        start_store_coordinator(c)
+        expected = reference_result(c, TRAIN)
+        [job] = c.submit(TRAIN)
+        worker = start_train_worker(c, "w1", fault=fault, skip=skip)
+        self.assert_completed_like_reference(c, job, expected, attempts=2)
+        self.assertIsNone(worker.poll())
+        log = c.log("w1")
+        self.assertEqual(log.count(f"fault={fault} firing"), 1)
+        self.assertIn(f"reported failure job={job} generation=1", log)
+        self.assertIn(f"resumed from step={resume_step}", log)
+        self.assertEqual(c.trace(job), ["1|w1|REQUEUED", "2|w1|COMPLETED"])
+
+    def lose_worker_after_two_commits(self, c):
+        # A dead task would be retried by its own worker at once: lose the
+        # whole worker, frozen before its third commit, instead.
+        worker = start_train_worker(c, "crashed", fault="pause-before-commit", skip=2)
+        self.wait_paused(c, "crashed")
+        worker.kill()
+        worker.wait(timeout=TIMEOUT_S)
+
+    def wait_stale_commit(self, c, job):
+        c.wait_for(lambda: f"rejected checkpoint job={job} generation=1 step=10 status=STALE"
+                   in c.log("coordinator")
+                   or "CommitCheckpoint not forwarded after lease loss" in c.log("paused"),
+                   "the stale checkpoint to be rejected")
 
 
 def flip_byte(path):

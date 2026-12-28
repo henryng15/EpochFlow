@@ -2,12 +2,11 @@
 # The task binary of a running worker is replaced by an incompatible one: the
 # next job loses one attempt and the worker exits; a restarted worker fails its
 # self-check and acquires nothing (ADR 0012).
-# Usage: task_binary_replaced_test.sh <bin-dir> <test worker> <fixture task>
+# Usage: task_binary_replaced_test.sh <bin-dir> <fixture task>
 set -euo pipefail
 
-bin="${1:?usage: $0 <bin-dir> <test-worker> <fixture-task>}"
-harness="${2:?}"
-fixture="${3:?}"
+bin="${1:?usage: $0 <bin-dir> <fixture-task>}"
+fixture="${2:?}"
 work="$(mktemp -d)"
 pids=()
 cleanup() {
@@ -36,8 +35,9 @@ ctl() { "$bin/epochflowctl" --coordinator="$addr" "$@"; }
 
 cp "$bin/epochflow-task" "$work/epochflow-task"
 start_worker() {  # log name
-  "$harness" --coordinator="$addr" --worker-id="$1" --task-binary="$work/epochflow-task" \
-    --artifact-failure-backoff-ms=100 2>"$work/$1.log" &
+  "$bin/epochflow-worker" --coordinator="$addr" --worker-id="$1" --isolation=process \
+    --task-binary="$work/epochflow-task" --artifact-failure-backoff-ms=100 \
+    --idle-backoff-ms=20 2>"$work/$1.log" &
   pids+=($!)
   last_pid=$!
 }
