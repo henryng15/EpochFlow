@@ -15,7 +15,8 @@ keep the existing guarantees. Requirements are in [prd.md](prd.md); decisions in
 ADRs [0010](../../../docs/decisions/0010-process-per-task-supervisor.md),
 [0011](../../../docs/decisions/0011-task-ipc-and-fenced-proxy.md),
 [0012](../../../docs/decisions/0012-task-cancellation-and-classification.md).
-Everything here is planned; nothing is implemented. It assumes Phase A.
+Everything here is planned; nothing is implemented. It builds on Phase A, which
+is merged.
 
 ## Context and terminology
 
@@ -38,6 +39,7 @@ Everything here is planned; nothing is implemented. It assumes Phase A.
 | IPC framing (`src/ipc/`) and `proto/epochflow/task/v1/task.proto` | new | Frames and messages; protobuf only, no gRPC |
 | `IpcWorkSource` (`src/ipc/`) | new | `WorkSource` in the child over fd 3 |
 | `epochflow-task` (`apps/task_main.cpp`) | new | Hardening, handshake, run `MakeTaskHandler`, send result |
+| Fault hooks (`src/worker/faults.*`) | moved from `apps/worker_main.cpp` | `FaultPoint`, `FaultWindow`, put and commit hooks, linked by both binaries |
 | `Worker`, `JobFailed` | modified | `exit_worker` after a worker-local fault (`backoff` comes from Phase A) |
 | `CoordinatorClient` | modified | Renew deadline clamp in process mode |
 | `LeaseKeeper` | unchanged | Renew |
@@ -177,6 +179,12 @@ message TaskConfig {
   int64 blob_reserve_bytes = 5;
   bytes worker_id = 6;   // log prefix
   string fault = 7;      // fault injection inside the task process
+  int64 load_failure_backoff_ms = 8;  // --artifact-failure-backoff-ms
+  bool log_steps = 9;                 // --log-steps
+  int32 commit_attempts = 10;         // WorkerOptions::report_attempts
+  int64 commit_backoff_ms = 11;       // WorkerOptions::report_backoff
+  int64 fault_skip = 12;              // --fault-skip
+  int64 fault_count = 13;             // --fault-count
 }
 
 message CheckpointRef {
@@ -230,7 +238,11 @@ group): length 0 or above the maximum (checked before allocating); unparseable
 message; no `body`; anything before `Hello` or a second `Hello`; a request
 before the previous one was answered; a `ConfirmExternal` whose
 `(operation_id, request)` did not get `START` in this attempt; an unspecified
-enum where one is required. In the child, a reply of the wrong kind is fatal. A
+enum where one is required; a negative `Failed.backoff_ms`. A `backoff_ms` above
+`--artifact-failure-backoff-ms` is not a violation: the supervisor clamps it to
+that value, because `Worker::Execute` keeps renewing the lease while it waits,
+so a buggy child could otherwise hold the job indefinitely
+(`Supervisor.ChildBackoffIsClamped`). In the child, a reply of the wrong kind is fatal. A
 missing, unparseable or wrong-version `Hello` is a worker-local fault.
 
 The child's `IpcWorkSource` implements the four proxied `WorkSource` calls with
@@ -261,7 +273,8 @@ grace).
 | Running | violation | `SIGKILL` | Reaping (abnormal) |
 | Starting, Running | lease lost / timeout / forced shutdown | record cause, `SIGTERM` to group, arm grace | Cancelling |
 | Cancelling | `ConfirmExternal` | forward | Cancelling |
-| Cancelling | other request | reply `STATUS_STALE`, log, do not forward | Cancelling |
+| Cancelling | `CommitCheckpoint`, cause is not lease loss | forward | Cancelling |
+| Cancelling | other request, or `CommitCheckpoint` after lease loss | reply `STATUS_STALE`, log, do not forward | Cancelling |
 | Cancelling | `Result` frame | store it | Cancelling |
 | Cancelling | second cause | keep the first; lease loss overrides for reporting | Cancelling |
 | Cancelling | grace expires | `SIGKILL` to group | Reaping |
@@ -290,7 +303,7 @@ exception as an abnormal end, so an open intent still gives `UNKNOWN`.
 
 | Race | Resolution |
 | --- | --- |
-| Child exits with frames still buffered | On pidfd readable, `SIGKILL` the group **first** (no descendant can write more), then read non-blocking until EOF or `EAGAIN`. From a dead child only two requests are forwarded: `ConfirmExternal` for an operation that got `START` in this attempt, and `CommitCheckpoint` if the attempt was not cancelled (I16). Never `BeginExternal`: it would record a `STARTED` intent for a call that never happened. A buffered `Result` still counts |
+| Child exits with frames still buffered | On pidfd readable, `SIGKILL` the group **first** (no descendant can write more), then read non-blocking until EOF or `EAGAIN`. From a dead child only two requests are forwarded: `ConfirmExternal` for an operation that got `START` in this attempt, and `CommitCheckpoint` unless the attempt lost its lease (I16). Never `BeginExternal`: it would record a `STARTED` intent for a call that never happened. A buffered `Result` still counts |
 | Child exits while its request is in an RPC | The RPC completes and updates the open-intent record; only then is the exit handled |
 | Lease lost during a proxied RPC | The loop is inside the call; on return it sees the eventfd and sends `SIGTERM`. The coordinator fences the request itself (stale after reclaim, valid before, as today). See the cancellation bound |
 | Lease lost just before a request | Forwarding one more fenced request is harmless: the coordinator fences it. Refusal is an optimization of the enforced rule I16 |
@@ -410,8 +423,8 @@ retried has the same content. `ApplyLedger` deduplicates as before.
 | Charged, `ConfirmExternal` not sent or half sent | Lease held: `UNKNOWN` |
 | `ConfirmExternal` fully sent | Forwarded during the drain (retried by the supervisor if the call fails); if accepted, intent closed and the retry reuses it (`CONFIRMED`) |
 | `ConfirmExternal` still failing after the supervisor's retries, or rejected | Stays open: `UNKNOWN`; reconciliation accepts the matching evidence (ADR 0006) |
-| Any of these after lease loss | No report: `MarkUnknown` would be stale. Recovery is by reclaim: with the I5 fix the last attempt ends `UNKNOWN`; otherwise the job is re-queued and the next `BeginExternal` returns `IN_DOUBT` (-> `UNKNOWN`) or `CONFIRMED` |
-| `BeginExternal` threw (outcome unknown) | The intent is not treated as open: the child got no `START` and cannot call the provider. A recorded intent is found by the next attempt, or by the I5 fix on the last one |
+| Any of these after lease loss | No report: `MarkUnknown` would be stale. Recovery is by reclaim: on the last attempt the I5 rule (`ab6fea7`) ends the job `UNKNOWN`; otherwise the job is re-queued and the next `BeginExternal` returns `IN_DOUBT` (-> `UNKNOWN`) or `CONFIRMED` |
+| `BeginExternal` threw (outcome unknown) | The intent is not treated as open: the child got no `START` and cannot call the provider. A recorded intent is found by the next attempt, or by the I5 rule on the last one |
 
 **I8.** `ConfirmExternal` acceptance is still decided by the store; the handler
 still succeeds only after it; the supervisor adds the two checks above.
@@ -433,11 +446,17 @@ provider; enforced cancellation bounds the window.
 4. A load failure comes back as `Failed{backoff_ms}`; the supervisor copies it
    into `JobFailed::backoff` and `Worker` waits as in Phase A, in both modes.
    The startup check of `--blob-dir` stays in the worker.
-5. A child killed during `Put` leaves a temp file for GC; killed after `Put`
-   and before the commit, an orphan blob. Both are Phase A cases (I10, I11).
+5. A child killed during `Put` leaves a file in `tmp/`, which `BlobGc` removes
+   once it is older than the grace (`src/coordinator/blob_gc.cpp`, test
+   `BlobGc.RemovesStaleTempFiles`); killed after `Put` and before the commit, an
+   orphan blob that GC collects after the grace. Both are Phase A cases (I10,
+   I11).
 6. A commit forwarded from the drain after the child died is valid progress.
 7. I12: a crash is reported through `Fail`, so committed progress resets the
    stall counter. I13 is enforced by the coordinator, unchanged.
+8. When the code lands, the I9 and I10 wording in `docs/invariants.md` must say:
+   the supervisor commits with the assignment's generation; the task process
+   writes and syncs the blob before sending the commit (story 3.2b).
 
 ### Worker shutdown
 
@@ -450,13 +469,28 @@ signals, as today.
 
 ### Fault injection
 
-Hooks that live in the task handler run in the child, so `TaskConfig.fault`
-carries them:
+Today `apps/worker_main.cpp` holds every fault: the commit faults
+(`crash-before-commit`, `pause-before-commit`, `crash-after-commit`) are hooks of
+`LossyWorkSource` around `CoordinatorClient`; `crash-mid-put`, `disk-full` and
+`reserve-reached` are `BlobStoreHooks` closures; `FaultPoint` fires once per
+process and `FaultWindow` counts saves per process. Left in place, in process
+mode they would kill the worker or never run.
+
+`FaultPoint`, `FaultWindow`, the put hooks and the commit hooks move to
+`src/worker/faults.*`, linked by both binaries. In process mode the commit hooks
+wrap `IpcWorkSource` in the child. The supervisor puts `fault`, `fault_skip` and
+`fault_count` only in the first `TaskStart` of the worker process and disarms
+afterwards, so a fault still happens at most once per worker (a fresh child
+would otherwise fire it again on every attempt). Skip and count apply inside
+that one task process: unlike thread mode they do not carry over to later jobs,
+and a fault its first task never reaches does not fire.
 
 | `--fault` in process mode | Effect |
 | --- | --- |
 | `crash-after-effect` | The **task** dies; the worker reports it |
 | `crash-mid-put`, `crash-before-commit`, `crash-after-commit` (Phase A) | The **task** dies at that point; the attempt is re-queued, not lease-expired |
+| `disk-full`, `reserve-reached` (Phase A) | Run in the task; saves in the window are skipped |
+| `checkpoint-over-charge` (Phase A) | Stays in the worker: its hook calls `Put` and `CoordinatorClient::CommitCheckpoint` directly, bypassing the proxy. Acceptable: the coordinator still enforces I13 |
 | `pause-before-effect`, `pause-before-commit` (Phase A) | The child sends `SIGSTOP` to its parent, then to itself. The harness resumes the child first, then the worker, preserving the "whole worker frozen" scenario; the stale rejection (from the coordinator or the supervisor) must be logged |
 | `external-timeout` | `FileProvider` in the child |
 | `lose-confirm`, `drop-report-ack`, `crash-before-work`, `pause-before-report` | Unchanged, in the worker |
@@ -485,7 +519,9 @@ Fixed constants: handshake 5 s, maximum frame 8 MiB,
 
 `RLIMIT_AS` counts virtual address space: binary and libraries, thread stacks,
 allocator arenas, and data. For `train`, allow at least twice the state size
-plus 256 MiB. It is incompatible with sanitizer builds (tests skip there).
+plus 256 MiB. Check this rule against Phase A NFR-A7 (peak RSS <= 2 x state +
+100 MiB) before documenting it: address space is larger than resident memory. It
+is incompatible with sanitizer builds (tests skip there).
 `RLIMIT_NPROC` is not offered: it counts per user, not per task.
 `RLIMIT_NOFILE` is not offered: no measured need.
 
@@ -495,7 +531,7 @@ plus 256 MiB. It is incompatible with sanitizer builds (tests skip there).
 | --- | --- | --- | --- |
 | I14 | The worker reports or acquires only when no process of the previous attempt's group exists. | Supervisor returns, or lets an exception out, only after step 4 of reaping (RAII guard), else the worker exits | `ReturnsOnlyAfterGroupIsReaped`, `ExceptionInSupervisorStillReapsBeforeReturn`, `GrandchildIgnoringSigtermIsKilledAndReaped`, `ReapDeadlineExitsWorker` |
 | I15 | A task process has no assignment authority: fenced requests are sent only by the supervisor with the current job id and generation; only the worker reports. | IPC schema (no such fields or messages), supervisor | `ChildRequestCarriesAssignmentGeneration`, `StaleGenerationThroughProxyIsRejected`, `ConfirmWithoutStartIsViolation` |
-| I16 | After the supervisor observes cancellation, it forwards no new request except `ConfirmExternal`. While the worker runs, the old group is dead at most grace (plus up to two proxied-RPC timeouts when calls are in flight) after the job can be reassigned (see the cancellation bound). | Cancelling state; Renew deadline clamp | `NoNewEffectAfterLeaseLost`, `ConfirmIsForwardedAfterLeaseLost`, `SigtermIgnoringTaskIsKilledAfterGrace`, `RenewDeadlineIsClampedToThirdOfLease` |
+| I16 | After the supervisor observes cancellation, it forwards no new request except `ConfirmExternal`, and `CommitCheckpoint` when the cause is not lease loss (the lease is still held; the coordinator still fences, I9). While the worker runs, the old group is dead at most grace (plus up to two proxied-RPC timeouts when calls are in flight) after the job can be reassigned (see the cancellation bound). | Cancelling state; Renew deadline clamp | `NoNewEffectAfterLeaseLost`, `ConfirmIsForwardedAfterLeaseLost`, `CommitIsForwardedAfterTimeout`, `SigtermIgnoringTaskIsKilledAfterGrace`, `RenewDeadlineIsClampedToThirdOfLease` |
 | I17 | With an open intent, every end other than lease loss is reported `UNKNOWN`: no success, no failure. | Classification | `CrashWithOpenIntentIsUnknown`, `TimeoutWithOpenIntentIsUnknown`, `FailedResultWithOpenIntentIsUnknown`, `BufferedConfirmClosesIntent` |
 | I18 | The task process does not outlive its worker. (The leader only; see limitations.) | `PDEATHSIG` and parent check | `WorkerSigkillKillsTask`, `TaskExitsIfParentAlreadyGone` |
 | I19 | No task work runs before the task process has its limits and hardening. | `TaskStart` sent after `prlimit` | `LimitsAreSetBeforeTaskStart`, `TaskSendsNothingBeforeTaskStart` |
@@ -515,6 +551,8 @@ with an unresolved external operation.
 | Task crash (`SIGSEGV`, `SIGABRT`, `SIGKILL`, non-zero exit), no open intent | `FailJob` retryable | `PENDING` | `REQUEUED` |
 | Same with an open intent | `MarkJobUnknown` | `UNKNOWN` | `UNKNOWN` |
 | Allocation failure under the memory limit | As a failed result or crash above | | |
+| Same while `train` loads checkpoints | `FailJob` retryable after the load backoff (5 s default), not at once | `PENDING` | `REQUEUED` |
+| Same while `train` saves a checkpoint | None for the save: it is skipped and the task continues | Unchanged | |
 | Timeout | As crash, reason "timeout" | | |
 | Protocol violation after the handshake | As crash | | |
 | Worker-local fault (spawn, exec, `Hello`, version, `prlimit`) | One `FailJob` retryable after backoff; worker exits non-zero | `PENDING` | `REQUEUED` |
@@ -537,7 +575,8 @@ with an unresolved external operation.
 | `src/worker/supervisor.*` | New |
 | `src/worker/worker.*` | `exit_worker` |
 | `src/client/coordinator_client.*` | Renew deadline clamp |
-| `apps/task_main.cpp`, `apps/CMakeLists.txt` | New binary |
+| `apps/task_main.cpp`, `apps/CMakeLists.txt` | New binary; links `epochflow` and `epochflow_blob` (so `OpenSSL::Crypto`; loading libcrypto adds startup cost), no gRPC |
+| `src/worker/faults.*` | Fault hooks moved from `apps/worker_main.cpp`, shared by both binaries |
 | `apps/worker_main.cpp` | Flags, subreaper, self-check, signals, faults |
 | `src/worker/external_provider.cpp` | Confirmation is `ch_<pid>_<counter>`; with one process per job, reused pids can repeat it. Add a per-process nonce |
 | `Dockerfile` | Build and ship `epochflow-task` |
@@ -578,6 +617,11 @@ to run.
 - `PR_SET_DUMPABLE 0` blocks same-user debugging of a running task.
 - Fast crash reporting can use up `max_attempts` quickly on transient causes.
 - `RLIMIT_AS` is a coarse memory bound.
+- A large save does not fit the grace. E-A1 medians at 256 MiB are about 265 ms
+  to serialize, 65 ms to hash and 150 ms to put
+  (`docs/benchmarks/phase-a/e-a1/summary.md`); extrapolated to 1 GiB that
+  exceeds the 1 s grace, so a cancelled large save is likely killed mid-`Put`
+  and its temp file left for GC.
 
 ## Related documents
 

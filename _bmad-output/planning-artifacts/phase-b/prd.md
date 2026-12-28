@@ -77,6 +77,11 @@ the stale code from running.
 | FR-B13 | Logs record task start (pid), end cause (result, exit status, signal, timeout, cancellation), escalation to `SIGKILL`, refused requests, leftover processes, and the task's peak RSS and CPU time. |
 | FR-B14 | Fault injection and fault tests cover task crash, worker crash, lease loss, a task ignoring `SIGTERM` with descendants, and open external intents, in process mode; existing scenarios still pass in thread mode. |
 
+FR-B6 note: under `--task-memory-mb`, an allocation failure while `train` loads
+checkpoints is a retryable failure reported after the load backoff (5 s by
+default), not at once; during a save the checkpoint is skipped and the task goes
+on.
+
 ## Non-functional requirements
 
 All thresholds are targets, evaluated by the
@@ -106,8 +111,7 @@ All thresholds are targets, evaluated by the
   timeout, and a confirmation forwarded near the end of the grace up to one
   more. A frozen worker observes the loss within 2/3 of a lease after resuming.
 - No coordinator, database schema, or public protobuf change.
-- Depends on the I5 fix (branch `fix/i5-unconfirmed-failure`) and, for FR-B11,
-  on Phase A.
+- The I5 fix (`ab6fea7`) and Phase A, on which FR-B11 depends, are on main.
 - AGENTS.md: test first, small commits, documentation in the same change.
 
 ## Risks
