@@ -34,7 +34,9 @@ target_link_libraries(epochflow_blob PUBLIC OpenSSL::Crypto)
 
 # Task IPC (ADR 0011): framing and the task's side of the channel. No gRPC.
 add_library(epochflow_ipc STATIC
+  ipc/channel.cpp
   ipc/frame.cpp
+  ipc/ipc_work_source.cpp
 )
 target_link_libraries(epochflow_ipc PUBLIC epochflow epochflow_task_proto)
 

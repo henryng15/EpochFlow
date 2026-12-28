@@ -188,6 +188,12 @@ backoff is a protocol violation, and the supervisor kills the task's process
 group. The task treats a reply of the wrong kind, or one it cannot read, as
 fatal: it sends nothing further and exits.
 
+**In the task.** `IpcWorkSource` makes the four proxied calls look like any
+`WorkSource`: it writes the request and blocks for the reply. `call_failed`
+becomes an exception, as a transport error does in thread mode, and a later call
+may still succeed. A closed peer is an error, not `SIGPIPE`. `Acquire`,
+`Renew` and the report methods throw `std::logic_error`.
+
 ## Related documents
 
 - [Architecture](architecture.md)
