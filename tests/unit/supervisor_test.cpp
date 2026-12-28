@@ -922,12 +922,16 @@ struct OrderedApi : ProcessApi {
   }
 };
 
-// Holds the supervisor once it answered START, so that the task is dead, with
-// its next frames buffered, before they are read.
-void PauseAfterStart(SupervisorOptions& options) {
+// Holds the supervisor once it answered START until the task has exited, so
+// that its next frames are all read after its death. The zombie is left for the
+// supervisor to reap.
+void HoldUntilTaskExits(SupervisorOptions& options) {
   options.log = [](std::string_view line) {
-    if (line.find("operation started") != std::string_view::npos) {
-      std::this_thread::sleep_for(milliseconds{300});
+    if (line.find("operation started") == std::string_view::npos) return;
+    const auto pid = std::stoi(std::string(line.substr(line.find("task pid=") + 9)));
+    siginfo_t info{};
+    while (::waitid(P_PID, static_cast<id_t>(pid), &info, WEXITED | WNOWAIT) != 0 &&
+           errno == EINTR) {
     }
   };
 }
@@ -939,7 +943,7 @@ TEST(Supervisor, BufferedConfirmClosesIntent) {
   OrderedApi api;
   api.calls = &source.calls;
   SupervisorOptions options = Options(fixture.Mode("begin-confirm-die"));
-  PauseAfterStart(options);
+  HoldUntilTaskExits(options);
   Supervisor supervisor(options, source, api);
   supervisor.SelfCheck();
   source.calls.clear();
@@ -965,9 +969,18 @@ TEST(Supervisor, RetriesFailedBufferedConfirm) {
   source.confirm_failures = 1;
   const Assignment a = source.Submit("x");
   SupervisorOptions options = Options(fixture.Mode("begin-confirm-die"));
-  PauseAfterStart(options);
-  const HandlerResult result = RunWith(source, a, options);
+  HoldUntilTaskExits(options);
+  OrderedApi api;
+  api.calls = &source.calls;
+  Supervisor supervisor(options, source, api);
+  supervisor.SelfCheck();
+  source.calls.clear();
+  const HandlerResult result = supervisor.Run(a, std::stop_token{});
   EXPECT_EQ(Succeeded(result), "failed: task exited with status 3 without a result");
+  ASSERT_GE(source.calls.size(), 4u);
+  EXPECT_EQ(source.calls[1], std::format("kill {}", SIGKILL));  // the group first
+  EXPECT_EQ(source.calls[2], "confirm op=op");                 // forwarded, lost
+  EXPECT_EQ(source.calls.back(), "confirm op=op");             // and retried
   EXPECT_EQ(std::ranges::count(source.calls, "confirm op=op"), 2);
 }
 
@@ -976,7 +989,7 @@ TEST(Supervisor, BufferedBeginIsNotForwarded) {
   Proxied source;
   const Assignment a = source.Submit("x");
   SupervisorOptions options = Options(fixture.Mode("begin-then-begin"));
-  PauseAfterStart(options);
+  HoldUntilTaskExits(options);
   const HandlerResult result = RunWith(source, a, options);
   EXPECT_TRUE(std::holds_alternative<JobUnknown>(result)) << Succeeded(result);
   EXPECT_EQ(source.calls, (std::vector<std::string>{"begin job=1 generation=1 op=op"}));
