@@ -72,7 +72,7 @@ v1::ChildMessage Confirm(const std::string& operation) {
 }
 
 // A task that starts an external operation and then ends badly, by `mode`.
-int External(epochflow::ipc::Channel& channel, const std::string& mode) {
+int External(epochflow::ipc::Channel& channel, const std::string& mode, const sigset_t& sigterm) {
   v1::SupervisorMessage answer;
   if (mode == "confirm-without-start") {
     channel.Send(Confirm("op"));
@@ -82,6 +82,14 @@ int External(epochflow::ipc::Channel& channel, const std::string& mode) {
   channel.Send(Begin("op"));
   channel.Receive(answer);
   if (mode == "begin-then-die") return 3;
+  if (mode == "begin-late-confirm") {
+    // The confirmation is written after the SIGTERM and then the task hangs.
+    int signal = 0;
+    ::sigwait(&sigterm, &signal);
+    std::this_thread::sleep_for(milliseconds{100});
+    channel.Send(Confirm("op"));
+    Sleep();
+  }
   if (mode == "begin-confirm-die") {
     channel.Send(Confirm("op"));
     return 3;
@@ -183,7 +191,7 @@ int main(int argc, char** argv) {
   sigset_t sigterm;
   sigemptyset(&sigterm);
   sigaddset(&sigterm, SIGTERM);
-  if (mode == "after-cancel") ::sigprocmask(SIG_BLOCK, &sigterm, nullptr);
+  if (mode == "after-cancel" || mode == "begin-late-confirm") ::sigprocmask(SIG_BLOCK, &sigterm, nullptr);
   channel.Send(hello);
 
   if (mode == "never-read") Sleep();
@@ -195,7 +203,7 @@ int main(int argc, char** argv) {
     return 0;
   }
 
-  if (mode.starts_with("begin-") || mode == "confirm-without-start") return External(channel, mode);
+  if (mode.starts_with("begin-") || mode == "confirm-without-start") return External(channel, mode, sigterm);
 
   if (mode.starts_with("commit")) return Commit(channel, mode);
   if (mode == "after-cancel") return AfterCancel(channel, sigterm);

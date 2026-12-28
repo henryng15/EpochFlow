@@ -1015,6 +1015,42 @@ TEST(Supervisor, BufferedBeginIsNotForwarded) {
   EXPECT_EQ(source.calls, (std::vector<std::string>{"begin job=1 generation=1 op=op"}));
 }
 
+// Delivers the SIGKILL to the group late, as a task slow to be scheduled away
+// would see it: it can still write after the supervisor asked for its death.
+struct SlowKillApi : ProcessApi {
+  bool armed = false;  // after the self-check
+  std::jthread killer;
+  int Kill(pid_t pid, int signal) override {
+    if (!armed || signal != SIGKILL) return ProcessApi::Kill(pid, signal);
+    if (!killer.joinable()) {
+      killer = std::jthread([this, pid] {
+        std::this_thread::sleep_for(milliseconds{400});
+        ProcessApi::Kill(pid, SIGKILL);
+      });
+    }
+    return 0;
+  }
+};
+
+TEST(Supervisor, ConfirmWrittenBeforeTheKillTakesEffectIsForwarded) {
+  Fixture fixture;
+  Proxied source;
+  const Assignment a = source.Submit("x");
+  std::stop_source lease;
+  SupervisorOptions options = Options(fixture.Mode("begin-late-confirm"));
+  options.kill_grace = milliseconds{10};
+  options.log = [&lease](std::string_view line) {
+    if (line.find("operation started") != std::string_view::npos) lease.request_stop();
+  };
+  SlowKillApi api;
+  Supervisor supervisor(options, source, api);
+  supervisor.SelfCheck();
+  api.armed = true;
+  supervisor.Run(a, lease.get_token());
+  EXPECT_EQ(std::ranges::count(source.calls, "confirm op=op"), 1);
+  ExpectNoChildren();
+}
+
 TEST(Supervisor, HalfWrittenConfirmIsUnknown) {
   Fixture fixture;
   Proxied source;

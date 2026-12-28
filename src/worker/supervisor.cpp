@@ -577,10 +577,21 @@ class Supervisor::Session {
   // Kills the group first, so that no descendant can add to what is read.
   void KillAndDrain() {
     api_.Kill(-pid_, SIGKILL);
+    // The signal is asynchronous: until the leader has exited it may still
+    // finish writing, and a complete confirmation must be seen.
+    pollfd exited{pidfd_, POLLIN, 0};
+    while (::poll(&exited, 1, Remaining(ReapDeadline())) < 0 && errno == EINTR) {
+    }
     draining_ = true;
     // Bounded: a descendant that left the group may still hold the channel.
     for (std::size_t reads = 0; reads < 256 && !eof_ && Read(); ++reads) {
     }
+  }
+
+  // One deadline for the wait after the kill and for reaping.
+  Steady::time_point ReapDeadline() noexcept {
+    if (!reap_deadline_) reap_deadline_ = Steady::now() + options_.reap_timeout;
+    return *reap_deadline_;
   }
 
   // Kills the group and reaps every member (I14), under one deadline after
@@ -589,7 +600,7 @@ class Supervisor::Session {
   void Reap() noexcept {
     if (pid_ <= 0) return;
     api_.Kill(-pid_, SIGKILL);
-    const auto deadline = Steady::now() + options_.reap_timeout;
+    const auto deadline = ReapDeadline();
     milliseconds pause{1};
     const auto wait = [&](const char* what) {
       if (Steady::now() >= deadline) {
@@ -692,6 +703,7 @@ class Supervisor::Session {
   std::stop_token lease_lost_;
   State state_ = State::kStarting;
   std::optional<Steady::time_point> deadline_;
+  std::optional<Steady::time_point> reap_deadline_;
   ipc::FrameDecoder decoder_;
   std::string outbox_;
   bool replying_ = false;  // outbox_ answers a request
