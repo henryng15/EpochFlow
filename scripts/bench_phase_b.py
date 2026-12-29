@@ -179,7 +179,7 @@ def run_seconds(experiment, cell, arm, p):
     if experiment == "e-b4":
         return 6
     if experiment == "e-b5":
-        return 4 + p["timeout_ms"] / 1000
+        return 4 + 2 * p["timeout_ms"] / 1000
     if experiment == "e-b6":
         return 10
     return CHAOS_RUN_S.get((int(f["workers"]), int(f["jobs"])), 15) + 2
@@ -238,8 +238,6 @@ def exclusion(row):
         return "retries, lease expirations or rejected reports without a fault"
     if experiment == "e-b1" and row.get("killed") is False:
         return "the job finished before the kill"
-    if experiment == "e-b4" and row.get("in_flight") is False and "in-flight" in row["cell"]:
-        return "no proxied call was in flight at lease loss"
     return ""
 
 
@@ -711,6 +709,18 @@ def run_e_b4(ctx, cell, arm, rep):
 
 # --- E-B5: limits ------------------------------------------------------------
 
+ALLOCATION_ENDS = ("allocation failed", "task killed by signal 6 ")
+
+
+def classified(name, trace, state, result, error):
+    """Whether a fixture's job ended as specified. Every end but the success is
+    a retryable failure, so two attempts give REQUEUED then FAILED."""
+    if name == "success-after-timeout":
+        return (trace, state, result) == (["COMPLETED"], "COMPLETED", "finished")
+    ends = ("task cancelled: timeout",) if name == "spin" else ALLOCATION_ENDS
+    return (trace, state) == (["REQUEUED", "FAILED"], "FAILED") and any(e in error for e in ends)
+
+
 def run_e_b5(ctx, cell, arm, rep):
     p, name = ctx.p, cell_fields(cell)["fixture"]
     timed = not name.startswith("allocate")
@@ -721,25 +731,25 @@ def run_e_b5(ctx, cell, arm, rep):
             mode = "spin" if name == "spin" else "succeed-after-term"
             args = [r.fixture(mode), f"--task-timeout-ms={p['timeout_ms']}"]
         r.start_worker("w1", extra=[*args, f"--task-kill-grace-ms={p['grace_ms']}"])
-        job = r.submit("x", max_attempts=1)
-        start = r.await_event("task_start", job, 1, "the task to start")
-        end = r.await_event("task_end", job, 1, "the task to be reaped")
-        r.wait_finished(30)
+        job = r.submit("x", max_attempts=2)
+        r.await_event("task_end", job, 1, "the task to be reaped")
+        r.wait_finished(60)
         state, result = r.state(job)
+        trace = [o for [o] in r.rows("SELECT coalesce(outcome, '') FROM job_attempts "
+                                     f"WHERE job_id = {job} ORDER BY generation")]
         row = r.correctness()
         error = r.cluster.job(job).get("error", "")
-        if name == "success-after-timeout":
-            classified = (state, result) == ("COMPLETED", "finished")
-        elif name == "spin":
-            classified = state == "FAILED" and "task cancelled: timeout" in error
-        else:
-            classified = state == "FAILED" and ("allocation failed" in error
-                                                or "task killed by signal" in error)
-        checks = {"classified as specified": classified, "stopped": row["orphans"] == 0}
-        return {"fixture": name, "state": state, "error_text": error,
-                "overshoot_ms": round((end["ts"] - start["ts"]) * 1000 - p["timeout_ms"], 3)
-                if timed else None,
-                "checks": checks, "passed": all(checks.values()), **row}
+        overshoot = None
+        if timed:  # the worst of the attempts
+            overshoot = max(
+                round((e["ts"] - find(r.tail.events, "task_start", job, e["generation"])["ts"])
+                      * 1000 - p["timeout_ms"], 3)
+                for e in r.tail.events if e["event"] == "task_end" and e["job"] == job)
+        checks = {"classified as specified": classified(name, trace, state, result, error),
+                  "stopped": row["orphans"] == 0}
+        return {"fixture": name, "state": state, "trace": trace, "error_text": error,
+                "overshoot_ms": overshoot, "checks": checks, "passed": all(checks.values()),
+                **row}
 
 
 # --- E-B6: fault matrix ------------------------------------------------------
@@ -1536,6 +1546,10 @@ def shown(values, digits=3):
     return ", ".join(f"{k}: {fmt(v, digits)}" for k, v in values.items()) or "no data"
 
 
+def p95_of(values):
+    return bench.percentile(values, 95)
+
+
 def criteria(data):
     """[(id, verdict, evidence)] for AC-B1..AC-B12 over {experiment: (env, rows)}."""
     rows = {e: (included(data[e][1]) if e in data else []) for e in EXPERIMENTS}
@@ -1586,19 +1600,28 @@ def criteria(data):
     for c in names("e-b4"):
         task = cell_fields(c)["task"]
         runs = [r for r in rows["e-b4"] if r["cell"] == c]
-        values = values_of(runs, "cancel_ms")
-        if not values:
+        if not values_of(runs, "cancel_ms"):
             violated.append(None)
             continue
         grace = data["e-b4"][0]["parameters"]["grace_ms"]
         lease = data["e-b4"][0]["parameters"]["lease_ms"]
-        if task == "cooperating":
-            value, limit = bench.percentile(values, 95), 200
+        if task == "in-flight":
+            # A run whose call was not in flight is a cooperating task with no
+            # call, and held to that limit.
+            alone = [r for r in runs if r.get("in_flight") is False]
+            judged = [(c, max, [r for r in runs if r not in alone],
+                       grace + 200 + min(5000, lease // 2)),
+                      (f"{c}, no call in flight", p95_of, alone, 200)]
+        elif task == "cooperating":
+            judged = [(c, p95_of, runs, 200)]
         else:
-            value = max(values)
-            limit = grace + 200 + (min(5000, lease // 2) if task == "in-flight" else 0)
-        violated.append(value > limit)
-        evidence.append(f"{c}: {fmt(value, 1)} (<= {limit})")
+            judged = [(c, max, runs, grace + 200)]
+        for label, reduce, part, limit in judged:
+            values = values_of(part, "cancel_ms")
+            if values:
+                value = reduce(values)
+                violated.append(value > limit)
+                evidence.append(f"{label}: {fmt(value, 1)} (<= {limit})")
     reaped = [v for e in ("e-b4", "e-b6", "e-b6-chaos")
               for v in values_of([r for r in every[e] if "in-flight" not in r["cell"]],
                                  "reclaim_to_reaped_ms")]
@@ -1608,8 +1631,11 @@ def criteria(data):
         evidence.append(f"reclaim to reaped max of {len(reaped)}: {fmt(max(reaped), 1)} "
                         f"(<= {grace + 200})")
     violated += [r.get("passed") is False for r in every["e-b4"]]
+    excluded = sum(bool(r.get("excluded")) for r in every["e-b4"])
+    if excluded:
+        evidence.append(f"{excluded} E-B4 runs excluded")
     out.append(("AC-B6", bounded(any(violated), complete("e-b4", "e-b6", "e-b6-chaos")
-                                 and None not in violated and bool(reaped)),
+                                 and None not in violated and not excluded and bool(reaped)),
                 "; ".join(evidence) or "no data"))
 
     failed = sum(not r["passed"] for r in every["e-b5"])

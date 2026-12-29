@@ -125,8 +125,6 @@ class ExclusionTest(unittest.TestCase):
         self.assertIn("without a fault",
                       pb.exclusion(row("e-b0", "c", "baseline", rejected_reports=1)))
         self.assertIn("before the kill", pb.exclusion(row("e-b1", "c", "thread", killed=False)))
-        self.assertIn("in flight", pb.exclusion(
-            row("e-b4", "fault=lose-lease,task=in-flight", "process", in_flight=False)))
 
     def test_anomalies_of_process_mode_and_of_fault_runs_stay_in(self):
         self.assertEqual(pb.exclusion(row("e-b2a", "c", "process", retries=3)), "")
@@ -357,6 +355,54 @@ class OutcomeTest(unittest.TestCase):
             with open(log) as f:
                 self.assertEqual(sorted(f.read().split("\n")[:-1]),
                                  ["job-1 first", "job-1 second"])
+
+
+class InFlightTest(unittest.TestCase):
+    CELL = "fault=lose-lease,task=in-flight"
+
+    def data(self, **fields):
+        data = passing_data()
+        r = next(r for r in data["e-b4"][1] if r["cell"] == self.CELL)
+        r.update(fields)
+        return data
+
+    def test_a_run_without_a_call_in_flight_is_kept_under_the_no_call_limit(self):
+        self.assertEqual(pb.exclusion(row("e-b4", self.CELL, "process", in_flight=False)), "")
+        self.assertEqual(verdicts(self.data(in_flight=False, cancel_ms=201.0))["AC-B6"],
+                         "not met")
+        self.assertEqual(verdicts(self.data(in_flight=False, cancel_ms=200.0))["AC-B6"], "met")
+        self.assertEqual(verdicts(self.data(cancel_ms=1700.0))["AC-B6"], "met")
+
+    def test_any_excluded_cancellation_run_is_inconclusive(self):
+        data = self.data(excluded="some reason", cancel_ms=5000.0)
+        self.assertEqual(verdicts(data)["AC-B6"], "inconclusive")
+
+    def test_a_cell_without_values_is_inconclusive(self):
+        data = passing_data()
+        for r in data["e-b4"][1]:
+            if r["cell"] == self.CELL:
+                r["cancel_ms"] = None
+        self.assertEqual(verdicts(data)["AC-B6"], "inconclusive")
+
+
+class LimitFixtureTest(unittest.TestCase):
+    TWICE = ["REQUEUED", "FAILED"]
+
+    def test_classification_needs_the_specified_trace_and_end(self):
+        def classified(name, trace, state, result="", error=""):
+            return pb.classified(name, trace, state, result, error)
+        for name, error in (("spin", "task cancelled: timeout"),
+                            ("allocate-256", "allocation failed"),
+                            ("allocate-1024", "task killed by signal 6 (SIGABRT)")):
+            self.assertTrue(classified(name, self.TWICE, "FAILED", error=error), name)
+            self.assertFalse(classified(name, ["FAILED"], "FAILED", error=error), name)
+            self.assertFalse(classified(name, self.TWICE, "COMPLETED", error=error), name)
+        for error in ("task killed by signal 9 (SIGKILL)", "task killed by signal 11 (SIGSEGV)",
+                      "task cancelled: timeout"):
+            self.assertFalse(classified("allocate-256", self.TWICE, "FAILED", error=error), error)
+        self.assertTrue(classified("success-after-timeout", ["COMPLETED"], "COMPLETED",
+                                   "finished"))
+        self.assertFalse(classified("success-after-timeout", self.TWICE, "COMPLETED", "finished"))
 
 
 class ChaosTest(unittest.TestCase):
