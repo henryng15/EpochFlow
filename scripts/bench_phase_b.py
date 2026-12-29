@@ -343,6 +343,14 @@ def proc_cmdlines():
     return out
 
 
+def kill_marked(worker_pids):
+    """SIGKILLs the task processes, and fixtures forked from them, that these
+    workers left behind."""
+    for pid in marked(proc_cmdlines(), worker_pids):
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(pid, signal.SIGKILL)
+
+
 def orphans(worker_pids):
     """Task processes of these workers alive 1 s after the scenario."""
     time.sleep(1)
@@ -404,10 +412,13 @@ class WorkerSampler(threading.Thread):
 
 class Run(pa.Run):
     """A coordinator with a fresh schema and artifact directory, and workers in
-    one isolation mode. No artifact sampler: it would load a measured host."""
+    one isolation mode. The artifact sampler, which finds references that dangle
+    for a while, runs only where asked: it would load a measured host."""
 
-    def __init__(self, ctx, lease_ms=10000, reclaim_ms=1000, isolation=PROCESS, worker_args=()):
+    def __init__(self, ctx, lease_ms=10000, reclaim_ms=1000, isolation=PROCESS, worker_args=(),
+                 sample=False):
         super().__init__(ctx, lease_ms, reclaim_ms)
+        self.sample = sample
         self.tail = Tail(self.cluster)
         self.cluster.worker_args = [f"--isolation={isolation}", *worker_args]
         self.pids = []
@@ -418,6 +429,8 @@ class Run(pa.Run):
         except BaseException:
             self.__exit__()
             raise
+        if self.sample:
+            self.sampler.start()
         return self
 
     def start_worker(self, name, fault=None, skip=0, count=1, extra=()):
@@ -446,7 +459,10 @@ class Run(pa.Run):
                 error.evidence["orphans"] = orphans(self.dead_workers())
             except Exception as e:  # the failed outcome is recorded regardless
                 error.evidence = {"evidence_error": bench_matrix.redact(str(e))[:500]}
-        super().__exit__()
+        try:
+            super().__exit__()
+        finally:
+            kill_marked(self.pids)
 
     def dead_workers(self):
         processes = [*self.cluster.processes.values(), *self.cluster.retired]
@@ -1139,7 +1155,7 @@ def run_e_b6(ctx, name, arm, rep):
         base = pa.train_payload(mib, steps, rep)
         reference = pa.reference_digests(ctx, [base])[base]
         payload = pa.train_payload(mib, steps, rep, every)
-    with Run(ctx, 1000, 100) as r:
+    with Run(ctx, 1000, 100, sample=True) as r:
         s = pa.Scenario(r, payload, every, rep,
                         random.Random(f"{ctx.a.order_seed}:{name}:{rep}"))
         s.grace_ms = p["grace_ms"]
@@ -1155,6 +1171,7 @@ def run_e_b6(ctx, name, arm, rep):
         checks["no dangling reference"] = not row["dangling"]
         checks["no task left"] = row["orphans"] == 0
         return {"steps": steps, "checkpoint_every": every, **s.extra, **row,
+                "sampler_errors": r.sampler.errors,
                 "reclaim_to_reaped_ms": reclaim_to_reaped(r.rows(EXPIRED), r.events()),
                 "checks": checks, "passed": all(checks.values())}
 

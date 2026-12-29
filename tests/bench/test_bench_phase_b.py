@@ -5,6 +5,8 @@ synthetic."""
 
 import json
 import os
+import signal
+import subprocess
 import sys
 import tempfile
 import threading
@@ -585,6 +587,27 @@ class TornLineTest(unittest.TestCase):
         self.assertIn("torn line 1", pb.summary(data))
         data["e-b4"][0]["explanations"] = {"torn line 1": "the host was rebooted"}
         self.assertEqual(verdicts(data)["AC-B6"], "met")
+
+
+class RunCleanupTest(unittest.TestCase):
+    def test_marked_processes_left_behind_are_killed(self):
+        script = "import time; time.sleep(30)"
+        child = subprocess.Popen([sys.executable, "-c", script, "--parent-pid=999999999"])
+        try:
+            deadline = time.monotonic() + 5
+            while not pb.marked(pb.proc_cmdlines(), [999999999]) and time.monotonic() < deadline:
+                time.sleep(0.01)
+            pb.kill_marked([999999999])
+            self.assertEqual(child.wait(5), -signal.SIGKILL)
+        finally:
+            child.kill()
+
+    def test_a_run_that_samples_artifacts_starts_the_sampler(self):
+        for sample, calls in ((True, 1), (False, 0)):
+            run = pb.Run.__new__(pb.Run)
+            run.cluster, run.sampler, run.sample = mock.Mock(), mock.Mock(), sample
+            run.__enter__()
+            self.assertEqual(run.sampler.start.call_count, calls)
 
 
 class EstimateTest(unittest.TestCase):
