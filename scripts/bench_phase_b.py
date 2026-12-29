@@ -101,6 +101,7 @@ SMOKE = {
 CHAOS_RPC_TIMEOUT_MS = 500  # epochflow_cluster gives every worker this deadline
 FIXTURE_GRANDCHILDREN = "ignore-sigterm-3-grandchildren"
 ALLOWED_GROWTH_KIB = 20 * 1024
+MIN_SAMPLES = 8  # two in each quarter, for the E-B3 descriptor trend
 
 
 def params_for(experiment, smoke, reps=None):
@@ -376,6 +377,29 @@ def sample_worker(pid):
             "children": count, "zombies": zombies}
 
 
+class WorkerSampler(threading.Thread):
+    """`sample()` every `interval` seconds. A failure ends the sampling and is
+    kept in `error`: a partial series must not read as a flat one."""
+
+    def __init__(self, sample, interval=0.2):
+        super().__init__(daemon=True)
+        self.sample, self.interval = sample, interval
+        self.samples, self.error, self.stop = [], "", threading.Event()
+
+    def run(self):
+        while not self.stop.wait(self.interval):
+            try:
+                self.samples.append(self.sample())
+            except Exception as e:
+                self.error = repr(e)[:200]
+                return
+
+    def finish(self):
+        self.stop.set()
+        self.join()
+        return self.samples
+
+
 # --- one run ----------------------------------------------------------------
 
 class Run(pa.Run):
@@ -628,23 +652,13 @@ def run_e_b3(ctx, cell, arm, rep):
         r.submit("echo")
         reported(1)
         first = sample_worker(worker.pid)
-        samples, stop = [], threading.Event()
-
-        def sampler():
-            while not stop.wait(0.2):
-                try:
-                    samples.append(sample_worker(worker.pid))
-                except OSError:
-                    pass  # a child exited while it was read
-
-        thread = threading.Thread(target=sampler, daemon=True)
+        sampler = WorkerSampler(lambda: sample_worker(worker.pid))
         bench_capacity.fill_backlog(r.cluster, ctx.a.dsn, "echo", jobs - 1)
-        thread.start()
+        sampler.start()
         try:
             reported(jobs)
         finally:
-            stop.set()
-            thread.join()
+            samples = sampler.finish()
         final = sample_worker(worker.pid)
         ends = [e for e in r.tail.events if e["event"] == "task_end"]
         row = r.correctness(scope=arm == PROCESS)
@@ -652,7 +666,7 @@ def run_e_b3(ctx, cell, arm, rep):
             "SELECT count(*) FROM jobs WHERE state <> 'COMPLETED' OR "
             "convert_from(result, 'UTF8') <> 'processed:echo'")[0][0])
         return {"jobs_submitted": jobs, "fd_after_first": first["fd"], "fd_final": final["fd"],
-                "fd_samples": [s["fd"] for s in samples],
+                "fd_samples": [s["fd"] for s in samples], "sampler_error": sampler.error,
                 "rss_after_first_kib": first["rss_kib"], "rss_final_kib": final["rss_kib"],
                 "children_max": max((s["children"] for s in samples), default=0),
                 "leftovers": final["children"], "zombies": final["zombies"],
@@ -1837,8 +1851,10 @@ def criteria(data):
 
 def resources(rows, complete):
     """(verdict, evidence) of AC-B8 over the E-B3 runs."""
+    failed = sum(r.get("passed") is False for r in rows)
+    rows = [r for r in rows if "fd_final" in r]
     if not rows:
-        return INCONCLUSIVE, "no data"
+        return (NOT_MET if failed else INCONCLUSIVE), f"{failed} failed runs; no samples"
     by = {(r["arm"], r["rep"]): r for r in rows}
 
     def change(r):
@@ -1855,14 +1871,20 @@ def resources(rows, complete):
                  for (arm, rep), r in by.items() if arm == THREAD and (PROCESS, rep) in by),
                 default=0)
     rising = max(map(trend, rows))
-    verdict = bounded(fds > 4 or apart > 4 or leftovers or growth > ALLOWED_GROWTH_KIB, complete)
+    partial = sum(bool(r.get("sampler_error")) or len(r["fd_samples"]) < MIN_SAMPLES
+                  for r in rows)
+    verdict = bounded(failed or fds > 4 or apart > 4 or leftovers
+                      or growth > ALLOWED_GROWTH_KIB, complete)
     # The methodology does not say what a growth trend is: a rise from the
-    # first to the last quarter of the samples is left to the reader.
-    if verdict == MET and rising > 0:
+    # first to the last quarter of the samples of more than the one descriptor
+    # a running task holds is left to the reader.
+    if verdict == MET and (rising > 1 or partial):
         verdict = INCONCLUSIVE
     return verdict, (f"largest fd change {fds}, process against thread {apart}, rise between "
                      f"the first and last quarter of samples {fmt(rising, 1)}; zombies and "
-                     f"leftovers {leftovers}; largest worker RSS growth {growth / 1024:.1f} MiB")
+                     f"leftovers {leftovers}; largest worker RSS growth {growth / 1024:.1f} MiB; "
+                     f"{failed} failed runs; {partial} runs with a dead sampler or fewer than "
+                     f"{MIN_SAMPLES} samples")
 
 
 def gate(result):

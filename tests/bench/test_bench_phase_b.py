@@ -454,6 +454,54 @@ class ChaosReclaimTest(unittest.TestCase):
         self.assertRegex(section, r"700\.0 ms \(limit 2200\)")
 
 
+class ResourceTest(unittest.TestCase):
+    def data(self, predicate=lambda r: True, **fields):
+        data = passing_data()
+        for r in data["e-b3"][1]:
+            if predicate(r):
+                r.update(fields)
+        return data
+
+    def verdict(self, **kwargs):
+        return verdicts(self.data(**kwargs))["AC-B8"]
+
+    def test_the_two_modes_must_change_alike(self):
+        def process(r):
+            return r["arm"] == "process"
+        self.assertEqual(self.verdict(predicate=process, fd_final=16), "met")
+        data = self.data(predicate=process, fd_final=16)
+        for r in data["e-b3"][1]:
+            if r["arm"] == "thread":
+                r["fd_final"] = 11
+        self.assertEqual(verdicts(data)["AC-B8"], "not met")
+
+    def test_too_few_samples_or_a_dead_sampler_is_inconclusive(self):
+        self.assertEqual(self.verdict(fd_samples=[]), "inconclusive")
+        self.assertEqual(self.verdict(fd_samples=[12] * 7), "inconclusive")
+        self.assertEqual(self.verdict(sampler_error="KeyError('x')"), "inconclusive")
+        self.assertEqual(self.verdict(sampler_error="KeyError('x')", zombies=1), "not met")
+
+    def test_one_descriptor_more_is_a_running_task_not_a_trend(self):
+        self.assertEqual(self.verdict(fd_samples=[12] * 4 + [13] * 4), "met")
+        self.assertEqual(self.verdict(fd_samples=[12] * 4 + [14] * 4), "inconclusive")
+
+    def test_a_failed_run_is_not_met(self):
+        data = passing_data()
+        data["e-b3"][1][0] = row("e-b3", "jobs=10000", data["e-b3"][1][0]["arm"],
+                                 data["e-b3"][1][0]["rep"], passed=False,
+                                 outcome_failure="timeout")
+        self.assertEqual(verdicts(data)["AC-B8"], "not met")
+
+    def test_the_sampler_records_its_death(self):
+        def sample():
+            raise KeyError("VmRSS")
+        sampler = pb.WorkerSampler(sample, interval=0.001)
+        sampler.start()
+        time.sleep(0.05)
+        self.assertEqual(sampler.finish(), [])
+        self.assertIn("VmRSS", sampler.error)
+
+
 class SettingsTest(unittest.TestCase):
     ENV = {"order_seed": 1, "smoke": False, "build_type": {"phase-b": "Release"},
            "database": {"port": "15433"}, "git": "abc1234", "durability": {"fsync": "on"},
