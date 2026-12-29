@@ -286,6 +286,30 @@ class FaultScenarios(Scenarios):
         self.assertIn("in doubt operation=charge-2", c.log("coordinator"))
 
 
+    def stop_after_lease_loss(self, c, name, fault):
+        """Asks worker `name` to stop, so it takes no further job, and waits
+        until it has lost the lease of the one it holds and exited."""
+        worker = c.processes[name]
+        worker.terminate()
+        self.assertEqual(worker.wait(timeout=TIMEOUT_S), 0)
+        log = c.log(name)
+        self.assertIn(f"fault={fault} firing", log)
+        self.assertIn("lease lost job=", log)
+        self.assertNotIn("reported ", log)
+
+    @with_cluster
+    def test_dropped_renewals(self, c):
+        c.start_coordinator()
+        [job] = c.submit(payment("order-1"))
+        c.start_worker("cut-off", fault="drop-renewals", work_ms=60000)
+        c.wait_for(lambda: f"acquired job={job}" in c.log("cut-off"), "the job to be taken")
+        self.stop_after_lease_loss(c, "cut-off", "drop-renewals")
+
+        c.start_worker("rescuer")
+        c.wait_states([job], {"COMPLETED"})
+        self.assertEqual(c.trace(job), ["1|cut-off|LEASE_EXPIRED", "2|rescuer|COMPLETED"])
+        self.assertEqual(c.ledger_entries("order-1"), ["1|2"])
+
 
 class ProcessFaultScenarios(ProcessIsolation, FaultScenarios):
 
@@ -374,6 +398,59 @@ class ProcessFaultScenarios(ProcessIsolation, FaultScenarios):
         self.assertEqual(c.job(job)["result"], "ledger_entry=1;deduplicated=true")
         self.assertEqual(c.trace(job), ["1|killed|LEASE_EXPIRED", "2|rescuer|COMPLETED"])
         self.assertEqual(c.ledger_entries("order-1"), ["1|1"])
+
+    @with_cluster
+    def test_lease_lost_mid_charge(self, c):
+        """The provider call outlasts the grace: the task is killed with it."""
+        c.lease_ms = 6000  # the loss, a third in, must not precede the charge
+        c.start_coordinator()
+        [job] = c.submit(external("job-1", cents=5, account="a"))  # as the fixture asks
+
+        def charges():
+            if not os.path.exists(c.provider_log):
+                return []
+            with open(c.provider_log) as f:
+                return f.read().splitlines()
+
+        c.start_worker("cut-off", fault="lose-lease",
+                       extra_args=self.misbehaving_task(c, "begin-charge-hang"))
+        c.wait_for(lambda: charges() == ["job-1 charged"], "the provider call")
+        self.stop_after_lease_loss(c, "cut-off", "lose-lease")
+        self.assertIn("still running after the grace; SIGKILL", c.log("cut-off"))
+
+        c.start_worker("rescuer")
+        c.wait_states([job], {"UNKNOWN"})
+        j = c.job(job)
+        self.assertEqual((j["attempts"], j["generation"]), ("2", "2"))
+        self.assertIn("never confirmed", j["error"])
+        self.assertEqual(charges(), ["job-1 charged"])
+
+    @with_cluster
+    def test_grandchild_ignoring_sigterm(self, c):
+        c.lease_ms = 6000  # the grandchildren must exist before the loss
+        c.start_coordinator()
+        pids = os.path.join(c.dir, "grandchildren")
+        [job] = c.submit(pids)  # the fixture writes their pids there
+        c.start_worker("cut-off", fault="drop-renewals",
+                       extra_args=self.misbehaving_task(c, "ignore-sigterm-grandchildren"))
+
+        def written():
+            if not os.path.exists(pids):
+                return []
+            with open(pids) as f:
+                text = f.read()
+            return [int(x) for x in text.split()] if text.endswith("\n") else []
+
+        c.wait_for(written, "the grandchildren")
+        task = c.task_pid("cut-off")
+        self.assertEqual(sorted(c.group_members(task)), sorted([task, *written()]))
+        self.stop_after_lease_loss(c, "cut-off", "drop-renewals")
+        self.assertEqual(c.group_members(task), [])
+
+        c.start_worker("rescuer")
+        c.wait_states([job], {"COMPLETED"})
+        self.assertEqual(c.job(job)["result"], f"processed:{pids}")
+        self.assertEqual(c.trace(job), ["1|cut-off|LEASE_EXPIRED", "2|rescuer|COMPLETED"])
 
     @with_cluster
     def test_task_binary_replaced_mid_run(self, c):

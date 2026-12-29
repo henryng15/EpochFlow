@@ -70,6 +70,11 @@ constexpr const char* kUsage = R"(usage: epochflow-worker [flags]
                                 crash-after-effect   SIGKILL right after the side
                                                      effect, before recording or
                                                      reporting anything else
+                                lose-lease           a renewal answers stale
+                                drop-renewals        a renewal fails and never
+                                                     reaches the coordinator
+                                                     (both after --fault-skip
+                                                     renewals)
                                 pause-before-effect  SIGSTOP before the side effect
                                 pause-before-report  SIGSTOP before reporting
                                                      (resume with SIGCONT)
@@ -98,7 +103,8 @@ constexpr const char* kUsage = R"(usage: epochflow-worker [flags]
                                                      commit a checkpoint while
                                                      the charge is unresolved
   --fault-skip=N              saves (commits, for the *-commit faults) that
-                              succeed before a checkpoint fault (default 0)
+                              succeed before a checkpoint fault, or renewals
+                              before lose-lease or drop-renewals (default 0)
   --fault-count=N             length of the disk-full and reserve-reached
                               window, in saves (default 1)
   --blob-dir=PATH             artifact directory shared with the coordinator,
@@ -127,7 +133,8 @@ Logs events to stderr.
 
 constexpr const char* kFaults[] = {"crash-before-work",   "crash-after-effect", "pause-before-effect",
                                    "pause-before-report", "drop-report-ack",    "external-timeout",
-                                   "lose-confirm",        "checkpoint-over-charge"};
+                                   "lose-confirm",        "checkpoint-over-charge",
+                                   "lose-lease",          "drop-renewals"};
 // Faults counted in saves or commits, see --fault-skip.
 constexpr const char* kCheckpointFaults[] = {"crash-mid-put",      "crash-before-commit",
                                              "crash-after-commit", "pause-before-commit",
@@ -138,10 +145,16 @@ constexpr const char* kCheckpointFaults[] = {"crash-mid-put",      "crash-before
 //                    but its acknowledgement is lost; the worker retries.
 //   kEveryConfirm:   no ConfirmExternalOperation ever reaches the coordinator,
 //                    as if each one timed out.
+//   kStaleRenewal:   one Renew answers stale without reaching the coordinator.
+//   kDroppedRenewal: one Renew fails without reaching the coordinator. The
+//                    worker renews no further after either, so the coordinator
+//                    reclaims the job when the lease expires.
 class LossyWorkSource final : public epochflow::WorkSource {
  public:
-  enum class Loss { kNone, kFirstReportAck, kEveryConfirm };
-  LossyWorkSource(epochflow::WorkSource& inner, Loss loss) : inner_(inner), loss_(loss) {}
+  enum class Loss { kNone, kFirstReportAck, kEveryConfirm, kStaleRenewal, kDroppedRenewal };
+  // `renewals` is the number of renewals that succeed before a renewal loss.
+  LossyWorkSource(epochflow::WorkSource& inner, Loss loss, std::int64_t renewals)
+      : inner_(inner), loss_(loss), lost_renewal_(renewals, 1) {}
 
   // Runs at the first lost confirmation, with the assignment whose intent it
   // was. Single-threaded, like the handler that calls Begin and Confirm.
@@ -150,6 +163,13 @@ class LossyWorkSource final : public epochflow::WorkSource {
     return inner_.Acquire(w);
   }
   epochflow::CommitStatus Renew(epochflow::JobId id, epochflow::Generation g) override {
+    const bool stale = loss_ == Loss::kStaleRenewal;
+    if ((stale || loss_ == Loss::kDroppedRenewal) && lost_renewal_.Next()) {
+      epochflow::LogToStderr(std::format("fault={} firing job={} generation={}",
+                                         stale ? "lose-lease" : "drop-renewals", id, g));
+      if (stale) return epochflow::CommitStatus::kStale;
+      throw std::runtime_error("renewal lost (injected)");
+    }
     return inner_.Renew(id, g);
   }
   epochflow::CommitStatus Complete(epochflow::JobId id, epochflow::Generation g,
@@ -202,6 +222,7 @@ class LossyWorkSource final : public epochflow::WorkSource {
  private:
   epochflow::WorkSource& inner_;
   Loss loss_;
+  epochflow::FaultWindow lost_renewal_;
   std::atomic<bool> dropped_{false};
   epochflow::JobId external_job_{};
   epochflow::Generation external_generation_{};
@@ -299,10 +320,14 @@ int main(int argc, char** argv) {
     client_options.clamp_renew_to_lease = process;
     CoordinatorClient client(flags.GetString("coordinator", "127.0.0.1:50051"), client_options);
     using Loss = LossyWorkSource::Loss;
-    LossyWorkSource lossy(client, fault == "drop-report-ack" ? Loss::kFirstReportAck
-                                  : fault == "lose-confirm" || fault == "checkpoint-over-charge"
-                                      ? Loss::kEveryConfirm
-                                      : Loss::kNone);
+    LossyWorkSource lossy(client,
+                          fault == "drop-report-ack"  ? Loss::kFirstReportAck
+                          : fault == "lose-lease"     ? Loss::kStaleRenewal
+                          : fault == "drop-renewals"  ? Loss::kDroppedRenewal
+                          : fault == "lose-confirm" || fault == "checkpoint-over-charge"
+                              ? Loss::kEveryConfirm
+                              : Loss::kNone,
+                          fault_skip);
 
     std::unique_ptr<FileProvider> provider;
     if (flags.Has("provider-log")) {
