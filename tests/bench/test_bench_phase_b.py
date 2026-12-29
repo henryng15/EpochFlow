@@ -6,7 +6,11 @@ synthetic."""
 import os
 import sys
 import tempfile
+import threading
+import time
 import unittest
+from types import SimpleNamespace
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts"))
 import bench_phase_b as pb  # noqa: E402
@@ -282,6 +286,75 @@ class AggregateTest(unittest.TestCase):
         self.assertIn("| HB5 |", top)
         self.assertIn("[E-B6-CHAOS](e-b6-chaos/summary.md) | 412 | 412 | 0 | 0 | 0 |", top)
         self.assertIn("backlog exhausted", cost)
+
+
+class OutcomeTest(unittest.TestCase):
+    """A run whose expected outcome never came is a result, not an error that a
+    passing retry replaces."""
+
+    def replaced_error(self, explanation=None):
+        data = passing_data()
+        env, rows = data["e-b4"]
+        error = {**rows[0], "error": "psql failed: connection refused", "error_id": "e1"}
+        rows.insert(0, error)
+        if explanation:
+            env["explanations"] = {"e1": explanation}
+        return data
+
+    def test_a_replaced_error_without_an_explanation_is_inconclusive(self):
+        got = verdicts(self.replaced_error())
+        self.assertEqual([got[f"AC-B{i}"] for i in (6, 9, 10, 11)], ["inconclusive"] * 4)
+        self.assertEqual(got["AC-B5"], "met")  # another experiment's
+        self.assertIs(pb.gate(pb.criteria(self.replaced_error())), False)
+        got = verdicts(self.replaced_error("the database container was restarted"))
+        self.assertEqual([got[f"AC-B{i}"] for i in (6, 9, 10, 11)], ["met"] * 4)
+
+    def test_replaced_errors_are_shown_in_the_top_summary(self):
+        text = pb.summary(self.replaced_error())
+        section = text[text.index("## Errored attempts"):text.index("## Experiments")]
+        self.assertIn("psql failed: connection refused", section)
+        self.assertIn("| e-b4 |", section)
+
+    def test_a_failed_outcome_in_cancellation_is_not_met(self):
+        data = passing_data()
+        data["e-b4"][1][0].update(passed=False, checks={"outcome": False})
+        self.assertEqual(verdicts(data)["AC-B6"], "not met")
+
+    def test_a_timeout_is_recorded_as_a_completed_failed_row(self):
+        def never(*_):
+            raise pb.Missed("the task to be reaped", 60, "log tail")
+        ctx = SimpleNamespace(experiment="e-b4", a=SimpleNamespace(pg_container=None))
+        with mock.patch.dict(pb.RUNNERS, {"e-b4": never}):
+            got = pb.measured(ctx, "fault=lose-lease,task=cooperating", "process", 1)
+        self.assertNotIn("error", got)
+        self.assertEqual((got["passed"], got["timed_out"], got["cancel_ms"]), (False, True, 60000))
+        self.assertEqual(got["checks"], {"outcome: the task to be reaped": False})
+        self.assertEqual(pb.exclusion(row("e-b4", "fault=lose-lease,task=in-flight", "process",
+                                          **got)), "")
+
+    def test_a_second_charge_is_counted_and_does_not_block(self):
+        with tempfile.TemporaryDirectory() as d:
+            log = os.path.join(d, "provider.log")
+            os.mkfifo(log)
+
+            def charge(text):
+                with open(log, "a") as f:
+                    f.write(text)
+            first = threading.Thread(target=charge, args=("job-1 first\n",), daemon=True)
+            first.start()
+            time.sleep(0.1)  # blocked opening the FIFO
+            release = pb.ProviderFifo(log)
+            release.open()
+            second = threading.Thread(target=charge, args=("job-1 second\n",), daemon=True)
+            second.start()
+            second.join(5)
+            self.assertFalse(second.is_alive())
+            release.drain(5)
+            release.close()
+            first.join(5)
+            with open(log) as f:
+                self.assertEqual(sorted(f.read().split("\n")[:-1]),
+                                 ["job-1 first", "job-1 second"])
 
 
 class EstimateTest(unittest.TestCase):

@@ -200,11 +200,36 @@ def anomalies(row):
                                     "lease_lost"))
 
 
+class Missed(RuntimeError):
+    """The system under test did not produce an outcome in time. The run is a
+    result, a completed row that failed; a fault of the harness or of its
+    infrastructure is any other exception, which is retried."""
+
+    def __init__(self, what, timeout_s, detail=""):
+        super().__init__(f"{what} (waited {timeout_s:g} s)\n{detail}".strip())
+        self.what, self.timeout_s, self.evidence = what, timeout_s, {}
+
+
+def outcome_row(experiment, cell, missed):
+    """The row of a run that missed an outcome. A latency criterion reads the
+    time waited as the latency."""
+    waited = round(missed.timeout_s * 1000)
+    row = {**missed.evidence, "passed": False, "timed_out": True,
+           "checks": {f"outcome: {missed.what}": False}, "outcome_failure": str(missed)[:2000]}
+    if experiment == "e-b1":
+        row.update(killed=True, recovery_ms=waited)
+    elif experiment == "e-b4":
+        row.update(cancel_ms=waited, in_flight=None, reclaim_to_reaped_ms=[])
+    elif experiment == "e-b5":
+        row["overshoot_ms"] = None if "allocate" in cell else waited
+    return row
+
+
 def exclusion(row):
     """Why a completed run is left out of the statistics, else "". In a no-fault
     experiment an anomaly of a process-mode run is attributed to process mode:
     the run stays in and is listed (methodology, Failure semantics)."""
-    if "error" in row:
+    if "error" in row or row.get("outcome_failure"):
         return ""
     experiment = row["experiment"]
     if experiment in CAPACITY and row.get("backlog_exhausted"):
@@ -387,16 +412,47 @@ class Run(pa.Run):
             os.symlink(self.ctx.a.fixture_task, link)
         return f"--task-binary={link}"
 
+    def __exit__(self, kind=None, error=None, traceback=None):
+        if isinstance(error, Missed):
+            try:
+                error.evidence = self.correctness(scope=False)
+                # A live worker may still be running its task; a dead one's
+                # task has outlived it.
+                error.evidence["orphans"] = orphans(self.dead_workers())
+            except Exception as e:  # the failed outcome is recorded regardless
+                error.evidence = {"evidence_error": bench_matrix.redact(str(e))[:500]}
+        super().__exit__()
+
+    def dead_workers(self):
+        processes = [*self.cluster.processes.values(), *self.cluster.retired]
+        return [p.pid for p in processes if p.poll() is not None]
+
+    def wait(self, predicate, what, timeout, interval=0.02):
+        try:
+            return super().wait(predicate, what, timeout, interval)
+        except RuntimeError as e:
+            if str(e).startswith(f"timed out waiting for {what}"):
+                raise Missed(what, timeout, str(e)) from e
+            raise
+
+    def exit_of(self, process, what, timeout):
+        try:
+            return process.wait(timeout)
+        except subprocess.TimeoutExpired:
+            raise Missed(what, timeout, self.cluster.logs()[-1500:]) from None
+
     def events(self):
         return self.tail.poll()
 
     def await_event(self, kind, job, generation, what, timeout=60):
         def event():
             found = find(self.tail.events, kind, job, generation)
-            if not found and self.cluster.processes and all(
-                    p.poll() is not None for p in self.cluster.processes.values()):
-                raise RuntimeError(f"every worker exited before {what}\n"
-                                   f"{self.cluster.logs()[-1500:]}")
+            codes = [p.poll() for p in self.cluster.processes.values()]
+            if not found and codes and None not in codes:
+                detail = self.cluster.logs()[-1500:]
+                if 2 in codes:  # a usage error: the harness's own arguments
+                    raise RuntimeError(f"a worker refused its arguments\n{detail}")
+                raise Missed(what, timeout, f"every worker exited\n{detail}")
             return found
         return self.wait(event, what, timeout)
 
@@ -632,10 +688,10 @@ def run_e_b4(ctx, cell, arm, rep):
         cancel = next((e for e in r.tail.events if e["event"] == "cancelling"
                        and e["pid"] == start["pid"]), None)
         if cancel is None or cancel["cause"] != "lease lost":
-            raise RuntimeError(f"the task ended without a lease-lost cancel: {end['how']}")
+            raise Missed("a lease-lost cancel", 60, f"the task ended: {end['how']}")
         lost = lease_lost_at(r.cluster.log("w1"), fault)
         if lost is None:
-            raise RuntimeError(f"the {fault} fault did not fire")
+            raise Missed(f"the {fault} fault", 60, f"the task ended: {end['how']}")
         r.wait_finished(30)
         reclaimed = log_time(r.cluster.read("coordinator.log"), "reclaimed ")
         in_flight = None
@@ -809,13 +865,50 @@ def lose_lease_by_stopping_coordinator(s, start, before_resume=None):
         coordinator.send_signal(signal.SIGCONT)
 
 
+class ProviderFifo:
+    """A FIFO as the provider log keeps the first charge in progress: its writer
+    blocks in open() until the reader opens. `open` then puts a regular file in
+    its place, so a second charge is recorded and counted, never left blocked."""
+
+    def __init__(self, path):
+        self.path, self.fd, self.text = path, None, ""
+
+    def open(self):
+        self.fd = os.open(self.path, os.O_RDONLY | os.O_NONBLOCK)
+        with open(self.path + ".next", "w"):
+            pass
+        os.rename(self.path + ".next", self.path)
+
+    def read(self):
+        """True once the held charge has arrived, then also in the file."""
+        if self.text.endswith("\n"):
+            return True
+        try:
+            self.text += os.read(self.fd, 4096).decode()
+        except BlockingIOError:
+            pass
+        if not self.text.endswith("\n"):
+            return False
+        with open(self.path, "a") as f:
+            f.write(self.text)
+        return True
+
+    def drain(self, timeout):
+        deadline = time.monotonic() + timeout
+        while not self.read() and time.monotonic() < deadline:
+            time.sleep(0.02)
+
+    def close(self):
+        if self.fd is not None:
+            os.close(self.fd)
+
+
 def lease_lost_short(s, name):
     """The provider answers within the grace: a FIFO as the provider log keeps
     the charge in progress until it is read."""
     r = s.r
-    log = r.cluster.provider_log
-    os.mkfifo(log)
-    lines, fd = [], None
+    os.mkfifo(r.cluster.provider_log)
+    fifo = ProviderFifo(r.cluster.provider_log)
     try:
         r.start_worker("w1")
         submit(s, EXTERNAL)
@@ -823,22 +916,11 @@ def lease_lost_short(s, name):
         time.sleep(0.3)  # the task is now blocked opening the provider log
         lose_lease_by_stopping_coordinator(s, start)
         time.sleep(0.2)  # shorter than the grace
-        fd = os.open(log, os.O_RDONLY | os.O_NONBLOCK)
-
-        def charged():
-            try:
-                lines.append(os.read(fd, 4096).decode())
-            except BlockingIOError:
-                pass
-            return "\n" in "".join(lines)
-        r.wait(charged, "the charge", 10)
+        fifo.open()
+        r.wait(fifo.read, "the charge", 10)
         r.await_event("task_end", s.job, 1, "the task to be reaped")
     finally:
-        if fd is not None:
-            os.close(fd)
-        os.remove(log)
-        with open(log, "w") as f:
-            f.write("".join(lines))
+        fifo.close()
     s.finish()
     state, result = r.state(s.job)
     s.checks["confirmed and reused"] = state == "COMPLETED" and result.endswith(";reused=true")
@@ -855,7 +937,7 @@ def lease_lost_long(s, name):
     # Stops after this attempt, so that no second fixture task charges.
     lose_lease_by_stopping_coordinator(s, start, lambda: worker.send_signal(signal.SIGTERM))
     r.await_event("task_end", s.job, 1, "the task to be killed")
-    worker.wait(30)
+    r.exit_of(worker, "the worker to stop", 30)
     r.start_worker("w2")
     s.finish()
     s.checks["job UNKNOWN"] = r.state(s.job)[0] == "UNKNOWN"
@@ -870,6 +952,7 @@ def ignore_sigterm_grandchildren(s, name):
                                 f"--task-kill-grace-ms={s.grace_ms}"])
     submit(s, path, attempts=1)
     s.finish()
+    r.wait(lambda: os.path.exists(path), "the grandchildren", 10)
     with open(path) as f:
         pids = [int(x) for x in f.read().split()]
     s.checks["three grandchildren"] = len(pids) == 3
@@ -1054,6 +1137,16 @@ def run_e_b6_chaos(ctx, cell, arm, rep):
     pids, extra = [], {}
     measure = bench.measure
 
+    class Timed(bench.Cluster):
+        def wait_for(self, predicate, what, **kwargs):
+            try:
+                super().wait_for(predicate, what, **kwargs)
+            except AssertionError:
+                if what != "all jobs to finish":
+                    raise
+                # Returning lets bench.run measure what did finish.
+                extra["timed_out"] = True
+
     class Recorded(bench.Chaos):
         def start_worker(self, name):
             super().start_worker(name)
@@ -1072,7 +1165,7 @@ def run_e_b6_chaos(ctx, cell, arm, rep):
                 [x.split("|") for x in c.psql(EXPIRED)], [e for e in logs if e])
         return row
 
-    with patched(bench, Chaos=Recorded, measure=measured_cluster):
+    with patched(bench, Chaos=Recorded, Cluster=Timed, measure=measured_cluster):
         result = bench.run(args, f["mode"], rep)
     # The naive mode's duplicates are what it is there to show.
     naive = f["mode"] == "naive"
@@ -1080,6 +1173,7 @@ def run_e_b6_chaos(ctx, cell, arm, rep):
     result.pop("mode")
     return {**result, "bench_mode": f["mode"],
             "duplicate_effects": 0 if naive else result["duplicate_ledger_entries"],
+            "jobs": args.jobs, "timed_out": extra.get("timed_out", False),
             "extra_charges": 0, "dangling": {},
             "wrong_results": 0 if naive else extra["wrong"], "orphans": extra["orphans"],
             "reclaim_to_reaped_ms": extra.get("reaped", [])}
@@ -1131,7 +1225,10 @@ def measured(ctx, cell, arm, rep):
     cpu = os.times()
     host, pg = bench_matrix.host_busy_seconds(), pa.postgres_cpu(ctx.a.pg_container)
     started = time.monotonic()
-    row = RUNNERS[ctx.experiment](ctx, cell, arm, rep)
+    try:
+        row = RUNNERS[ctx.experiment](ctx, cell, arm, rep)
+    except Missed as e:
+        row = outcome_row(ctx.experiment, cell, e)
     wall = time.monotonic() - started
     if ctx.experiment in CAPACITY:
         other = bench_capacity.other_cores(row["cpu_cores"])
@@ -1166,7 +1263,8 @@ def run_experiment(a, experiment):
         try:
             result = measured(ctx, cell, arm, rep)
         except Exception as e:  # recorded and retried on the next resume
-            result = {"error": bench_matrix.redact(str(e).strip())[:2000] or type(e).__name__}
+            result = {"error": bench_matrix.redact(str(e).strip())[:2000] or type(e).__name__,
+                      "error_id": f"{cell} {arm} rep={rep} @{time.time():.3f}"}
         row = {"experiment": experiment, "cell": cell, "arm": arm, "rep": rep,
                "order_index": order[(cell, arm, rep)], "git": env["git"],
                "host_busy_cores_before": None if idle is None else round(idle, 2), **result,
@@ -1244,7 +1342,30 @@ def cmd_plan(a):
 table = bench_capacity.table
 median, fmt, natural = pa.median, pa.fmt, pa.natural
 completed, included, cells, pair_ratios = pa.completed, pa.included, pa.cells, pa.pair_ratios
-coverage, load_experiment, run_name = pa.coverage, pa.load_experiment, pa.run_name
+coverage, run_name = pa.coverage, pa.run_name
+
+
+def load_experiment(out, experiment):
+    """(environment, rows), with the written explanations of errored attempts
+    from OUT/<experiment>/explanations.json: {error_id: text}."""
+    data = pa.load_experiment(out, experiment)
+    path = os.path.join(out, experiment, "explanations.json")
+    if data and os.path.exists(path):
+        with open(path) as f:
+            data[0]["explanations"] = json.load(f)
+    return data
+
+
+def errored_attempts(env, rows):
+    """[(error id, row, replaced by a later completed run, explanation)]."""
+    done = {run_key(r) for r in completed(rows)}
+    written = env.get("explanations", {})
+    out = []
+    for r in rows:
+        if "error" in r:
+            ident = r.get("error_id") or f"{r['cell']} {r['arm']} rep={r['rep']}"
+            out.append((ident, r, run_key(r) in done, written.get(ident, "").strip()))
+    return out
 
 # (row key, label) of the values summarized per cell and arm; a list is pooled.
 METRICS = {
@@ -1337,9 +1458,13 @@ def render(experiment, env, rows):
     lines += table([k.title() for k in c], [list(c.values())])
     excluded = [run_name(r) + r["excluded"] for r in completed(rows) if r.get("excluded")]
     lines += ["", "## Excluded runs", "", *(excluded or ["None."])]
-    errors = [run_name(r) + r["error"].split("\n")[0][:300] for r in rows if "error" in r]
+    errors = [f"- `{ident}`{' (replaced)' if replaced else ''}: "
+              + r["error"].split("\n")[0][:300] + f" Explanation: {why or 'none'}"
+              for ident, r, replaced, why in errored_attempts(env, rows)]
     lines += ["", "## Errored runs", "",
-              "Every errored attempt, including ones a later run replaced.", "",
+              "Every errored attempt, including ones a later run replaced. An experiment "
+              "with an unexplained one meets no criterion; write the explanation in "
+              "explanations.json beside raw.jsonl, keyed by the id shown.", "",
               *(errors or ["None."])]
     if experiment in NO_FAULT:
         odd = [run_name(r) + ", ".join(f"{k}={r[k]}" for k in (
@@ -1399,8 +1524,9 @@ def criteria(data):
     def complete(*experiments):
         if any(e not in data for e in experiments):
             return False
-        return all(not (c["errored"] or c["missing"])
-                   for c in (coverage(*data[e]) for e in experiments))
+        return all(not (coverage(*data[e])["errored"] or coverage(*data[e])["missing"])
+                   and all(why for *_, why in errored_attempts(*data[e]))
+                   for e in experiments)
 
     def names(experiment):
         planned = data[experiment][0]["planned"] if experiment in data else []
@@ -1461,6 +1587,7 @@ def criteria(data):
         violated.append(max(reaped) > grace + 200)
         evidence.append(f"reclaim to reaped max of {len(reaped)}: {fmt(max(reaped), 1)} "
                         f"(<= {grace + 200})")
+    violated += [r.get("passed") is False for r in every["e-b4"]]
     out.append(("AC-B6", bounded(any(violated), complete("e-b4", "e-b6", "e-b6-chaos")
                                  and None not in violated and bool(reaped)),
                 "; ".join(evidence) or "no data"))
@@ -1492,10 +1619,13 @@ def criteria(data):
 
     totals = [coverage(env, r) for env, r in data.values()]
     gaps = sum(t["errored"] + t["missing"] for t in totals)
-    out.append(("AC-B11", INCONCLUSIVE if not totals
-                else MET if len(data) == len(EXPERIMENTS) and not gaps else NOT_MET,
+    unexplained = sum(not why for env, r in data.values()
+                      for *_, why in errored_attempts(env, r))
+    out.append(("AC-B11", NOT_MET if totals and (len(data) != len(EXPERIMENTS) or gaps)
+                else INCONCLUSIVE if not totals or unexplained else MET,
                 f"{len(data)} of {len(EXPERIMENTS)} experiments; {gaps} runs errored or missing; "
-                "hypotheses and unmet criteria are listed here"))
+                f"{unexplained} errored attempts without an explanation; hypotheses and unmet "
+                "criteria are listed here"))
     out.append(("AC-B12", INCONCLUSIVE,
                 "a reviewer's check: one command per experiment in docs/operations.md and in "
                 "each environment.json"))
@@ -1585,6 +1715,13 @@ def summary(data):
     lines += table(["Experiment", "Cell", "Ratio median"], ratios)
     lines += ["", "## Hypotheses", ""]
     lines += table(["Hypothesis", "Statement", "Result", "Evidence"], hypotheses(data, result))
+    attempts = [[e, ident, "yes" if replaced else "no",
+                 r["error"].split("\n")[0][:200].replace("|", "/"), why or "none"]
+                for e, (env, rows) in data.items()
+                for ident, r, replaced, why in errored_attempts(env, rows)]
+    lines += ["", "## Errored attempts", ""]
+    lines += table(["Experiment", "Id", "Replaced", "Error", "Explanation"],
+                   attempts) if attempts else ["None."]
     lines += ["", "## Experiments", ""]
     lines += table(["Experiment", "Planned", "Completed", "Excluded", "Errored", "Missing"],
                    [[f"[{e.upper()}]({e}/summary.md)", *coverage(env, rows).values()]

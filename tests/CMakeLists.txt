@@ -188,11 +188,11 @@ set_tests_properties(bench.phase_a_smoke PROPERTIES LABELS "bench;db" TIMEOUT 60
 
 # Phase B benchmark harness: plan, resume, aggregation, and verdict logic (no
 # database), then every experiment in its smoke size. The greps require every
-# planned run to complete (none errored or missing) and every E-B5 and E-B6
-# check to pass.
+# planned run to complete (none errored or missing), and no run to miss an
+# outcome or fail a check; jobs a chaos run fails are results, not failures.
 add_test(NAME bench.phase_b_logic
   COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/bench/test_bench_phase_b.py")
 set_tests_properties(bench.phase_b_logic PROPERTIES LABELS "bench")
 add_test(NAME bench.phase_b_smoke
-  COMMAND sh -c "[ -n \"$EPOCHFLOW_DSN\" ] || exit 77; out='${CMAKE_CURRENT_BINARY_DIR}/bench-phase-b-smoke'; rm -rf \"$out\" && python3 '${PROJECT_SOURCE_DIR}/scripts/bench_phase_b.py' run --experiment all --bin '${PROJECT_BINARY_DIR}/bin' --baseline-bin '${PROJECT_BINARY_DIR}/bin' --baseline-checker '${PROJECT_SOURCE_DIR}/scripts/check-invariants.sql' --fixture-task '$<TARGET_FILE:epochflow_fixture_task>' --dsn \"$EPOCHFLOW_DSN\" --out \"$out\" --smoke --allow-debug --quiet-host-cores 1000 && for e in 0 1 2a 2b 2c 3 4 5 6 6-chaos; do grep -Eq \"\\(e-b$e/summary.md\\) \\| ([1-9][0-9]*) \\| \\1 \\| [0-9]+ \\| 0 \\| 0 \\|\" \"$out/summary.md\" && test -s \"$out/e-b$e/raw.jsonl\" || exit 1; done && ! grep -q '\"passed\": false' \"$out/e-b5/raw.jsonl\" \"$out/e-b6/raw.jsonl\"")
+  COMMAND sh -c "[ -n \"$EPOCHFLOW_DSN\" ] || exit 77; out='${CMAKE_CURRENT_BINARY_DIR}/bench-phase-b-smoke'; rm -rf \"$out\" && python3 '${PROJECT_SOURCE_DIR}/scripts/bench_phase_b.py' run --experiment all --bin '${PROJECT_BINARY_DIR}/bin' --baseline-bin '${PROJECT_BINARY_DIR}/bin' --baseline-checker '${PROJECT_SOURCE_DIR}/scripts/check-invariants.sql' --fixture-task '$<TARGET_FILE:epochflow_fixture_task>' --dsn \"$EPOCHFLOW_DSN\" --out \"$out\" --smoke --allow-debug --quiet-host-cores 1000 && for e in 0 1 2a 2b 2c 3 4 5 6 6-chaos; do grep -Eq \"\\(e-b$e/summary.md\\) \\| ([1-9][0-9]*) \\| \\1 \\| [0-9]+ \\| 0 \\| 0 \\|\" \"$out/summary.md\" && test -s \"$out/e-b$e/raw.jsonl\" || exit 1; done && ! grep -q '\"passed\": false' \"$out\"/e-b[0-5]*/raw.jsonl \"$out/e-b6/raw.jsonl\" && ! grep -q '\"timed_out\": true' \"$out/e-b6-chaos/raw.jsonl\"")
 set_tests_properties(bench.phase_b_smoke PROPERTIES LABELS "bench;db" TIMEOUT 900 SKIP_RETURN_CODE 77)
