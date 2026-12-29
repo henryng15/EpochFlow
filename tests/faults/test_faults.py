@@ -701,6 +701,26 @@ class ProcessCheckpointFaultScenarios(ProcessIsolation, CheckpointFaultScenarios
         self.assertIn(f"job={job} generation=1: task killed by signal 9", log)
         self.assertIn("resumed from step=10", log)
 
+    @with_cluster
+    def test_commit_buffered_at_task_exit_is_kept(self, c):
+        """The commit of step 20 is sent while the worker is stopped, and its
+        task dies before the worker reads it."""
+        start_store_coordinator(c)
+        expected = reference_result(c, TRAIN)
+        [job] = c.submit(TRAIN)
+        start_train_worker(c, "w1", fault="pause-before-commit", skip=1)
+        self.wait_paused(c, "w1")
+        task = c.task_pid("w1")
+        os.kill(task, signal.SIGCONT)
+        # It sends the commit and then sleeps, waiting for the reply.
+        time.sleep(0.2)
+        c.wait_for(lambda: c.process_state(task) == "S", "the task to wait for the reply")
+        self.assertEqual([r[0] for r in checkpoints(c, job)], [10])
+        self.kill_paused_task(c, "w1")
+        self.assert_completed_like_reference(c, job, expected, attempts=2)
+        self.assertEqual(c.trace(job), ["1|w1|REQUEUED", "2|w1|COMPLETED"])
+        self.assertIn("resumed from step=20", c.log("w1"))
+
     def lose_worker_after_two_commits(self, c):
         # A dead task would be retried by its own worker at once: lose the
         # whole worker, frozen before its third commit, instead.
