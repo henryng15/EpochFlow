@@ -98,17 +98,21 @@ class Chaos(threading.Thread):
                 self.resume_due()
                 if name in self.paused or name not in self.cluster.processes:
                     continue
-                if action == "task-kill":
-                    if not self.kill_task(name):
-                        continue
-                elif action == "kill":
-                    proc = self.cluster.processes[name]
-                    proc.send_signal(signal.SIGKILL)
-                    proc.wait()
-                    self.start_worker(name)
-                else:
-                    self.pause(name)
-                self.events.append((time.time(), name, action))
+                at = time.time()  # recovery latency is measured from here
+                if self.apply(action, name):
+                    self.events.append((at, name, action))
+
+    def apply(self, action, name):
+        """False if there was nothing to act on."""
+        if action == "task-kill":
+            return self.kill_task(name)
+        if action == "pause":
+            return self.pause(name)
+        proc = self.cluster.processes[name]
+        proc.send_signal(signal.SIGKILL)
+        proc.wait()
+        self.start_worker(name)
+        return True
 
     def kill_task(self, name):
         """SIGKILLs the task of worker `name` if it has been given its job.
@@ -140,6 +144,7 @@ class Chaos(threading.Thread):
             if task is not None:
                 self.signal_group(os.killpg, task, signal.SIGSTOP)
         self.paused[name] = (time.monotonic() + 1.5 * self.args.lease_ms / 1000, task)
+        return True
 
     def resume_due(self, everything=False):
         for name, (deadline, task) in list(self.paused.items()):

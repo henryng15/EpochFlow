@@ -9,7 +9,9 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts"))
 import bench  # noqa: E402
@@ -69,6 +71,51 @@ class ChaosTest(unittest.TestCase):
             worker.kill()
             worker.wait()
             cluster.close()
+
+
+# A "worker" that starts a "task" leading its own group, with a child in it.
+FAKE_WORKER = ("import subprocess, sys, time; "
+               "subprocess.Popen([sys.executable, '-c', 'import subprocess, sys, time; "
+               "subprocess.Popen([\"sleep\", \"60\"]); time.sleep(60)'], "
+               "process_group=0); time.sleep(60)")
+
+
+def process_chaos(cluster, schedule=()):
+    return bench.Chaos(cluster, chaos_args("--isolation=process"), list(schedule))
+
+
+class ChaosEventTest(unittest.TestCase):
+    def setUp(self):
+        self.cluster = Cluster(".", None)
+        self.addCleanup(self.cluster.close)
+        self.cluster.processes["w1"] = self.spawn("-c", "import time; time.sleep(60)")
+
+    def spawn(self, *args):
+        proc = subprocess.Popen([sys.executable, *args])
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        return proc
+
+    def test_an_event_is_timed_before_its_action(self):
+        chaos = process_chaos(self.cluster, [(0, "pause", "w1")])
+        acted = []
+
+        def pause(name):
+            time.sleep(0.02)
+            acted.append(time.time() - 0.02)
+            return True
+
+        chaos.pause = pause
+        chaos.run()
+        [(at, name, action)] = chaos.events
+        self.assertLessEqual(at, acted[0])
+        self.assertEqual((name, action), ("w1", "pause"))
+
+    def test_an_action_not_applied_is_not_an_event(self):
+        chaos = process_chaos(self.cluster, [(0, "pause", "w1"), (0, "task-kill", "w1")])
+        chaos.pause = lambda name: False
+        chaos.run()  # the "worker" has no task to kill
+        self.assertEqual(chaos.events, [])
 
 
 class PlanTest(unittest.TestCase):
