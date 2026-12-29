@@ -320,6 +320,15 @@ and an external operation left open ends `UNKNOWN`
 cancels the running task, and one that arrives while a grace is running kills it
 at once.
 
+[Checkpoint save and resume](#checkpoint-save-and-resume) works the same way
+with the task process in the worker's place. The task loads, serializes and
+writes the blobs in `--blob-dir`; only `CommitCheckpoint` goes through the
+supervisor, under the assignment's generation. A task that dies is reported as a
+failure while the lease is still held, so the attempt is re-queued without
+waiting for the lease to expire, and the next one resumes from the newest
+committed checkpoint. A commit the task sent before it died is still forwarded
+(not after lease loss); its blob was stored before it was sent (I10).
+
 In the diagrams, dashed borders and lines mark Phase B and were drawn before it
 was built; colour and dash conventions are in
 [diagrams/README.md](diagrams/README.md).

@@ -216,6 +216,22 @@ harness prints every process log.
 | Pause before an effect or commit | Task and worker stop; the task is resumed first. The coordinator, or the supervisor after the lease loss, rejects the stale request |
 | Corrupt or missing blobs | The worker is frozen before its third commit and then killed |
 
+Only process mode can lose a task and keep its worker, so these run there alone.
+Both processes are frozen at `pause-before-commit`, the task is killed from
+outside, and the worker is resumed once the task has exited:
+
+| Scenario | Expected outcome |
+| --- | --- |
+| Task killed after its first commit | `REQUEUED`, not `LEASE_EXPIRED`; the next task resumes from step 10 and gets the thread-mode digest |
+| Commit of step 20 sent while the worker is frozen, task killed before it is read | The supervisor forwards it from the dead task; the next attempt resumes from step 20 |
+| `--stall-limit=2`: a task killed with no commit, then one killed after a commit | `stalled_attempts` is 1, then 0; the third attempt completes |
+
+The thread-mode reference digest of the checkpoint scenarios is computed with
+`--isolation=thread` in both classes. `Supervisor.TrainMatchesThreadDigest`
+compares the two modes with a real task, and
+`Supervisor.StaleCheckpointStopsTheTask` checks that a refused commit leaves no
+row and ends the task before its next step.
+
 Repeated runs of the Phase A faults by the benchmark harness passed 300 of 300
 ([E-A4 results](benchmarks/phase-a/e-a4/summary.md)).
 

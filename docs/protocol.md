@@ -270,7 +270,12 @@ forwarded.
 **Checkpoints.** The task writes and syncs the blob itself, then sends
 `CommitCheckpoint`; the supervisor never touches blob bytes and commits under
 the assignment's generation (I9, I10). Each of the six checkpoint statuses
-reaches the task unchanged.
+reaches the task unchanged, so the task acts on them as a thread-mode handler
+does: on `STATUS_STALE` or `STATUS_NOT_FOUND` it runs no further step and sends
+a retryable `Failed`. The next attempt's `TaskStart.checkpoints` carries the refs
+of the assignment. A commit still buffered when the task exits gets no reply;
+forwarded or not, a recorded checkpoint always names a blob that was already
+written and synced.
 
 **Open intent (I17).** A `BeginExternal` answered `START` opens an intent, which
 an accepted `ConfirmExternal` for the same operation and request closes. A
