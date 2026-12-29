@@ -224,3 +224,93 @@ fixtures, including the E-B5 memory and spin fixtures, are a separate test
 binary, `epochflow_fixture_task`, selected through the task-binary path
 (`--task-binary`), not a mode of `epochflow-task`. Where this document names the
 worker flag `--test-only-fixtures`, this applies instead. No threshold changed.
+
+## Amendment 2 (proposed, awaiting owner approval)
+
+**Not approved.** Proposed 2026-12-28, before any measured Phase B run. It
+lists the choices the harness (`scripts/bench_phase_b.py`) makes where the
+frozen text above is silent. It changes no threshold and no experiment. Until
+the owner approves it, the frozen text is the only specification.
+
+1. Task start is the worker's `acquired` line in thread mode and the
+   supervisor's `task pid=N started` line in process mode.
+2. AC-B8, "no fd growth trend": a result otherwise met is inconclusive if the
+   median descriptor count of the last quarter of the samples exceeds that of
+   the first quarter by more than 1, the descriptor a running task holds.
+3. "Stays in if process mode caused it" is not decided per run: every
+   process-arm anomaly of a no-fault experiment stays in and is listed.
+4. Reclaim-to-reaped of a frozen worker includes the freeze, and AC-B6 reads it.
+   E-B6 resumes the worker as soon as the job is reassigned; chaos pauses last
+   1.5 leases.
+5. A matrix row that names several faults is one cell per fault, 20 runs each
+   (21 cells).
+6. The chaos matrix includes the single-worker stress cell with its seeds 1-3,
+   and both bench modes; the naive mode's duplicates, overcharges and failed
+   jobs count against nothing.
+7. E-B1: a payment job with 5 s of work and `max_attempts` 5, killed at a
+   uniform time 0.5 to 2.5 s after task start, the same for both arms.
+8. Verdicts: missing runs make a criterion inconclusive, but one violation of a
+   maximum or a count decides it; AC-B6 reclaim-to-reaped skips the in-flight
+   cells; AC-B12 is always inconclusive (a reviewer's check); HB2 to HB4 are
+   judged by the reader.
+9. E-B6 lease loss during a provider call stops the coordinator. The short case
+   holds the charge in a FIFO provider log; the long case uses a fixture that
+   charges and never answers.
+10. Capacity runs take worker arguments and work time from the harness;
+    `bench_capacity.py` changes only in counting children's CPU.
+11. A run that fails in the harness or its infrastructure is retried on resume
+    and may be replaced. While an errored attempt or a torn line of
+    `raw.jsonl` has no explanation in `explanations.json`, no criterion of that
+    experiment is met.
+12. An outcome that never comes (a timeout, every worker gone, a missing cancel
+    or fault) is a completed, failed run, not an error; its latency is the time
+    waited.
+13. E-B1 excludes a run whose job finished before the kill.
+14. E-B4, in flight: the lease is lost between 150 ms (the work before the call)
+    and 150 ms + the RPC timeout + 50 ms after task start. A run outside that
+    window is kept and its p95 held to 200 ms. An excluded E-B4 run makes AC-B6
+    inconclusive.
+15. E-B4 lease-lost time is the `fault=... firing` line of the injected fault.
+16. AC-B4 is the median over pairs of (process p50 - thread p50).
+17. `lease_lost` is a no-fault anomaly, beside retries, lease expirations and
+    rejected reports.
+18. AC-B9 also counts failed checks of E-B5 and E-B6, missed outcomes, and, for
+    every epochflow chaos run in both modes, the `bench.py --check` checks: no
+    failed job, no overcharge, every job completed.
+19. E-B6 parameters: lease 1 s, reclaim 100 ms, grace 1 s; train jobs of about
+    3 s with 2 MiB of state saved every 0.3 s; `max_attempts` 20 except where a
+    row needs fewer; work of 0.8 to 1.5 s where a task must be caught running;
+    signal, delay and skipped saves seeded by seed, cell and repetition.
+20. The grandchildren row cancels with `--task-timeout-ms=500`.
+21. E-B5: timeout 2 s, grace 1 s, `max_attempts` 2. A retryable end gives
+    `REQUEUED` then `FAILED`; a spin ends by timeout; an allocation ends with
+    "allocation failed" or `SIGABRT`; the success is one `COMPLETED` attempt.
+    Overshoot is the worst attempt's time from task start, less the timeout.
+22. E-B3: descriptors and RSS after job 1 and at the end, both idle, and every
+    0.2 s between; zombies and leftovers at the end. A dead sampler or fewer
+    than 8 samples is inconclusive.
+23. Dangling references are sampled every second and at the end in E-B6, and
+    checked only at the end elsewhere.
+24. An excluded thread or baseline run drops its whole pair.
+25. Result equality across modes is checked only through train digests (E-B2c,
+    E-B6); other jobs are checked against the expected form of their result.
+26. Scope: chaos uses the `bench.py` defaults (lease 1 s, 30 ms of work before
+    and after the effect, an event every 500 ms, kill ratio 0.6, `max_attempts`
+    3), so a job failed by attempt exhaustion counts. AC-B1 requires Release,
+    port 15433, PostgreSQL 16, durable commits, order seed 1 and the E-B0
+    baseline `763a000` (the last commit of main before Phase B code). A resume
+    is refused if the commit, binaries, durability, server version or settings
+    changed; `--reps` and `--order-seed` need `--smoke`. AC-B11 compares with
+    this document's run counts.
+27. Chaos task kills **replace** a share of the worker kills and pauses (0.25 of
+    events, `bench.py`'s default); they are not added to them, unlike the
+    wording of E-B6.
+28. E-B2c: the short cell is a backlog of 30 jobs, throughput from the first
+    acquire to the last report; the long cell is one job.
+29. E-B4: lease 1 s, reclaim 100 ms, grace 1 s for both faults, one attempt per
+    job.
+30. Reported beside AC-B6 and read by no criterion: chaos reclaim-to-reaped
+    with the worker's pause subtracted.
+31. That reported line is compared with the ADR 0012 bound for a proxied call in
+    flight, grace + 200 ms + two RPC timeouts of 500 ms (2200 ms). AC-B6 keeps
+    its frozen limit and reads the unadjusted values.
