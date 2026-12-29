@@ -117,6 +117,42 @@ class ChaosEventTest(unittest.TestCase):
         chaos.run()  # the "worker" has no task to kill
         self.assertEqual(chaos.events, [])
 
+    def test_a_worker_that_exited_by_itself_is_not_paused(self):
+        worker = self.cluster.processes["w1"] = self.spawn("-c", "pass")
+        os.waitid(os.P_PID, worker.pid, os.WEXITED | os.WNOWAIT)  # exited, not reaped
+        chaos = process_chaos(self.cluster)
+        self.assertFalse(chaos.pause("w1"))
+        self.assertEqual(chaos.paused, {})
+        self.assertIsNone(self.cluster.task_pid("w1"))  # reaped by now
+        self.assertFalse(chaos.kill_task("w1"))
+
+    def test_a_chaos_thread_that_died_fails_the_run(self):
+        chaos = process_chaos(self.cluster, [(0, "pause", "w1")])
+        chaos.pause = mock.Mock(side_effect=FileNotFoundError("gone"))
+        with mock.patch("threading.excepthook"):
+            chaos.start()
+            chaos.join()
+        with self.assertRaisesRegex(RuntimeError, "chaos.*gone"):
+            chaos.finish()
+
+    def test_only_a_task_that_runs_a_job_and_is_alive_is_killed(self):
+        self.cluster.processes["w1"] = self.spawn("-c", FAKE_WORKER)
+        self.cluster.wait_for(lambda: self.cluster.task_pid("w1"), "the task")
+        task = self.cluster.task_pid("w1")
+        self.cluster.wait_for(lambda: len(self.cluster.group_members(task)) == 2, "its child")
+        [child] = set(self.cluster.group_members(task)) - {task}
+        self.addCleanup(os.kill, child, signal.SIGKILL)
+        chaos = process_chaos(self.cluster)
+        with self.cluster.open("w1.log", "w") as log:
+            log.write("worker=w1 starting\n")
+        self.assertFalse(chaos.kill_task("w1"))  # no job yet: the self-check, say
+        with self.cluster.open("w1.log", "a") as log:
+            log.write(f"worker=w1 task pid={task} started job=1 generation=1\n")
+        self.assertTrue(chaos.kill_task("w1"))
+        # The "worker" never reaps it: a zombie takes a signal but is no hit.
+        self.cluster.wait_for(lambda: self.cluster.process_state(task) == "Z", "it to die")
+        self.assertFalse(chaos.kill_task("w1"))
+
 
 class PlanTest(unittest.TestCase):
     def test_plan_covers_every_cell_and_mode_seed_by_seed(self):

@@ -115,13 +115,17 @@ class Cluster:
             return f.read().rsplit(")", 1)[1].split()[0]
 
     def task_pid(self, name):
-        """The task process of worker `name` (--isolation=process), or None."""
+        """The task process of worker `name` (--isolation=process), or None, also
+        if the worker is gone."""
         pid = self.processes[name].pid
-        for thread in os.listdir(f"/proc/{pid}/task"):
-            with open(f"/proc/{pid}/task/{thread}/children") as f:
-                children = f.read().split()
-            if children:
-                return int(children[0])
+        try:
+            for thread in os.listdir(f"/proc/{pid}/task"):
+                with open(f"/proc/{pid}/task/{thread}/children") as f:
+                    children = f.read().split()
+                if children:
+                    return int(children[0])
+        except (FileNotFoundError, ProcessLookupError):
+            pass  # the worker, or one of its threads, exited meanwhile
         return None
 
     def task_processes(self):

@@ -85,12 +85,20 @@ class Chaos(threading.Thread):
         self.paused = {}  # worker -> (resume deadline (monotonic), stopped task or None)
         self.stop = threading.Event()
         self.lock = threading.Lock()
+        self.error = None  # what ended the thread early
 
     def start_worker(self, name):
         self.cluster.start_worker(name, work_ms=self.args.work_ms,
                                   work_after_effect_ms=self.args.work_after_effect_ms)
 
     def run(self):
+        try:
+            self.replay()
+        except Exception as e:
+            self.error = e
+            raise
+
+    def replay(self):
         for delay, action, name in self.schedule:
             if self.stop.wait(delay):
                 return
@@ -121,6 +129,11 @@ class Chaos(threading.Thread):
         task = self.cluster.task_pid(name)
         if task is None or f"task pid={task} started" not in self.cluster.log(name):
             return False
+        try:
+            if self.cluster.process_state(task) == "Z":  # exited, not yet reaped
+                return False
+        except FileNotFoundError:
+            return False
         return self.signal_group(os.kill, task, signal.SIGKILL)
 
     @staticmethod
@@ -140,6 +153,8 @@ class Chaos(threading.Thread):
             # Only once the worker has stopped can it start no further task.
             self.cluster.wait_for(lambda: proc.poll() is not None
                                   or self.cluster.state(name) == "T", f"{name} to stop")
+            if proc.poll() is not None:  # it exited by itself
+                return False
             task = self.cluster.task_pid(name)
             if task is not None:
                 self.signal_group(os.killpg, task, signal.SIGSTOP)
@@ -159,6 +174,8 @@ class Chaos(threading.Thread):
         self.join()
         with self.lock:
             self.resume_due(everything=True)
+        if self.error is not None:
+            raise RuntimeError(f"chaos thread died: {self.error!r}")
 
 
 def run(args, mode, seed):
