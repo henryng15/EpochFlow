@@ -668,6 +668,39 @@ class ProcessCheckpointFaultScenarios(ProcessIsolation, CheckpointFaultScenarios
         self.assertIn(f"resumed from step={resume_step}", log)
         self.assertEqual(c.trace(job), ["1|w1|REQUEUED", "2|w1|COMPLETED"])
 
+    def kill_paused_task(self, c, name, drain=False):
+        """SIGKILLs the task of the paused worker `name` and resumes the worker.
+        With `drain` the worker is asked to stop first, so it reports the attempt
+        and takes no further job."""
+        worker = c.processes[name]
+        task = c.task_pid(name)
+        if drain:
+            worker.terminate()  # pending until the worker is resumed
+        os.kill(task, signal.SIGKILL)
+        # Exited before the worker looks again, so that nothing the task sent is
+        # handled as coming from a live one.
+        c.wait_for(lambda: c.process_state(task) == "Z", "the task to exit")
+        os.kill(worker.pid, signal.SIGCONT)
+        if drain:
+            self.assertEqual(worker.wait(timeout=TIMEOUT_S), 0)
+
+    @with_cluster
+    def test_task_crash_resumes_from_checkpoint(self, c):
+        """The task is killed from outside after its first commit."""
+        start_store_coordinator(c)
+        expected = reference_result(c, TRAIN)
+        [job] = c.submit(TRAIN)
+        worker = start_train_worker(c, "w1", fault="pause-before-commit", skip=1)
+        self.wait_paused(c, "w1")
+        self.assertEqual([r[0] for r in checkpoints(c, job)], [10])
+        self.kill_paused_task(c, "w1")
+        self.assert_completed_like_reference(c, job, expected, attempts=2)
+        self.assertIsNone(worker.poll())
+        self.assertEqual(c.trace(job), ["1|w1|REQUEUED", "2|w1|COMPLETED"])
+        log = c.log("w1")
+        self.assertIn(f"job={job} generation=1: task killed by signal 9", log)
+        self.assertIn("resumed from step=10", log)
+
     def lose_worker_after_two_commits(self, c):
         # A dead task would be retried by its own worker at once: lose the
         # whole worker, frozen before its third commit, instead.
