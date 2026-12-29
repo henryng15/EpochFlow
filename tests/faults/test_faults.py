@@ -386,7 +386,10 @@ def reference_result(c, payload):
     """Result of `payload` run uninterrupted and without checkpoints."""
     if payload not in REFERENCE:
         [job] = c.submit(payload)
+        # Always in thread mode: what process mode has to match.
+        worker_args, c.worker_args = c.worker_args, []
         worker = c.start_worker("reference")
+        c.worker_args = worker_args
         c.wait_states([job], {"COMPLETED"})
         worker.terminate()
         worker.wait(timeout=TIMEOUT_S)
