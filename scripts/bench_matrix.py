@@ -576,6 +576,13 @@ def cmd_run(a):
     base = bench.build_parser().parse_args(
         ["--bin", a.bin, "--dsn", a.dsn, "--timeout-s", str(a.timeout_s),
          "--isolation", a.isolation])
+    base.task_kill_ratio = a.task_kill_ratio
+    try:
+        bench.check_task_kill_ratio(base)
+    except ValueError as e:
+        raise SystemExit(str(e))
+    if a.isolation == "process" and a.task_kill_ratio is None:
+        base.task_kill_ratio = bench.TASK_KILL_RATIO
     # Recorded only for process mode, so thread-mode directories stay resumable.
     extra = ("isolation", "task_kill_ratio") if a.isolation == "process" else ()
     settings = {k: getattr(base, k) for k in (*SETTINGS, *extra)}
@@ -616,6 +623,7 @@ def cmd_run(a):
         except Exception as e:  # recorded and retried on the next resume
             result = {"error": redact(str(e).splitlines()[0])[:500]}
         row = {"seed": seed, "workers": workers, "jobs": jobs, **result, "mode": mode,
+               "isolation": a.isolation,
                "host_busy_cores_before": round(idle_load, 2),
                "wall_s": round(time.monotonic() - started, 1)}
         with open(raw, "a") as f:
@@ -650,6 +658,8 @@ def main():
     r.add_argument("--timeout-s", type=int, default=900)
     r.add_argument("--isolation", choices=["thread", "process"], default="thread",
                    help="where the workers run jobs; process adds task kills to the chaos")
+    r.add_argument("--task-kill-ratio", type=bench.ratio,
+                   help="passed to bench.py (--isolation=process only)")
     r.add_argument("--quiet-host-cores", type=float,
                    default=QUIET_HOST_MAX_CORES,
                    help="start a run only while other processes keep at most this many "

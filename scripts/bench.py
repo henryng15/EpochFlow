@@ -40,6 +40,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from epochflow_cluster import Cluster  # noqa: E402
 
 AMOUNT_CENTS = 100
+TASK_KILL_RATIO = 0.25  # --task-kill-ratio not given
 
 
 def percentile(values, p):
@@ -55,7 +56,10 @@ def chaos_schedule(args, rng):
     every mode replays the same schedule regardless of timing. Process
     isolation turns a share of the events into task kills; the instants and
     workers stay those of the same seed in thread mode."""
-    task_kills = args.task_kill_ratio if args.isolation == "process" else 0.0
+    task_kills = 0.0
+    if args.isolation == "process":
+        given = args.task_kill_ratio
+        task_kills = TASK_KILL_RATIO if given is None else given
 
     def action(r):
         if r < task_kills:
@@ -183,7 +187,7 @@ def run(args, mode, seed):
     c = Cluster(args.bin, args.dsn, prefix=f"bench_{mode}", lease_ms=args.lease_ms,
                 reclaim_ms=args.reclaim_ms)
     if args.isolation == "process":
-        c.worker_args = ["--isolation=process"]
+        c.worker_args.append("--isolation=process")
     try:
         c.start_coordinator()
         chaos = Chaos(c, args, schedule)
@@ -302,6 +306,18 @@ def print_table(results):
         print(f"| {label} | " + " | ".join(cell(r, key) for r in results) + " |")
 
 
+def ratio(text):
+    value = float(text)
+    if not 0 <= value <= 1:  # NaN too
+        raise argparse.ArgumentTypeError("must be between 0 and 1")
+    return value
+
+
+def check_task_kill_ratio(args):
+    if args.task_kill_ratio is not None and args.isolation != "process":
+        raise ValueError("--task-kill-ratio needs --isolation=process")
+
+
 def build_parser():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--bin", required=True, help="directory with the EpochFlow binaries")
@@ -317,8 +333,9 @@ def build_parser():
     p.add_argument("--kill-ratio", type=float, default=0.6, help="share of kills vs pauses")
     p.add_argument("--isolation", choices=["thread", "process"], default="thread",
                    help="where the workers run jobs")
-    p.add_argument("--task-kill-ratio", type=float, default=0.25,
-                   help="share of events that kill a task (--isolation=process only)")
+    p.add_argument("--task-kill-ratio", type=ratio,
+                   help="share of events that kill a task (--isolation=process only, "
+                        f"default {TASK_KILL_RATIO})")
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--timeout-s", type=int, default=300)
     p.add_argument("--json", help="also write results to this file")
@@ -329,7 +346,12 @@ def build_parser():
 
 
 def main():
-    args = build_parser().parse_args()
+    parser = build_parser()
+    args = parser.parse_args()
+    try:
+        check_task_kill_ratio(args)
+    except ValueError as e:
+        parser.error(str(e))
 
     modes = ["epochflow", "naive"] if args.mode == "compare" else [args.mode]
     results = [run(args, mode, args.seed) for mode in modes]

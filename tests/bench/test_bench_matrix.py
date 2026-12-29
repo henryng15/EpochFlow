@@ -154,6 +154,62 @@ class ChaosEventTest(unittest.TestCase):
         self.assertFalse(chaos.kill_task("w1"))
 
 
+class BenchInterfaceTest(unittest.TestCase):
+    def test_task_kill_ratio_is_a_ratio_and_needs_process_isolation(self):
+        for bad in ("-0.1", "1.5", "nan"):
+            with self.assertRaises(SystemExit), mock.patch("sys.stderr"):
+                chaos_args("--isolation=process", f"--task-kill-ratio={bad}")
+        with self.assertRaisesRegex(ValueError, "--isolation=process"):
+            bench.check_task_kill_ratio(chaos_args("--task-kill-ratio=0.5"))
+        for good in (["--isolation=process", "--task-kill-ratio=1"], []):
+            bench.check_task_kill_ratio(chaos_args(*good))
+        always = chaos_args("--isolation=process", "--task-kill-ratio=1")
+        self.assertEqual({a for _, a, _ in bench.chaos_schedule(always, random.Random(1))},
+                         {"task-kill"})
+
+    def test_process_isolation_keeps_the_cluster_worker_arguments(self):
+        cluster = mock.Mock(worker_args=["--x"])
+        cluster.start_coordinator.side_effect = OSError("stop here")
+        cluster.logs.return_value = ""
+        with mock.patch.object(bench, "Cluster", return_value=cluster):
+            with self.assertRaises(RuntimeError):
+                bench.run(chaos_args("--isolation=process"), "epochflow", 1)
+        self.assertEqual(cluster.worker_args, ["--x", "--isolation=process"])
+
+    def run_matrix(self, out, *extra):
+        """`bench_matrix.py run` for one seed with the runs themselves faked."""
+        seen = []
+
+        def run(args, mode, seed):
+            seen.append(args)
+            return {"throughput_jobs_per_s": 1, "duplicate_ledger_entries": 0,
+                    "invariant_violations": 0}
+
+        argv = ["bench_matrix.py", "run", "--bin=b", "--dsn=d", f"--out={out}", "--seeds=1",
+                "--workers=1", "--jobs=1", "--allow-debug", *extra]
+        with mock.patch.object(sys, "argv", argv), mock.patch.object(bench, "run", run), \
+                mock.patch.object(bench_matrix, "wait_for_memory"), \
+                mock.patch.object(bench_matrix, "wait_for_quiet_host", return_value=0.0), \
+                mock.patch.object(bench_matrix, "environment", return_value={
+                    "command": "c", "git": "g", "started_at": "t"}), \
+                mock.patch("sys.stdout"):
+            bench_matrix.main()
+        with open(os.path.join(out, "raw.jsonl")) as f:
+            return seen, [json.loads(line) for line in f]
+
+    def test_matrix_rows_name_their_isolation_and_pass_the_ratio_on(self):
+        with tempfile.TemporaryDirectory() as out:
+            seen, rows = self.run_matrix(out, "--isolation=process", "--task-kill-ratio=0.5")
+            self.assertEqual({a.task_kill_ratio for a in seen}, {0.5})
+            self.assertEqual({r["isolation"] for r in rows}, {"process"})
+        with tempfile.TemporaryDirectory() as out:
+            seen, rows = self.run_matrix(out)
+            self.assertEqual({r["isolation"] for r in rows}, {"thread"})
+        with tempfile.TemporaryDirectory() as out:
+            with self.assertRaises(SystemExit):
+                self.run_matrix(out, "--task-kill-ratio=0.5")
+
+
 class PlanTest(unittest.TestCase):
     def test_plan_covers_every_cell_and_mode_seed_by_seed(self):
         plan = bench_matrix.plan(seeds=[1, 2], workers=[1, 3], jobs=[200])
