@@ -721,6 +721,26 @@ class ProcessCheckpointFaultScenarios(ProcessIsolation, CheckpointFaultScenarios
         self.assertEqual(c.trace(job), ["1|w1|REQUEUED", "2|w1|COMPLETED"])
         self.assertIn("resumed from step=20", c.log("w1"))
 
+    @with_cluster
+    def test_progress_before_a_task_crash_resets_the_stall_count(self, c):
+        start_store_coordinator(c)
+        expected = reference_result(c, TRAIN)
+        job = int(c.ctl("submit", f"--payload={TRAIN}", "--stall-limit=2").stdout)
+
+        def stalled():
+            return c.psql(f"SELECT stalled_attempts FROM jobs WHERE job_id = {job}")
+
+        # No commit, then one commit: without the reset the second crash would
+        # reach the limit and fail the job.
+        for name, skip, count in (("stalled", 0, "1"), ("progressed", 1, "0")):
+            start_train_worker(c, name, fault="pause-before-commit", skip=skip)
+            self.wait_paused(c, name)
+            self.kill_paused_task(c, name, drain=True)
+            self.assertEqual((c.job(job)["state"], stalled()), ("PENDING", [count]))
+        start_train_worker(c, "w1")
+        self.assert_completed_like_reference(c, job, expected, attempts=3)
+        self.assertIn("resumed from step=10", c.log("w1"))
+
     def lose_worker_after_two_commits(self, c):
         # A dead task would be retried by its own worker at once: lose the
         # whole worker, frozen before its third commit, instead.
