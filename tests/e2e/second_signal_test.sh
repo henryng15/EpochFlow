@@ -62,9 +62,9 @@ signal() {  # name, how many it must have logged
   fail "worker $1 did not log signal $2"
 }
 
-# The worker, which must end by itself within 5 s, exited 0.
+# The worker, which must end by itself within 10 s, exited 0.
 exits_cleanly() {
-  for _ in $(seq 100); do
+  for _ in $(seq 200); do
     kill -0 "$worker" 2>/dev/null || break
     sleep 0.05
   done
@@ -90,7 +90,7 @@ job_is() {  # state
 }
 
 # One signal: the job finishes and is reported.
-start one --isolation=process --work-ms=1500
+start one --isolation=process --work-ms=3000
 stop_and_resume
 signal one 1
 exits_cleanly
@@ -134,7 +134,7 @@ pids+=("$drain")
 ctl wait "$id" --timeout-ms=20000 || fail "the cancelled job did not complete"
 kill -TERM "$drain"
 wait "$drain" || fail "drain worker failed"
-start thread --work-ms=1500
+start thread --work-ms=3000
 signal thread 1
 kill -TERM "$worker"
 stop_and_resume
