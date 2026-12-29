@@ -453,6 +453,26 @@ class ProcessFaultScenarios(ProcessIsolation, FaultScenarios):
         self.assertEqual(c.trace(job), ["1|cut-off|LEASE_EXPIRED", "2|rescuer|COMPLETED"])
 
     @with_cluster
+    def test_coordinator_killed_during_a_proxied_call(self, c):
+        """The coordinator dies with the confirmation of a charge unrecorded."""
+        c.lease_ms = 6000
+        c.start_coordinator()
+        listen = c.address
+        [job] = c.submit(external("charge-4"))
+        c.start_worker("w1", fault="pause-before-effect")
+        self.wait_paused(c, "w1")  # the intent is recorded, the provider not called
+        os.kill(c.coordinator.pid, signal.SIGSTOP)  # it can answer nothing now
+        self.resume(c, "w1")
+        c.wait_for(lambda: len(c.provider_charges("charge-4")) == 1, "the charge")
+        c.kill_coordinator()
+        c.wait_for(lambda: f"job={job} generation=1: " in c.log("w1"), "the task to end")
+
+        c.start_coordinator(listen=listen)
+        c.wait_states([job], {"UNKNOWN"})
+        self.assertEqual(len(c.provider_charges("charge-4")), 1)
+        self.assertEqual(c.psql("SELECT status FROM operations"), ["STARTED"])
+
+    @with_cluster
     def test_task_binary_replaced_mid_run(self, c):
         """By an incompatible one: the running task is unaffected, the next job
         costs one attempt and the worker exits."""
