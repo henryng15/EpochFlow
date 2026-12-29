@@ -243,7 +243,7 @@ The process-level fault scenarios of Phase B map to these tests. Every test in
 | --- | --- | --- |
 | Task crash after a ledger effect | `test_crash_after_effect_is_deduplicated` | `REQUEUED`, `COMPLETED`; one entry |
 | Task crash after a charge | `test_crash_during_external_call_is_never_charged_twice`, `test_task_crash_with_open_intent_is_unknown` | `UNKNOWN`; charged once |
-| Worker SIGKILL mid-task | `test_worker_sigkill_leaves_no_task` | Task group dies with the worker; `LEASE_EXPIRED`, `COMPLETED`; one entry |
+| Worker SIGKILL mid-task | `test_worker_sigkill_leaves_no_task` | Task (group leader) dies with the worker; `LEASE_EXPIRED`, `COMPLETED`; one entry |
 | Worker killed by its task after the effect (`worker-crash-after-effect`) | `test_worker_crash_after_effect_is_deduplicated`, `test_worker_crash_during_external_call_is_never_charged_twice` | As the two thread-mode crash scenarios |
 | Frozen worker reassigned and resumed | `test_paused_worker_cannot_apply_effect_after_reassignment`, `test_paused_worker_cannot_commit_after_reassignment`, `ProcessCheckpointFaultScenarios.test_stale_checkpoint_after_reassignment` | Stale request rejected |
 | Lease lost during a provider call that outlasts the grace (`lose-lease`) | `test_lease_lost_mid_charge` | Task killed, nothing reported; `UNKNOWN`; charged once |

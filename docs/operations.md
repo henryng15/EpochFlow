@@ -211,7 +211,7 @@ scripts/bench.py --bin build/bin --dsn "$(scripts/test-db.sh dsn)" --mode compar
 | `--lease-ms`, `--reclaim-ms` | 1000, 100 | Coordinator timing |
 | `--work-ms`, `--work-after-effect-ms` | 30, 30 | Simulated work before and after each effect |
 | `--chaos-interval-ms`, `--kill-ratio` | 500, 0.6 | Mean time between events; share of kills |
-| `--isolation`, `--task-kill-ratio` | `thread`, 0.25 | Where jobs run; share of events that kill a task (process only) |
+| `--isolation`, `--task-kill-ratio` | `thread`, 0.25 | Where jobs run; share of events, 0 to 1, that kill a task (refused in thread mode) |
 | `--seed` | 1 | Chaos schedule |
 | `--json PATH` | none | Also write settings and results as JSON |
 | `--check` | off | Exit 1 unless the EpochFlow run completed every job with no duplicate, overcharge, or violation |
@@ -225,7 +225,8 @@ both must be the same machine's clock (true for local Docker).
 `scripts/bench_matrix.py` repeats `bench.py` over seeds, worker counts, and job
 counts. Each cell runs every seed in both modes back to back, so every pair
 shares a job set and chaos schedule. `run --isolation=process` runs the whole
-matrix with task processes (use a separate `--out`). `run` appends one JSON object per run to
+matrix with task processes (use a separate `--out`; `--task-kill-ratio` is
+passed on, and every row records its `isolation`). `run` appends one JSON object per run to
 `OUT/raw.jsonl`, records the machine, PostgreSQL version, git commit, settings,
 and command in `OUT/environment.json`, and can be stopped and rerun: recorded
 runs are skipped and failed runs retried. It waits while less than 1 GiB of
@@ -349,7 +350,9 @@ a crash kills the task, not the worker, and a pause stops both (resume the task
 first). Only the worker's first task carries the fault, so `--fault-skip` and
 `--fault-count` count within it. The other faults act in the worker as before.
 
-Lease and process faults of the worker (test and benchmark only):
+Lease and process faults of the worker (test and benchmark only). The renewals
+that `lose-lease` and `drop-renewals` skip are counted across all jobs of the
+worker process:
 
 | `--fault` | Effect |
 | --- | --- |
