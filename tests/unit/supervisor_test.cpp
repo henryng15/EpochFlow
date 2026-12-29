@@ -1892,6 +1892,25 @@ TEST(Supervisor, TrainMatchesThreadDigest) {
   ExpectNoChildren();
 }
 
+// The job was reassigned and no renewal has noticed: the commit is refused, no
+// row is written and the task runs no further step (I9).
+TEST(Supervisor, StaleCheckpointStopsTheTask) {
+  Artifacts artifacts;
+  Proxied source;
+  const Assignment old =
+      source.Submit("task=train;steps=6;state_mib=1;seed=3;checkpoint_every=1");
+  source.clock.Advance(std::chrono::seconds{11});
+  ASSERT_EQ(source.store.ReclaimExpired(), 1u);
+  const Assignment current = source.Take();  // reassigned
+
+  const HandlerResult result = RunWith(source, old, TrainOptions(artifacts));
+  EXPECT_EQ(Succeeded(result), "failed: assignment no longer current");
+  EXPECT_EQ(source.commits, (std::vector<std::int64_t>{1}));
+  ASSERT_EQ(source.Fail(current.job_id, current.generation, "x", true), CommitStatus::kAccepted);
+  EXPECT_TRUE(source.Take().checkpoints.empty());
+  ExpectNoChildren();
+}
+
 // --- lease loss (story 3.3) --------------------------------------------------
 
 // A store on the real clock whose renewals stop reaching it, or are refused.
