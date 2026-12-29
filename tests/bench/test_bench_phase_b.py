@@ -1,0 +1,288 @@
+#!/usr/bin/env python3
+"""Plan, resume, parsing, aggregation, and verdict logic of
+scripts/bench_phase_b.py (no database, no processes). Every row here is
+synthetic."""
+
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts"))
+import bench_phase_b as pb  # noqa: E402
+
+TS = "2026-12-29T12:00:00.{:03d}Z"
+
+
+def row(experiment, cell, arm, rep=1, **fields):
+    base = {"experiment": experiment, "cell": cell, "arm": arm, "rep": rep, "excluded": "",
+            "retries": 0, "lease_expirations": 0, "rejected_reports": 0, "lease_lost": 0,
+            "wrong_results": 0, "invariant_violations": 0, "duplicate_effects": 0,
+            "extra_charges": 0, "dangling": {}, "orphans": 0}
+    base.update(fields)
+    return base
+
+
+def passing_row(experiment, cell, arm, rep):
+    """A row of a run that meets every criterion."""
+    fields = {
+        "e-b0": {"throughput_jobs_per_s": 100.0},
+        "e-b1": {"recovery_ms": 40.0 if arm == "process" else 1000.0},
+        "e-b2a": {"throughput_jobs_per_s": 100.0,
+                  "p50_ms": 6.0 if arm == "process" else 2.0},
+        "e-b2b": {"throughput_jobs_per_s": 9.9 if arm == "process" else 10.0, "p50_ms": 101.0},
+        "e-b2c": {"throughput_jobs_per_s": 1.0, "p50_ms": 1000.0},
+        "e-b3": {"fd_after_first": 12, "fd_final": 12, "fd_samples": [12] * 8,
+                 "rss_after_first_kib": 9000, "rss_final_kib": 9500, "zombies": 0, "leftovers": 0},
+        "e-b4": {"cancel_ms": 100.0, "reclaim_to_reaped_ms": [50.0], "in_flight": "in-flight" in cell},
+        "e-b5": {"passed": True, "checks": {"c": True},
+                 "overshoot_ms": 20.0 if "allocate" not in cell else None},
+        "e-b6": {"passed": True, "checks": {"c": True}, "reclaim_to_reaped_ms": [200.0]},
+        "e-b6-chaos": {"reclaim_to_reaped_ms": [300.0]},
+    }[experiment]
+    return row(experiment, cell, arm, rep, **fields)
+
+
+def passing_data():
+    env = {"build_type": {"phase-b": "Release"}, "smoke": False, "database": {"port": "15433"},
+           "durability": {"fsync": "on", "synchronous_commit": "on", "full_page_writes": "on"},
+           "parameters": {}}
+    data = {}
+    for e in pb.EXPERIMENTS:
+        p = pb.params_for(e, smoke=False)
+        planned = pb.plan(e, p)
+        data[e] = ({**env, "parameters": p, "planned": planned},
+                   [passing_row(e, *key) for key in planned])
+    return data
+
+
+def verdicts(data):
+    return {i: v for i, v, _ in pb.criteria(data)}
+
+
+class PlanTest(unittest.TestCase):
+    def test_seeded_order_is_stable_and_depends_on_the_seed(self):
+        for experiment in pb.EXPERIMENTS:
+            p = pb.params_for(experiment, smoke=False)
+            self.assertEqual(pb.plan(experiment, p, 1), pb.plan(experiment, p, 1), experiment)
+            self.assertNotEqual(pb.plan(experiment, p, 1), pb.plan(experiment, p, 2), experiment)
+
+    def test_methodology_run_counts(self):
+        counts = {e: len(pb.plan(e, pb.params_for(e, smoke=False))) for e in pb.EXPERIMENTS}
+        self.assertEqual(counts, {
+            "e-b0": 2 * 2 * 2 * 5, "e-b1": 3 * 2 * 2 * 20, "e-b2a": 2 * 2 * 2 * 5,
+            "e-b2b": 2 * 2 * 2 * 5, "e-b2c": 2 * 2 * 2 * 5, "e-b3": 2 * 3, "e-b4": 2 * 4 * 20,
+            "e-b5": 4 * 20, "e-b6": len(pb.FAULTS) * 20,
+            # Both isolation modes of the Phase 2 matrix: five main cells with
+            # seeds 1-20 and the stress cell with seeds 1-3, two bench modes.
+            "e-b6-chaos": 2 * 2 * (5 * 20 + 3)})
+
+    def test_methodology_parameters(self):
+        full = {e: pb.params_for(e, smoke=False) for e in pb.EXPERIMENTS}
+        for e in ("e-b0", "e-b2a", "e-b2b"):
+            self.assertEqual((full[e]["workers"], full[e]["pool"], full[e]["warmup_s"],
+                              full[e]["measure_s"], full[e]["backlog"]),
+                             ([1, 16], 16, 2, 8, 60000), e)
+        self.assertEqual((full["e-b0"]["work_ms"], full["e-b2a"]["work_ms"],
+                          full["e-b2b"]["work_ms"]), (0, 0, 100))
+        self.assertEqual(full["e-b1"]["leases"], [[1000, 100], [10000, 1000]])
+        self.assertEqual(full["e-b3"]["jobs"], 10000)
+        self.assertEqual(full["e-b5"]["memory_mb"], [256, 1024])
+
+    def test_every_fault_of_the_matrix_has_a_scenario(self):
+        self.assertEqual(sorted(pb.SCENARIOS), sorted(pb.FAULTS))
+
+    def test_compared_arms_run_back_to_back(self):
+        for experiment in ("e-b0", "e-b1", "e-b2a", "e-b2b", "e-b2c", "e-b3", "e-b6-chaos"):
+            planned = pb.plan(experiment, pb.params_for(experiment, smoke=False))
+            for i in range(0, len(planned), 2):
+                pair = planned[i:i + 2]
+                self.assertEqual(len({(c, r) for c, _, r in pair}), 1, pair)
+                self.assertEqual(len({a for _, a, _ in pair}), 2, pair)
+
+    def test_resume_skips_finished_runs_and_retries_errored_ones(self):
+        planned = [("c", "thread", 1), ("c", "process", 1), ("c", "thread", 2),
+                   ("c", "process", 2)]
+        done = [row("e-b1", "c", "thread"),
+                row("e-b1", "c", "process", excluded="the job finished before the kill"),
+                {"cell": "c", "arm": "thread", "rep": 2, "error": "timed out"}]
+        self.assertEqual(pb.pending(planned, done),
+                         [("c", "thread", 2), ("c", "process", 2)])
+
+
+class ExclusionTest(unittest.TestCase):
+    def test_excluded_runs_keep_a_reason(self):
+        self.assertEqual(pb.exclusion(row("e-b2a", "c", "process", backlog_exhausted=True)),
+                         "backlog exhausted")
+        self.assertIn("without a fault",
+                      pb.exclusion(row("e-b2a", "c", "thread", retries=1)))
+        self.assertIn("without a fault",
+                      pb.exclusion(row("e-b0", "c", "baseline", rejected_reports=1)))
+        self.assertIn("before the kill", pb.exclusion(row("e-b1", "c", "thread", killed=False)))
+        self.assertIn("in flight", pb.exclusion(
+            row("e-b4", "fault=lose-lease,task=in-flight", "process", in_flight=False)))
+
+    def test_anomalies_of_process_mode_and_of_fault_runs_stay_in(self):
+        self.assertEqual(pb.exclusion(row("e-b2a", "c", "process", retries=3)), "")
+        self.assertEqual(pb.exclusion(row("e-b6", "task_kill", "process", retries=1)), "")
+        self.assertEqual(pb.exclusion(row("e-b1", "c", "thread", lease_expirations=1,
+                                          killed=True)), "")
+        self.assertEqual(pb.exclusion({"error": "x"}), "")
+
+    def test_blocking_results(self):
+        self.assertEqual(pb.blocking(row("e-b6", "c", "process")), [])
+        self.assertEqual(pb.blocking(row("e-b6", "c", "process", orphans=1, extra_charges=1)),
+                         ["extra_charges", "orphans"])
+
+
+class LogTest(unittest.TestCase):
+    def test_task_lines(self):
+        started = pb.parse_line(TS.format(1) + " worker=w1 task pid=42 started job=3 generation=2")
+        self.assertEqual((started["event"], started["pid"], started["job"],
+                          started["generation"], started["worker"]),
+                         ("task_start", 42, 3, 2, "w1"))
+        cancelling = pb.parse_line(TS.format(2) + " worker=w1 task pid=42: cancelling "
+                                   "(lease lost); SIGTERM")
+        self.assertEqual((cancelling["event"], cancelling["cause"], cancelling["pid"]),
+                         ("cancelling", "lease lost", 42))
+        end = pb.parse_line(TS.format(9) + " worker=w1 task pid=42 job=3 generation=2: task "
+                            "cancelled: timeout (peak RSS 12 MiB, CPU 7 ms, memory limit 256 MiB)")
+        self.assertEqual((end["event"], end["how"], end["peak_rss_mib"], end["cpu_ms"]),
+                         ("task_end", "task cancelled: timeout", 12, 7))
+        self.assertAlmostEqual(end["ts"] - cancelling["ts"], 0.007, places=6)
+        self.assertEqual(pb.parse_line(TS.format(1) + " worker=w1 acquired job=3 generation=1 "
+                                       "attempt=1")["event"], "acquired")
+        self.assertIsNone(pb.parse_line("something else"))
+
+    def test_task_start_is_the_line_before_the_handler_in_each_mode(self):
+        events = [{"event": "acquired", "job": 1, "generation": 2, "ts": 5.0},
+                  {"event": "task_start", "job": 1, "generation": 2, "ts": 5.5}]
+        self.assertEqual(pb.task_start(events, "thread", 1, 2), 5.0)
+        self.assertEqual(pb.task_start(events, "process", 1, 2), 5.5)
+        self.assertIsNone(pb.task_start(events, "process", 1, 3))
+
+    def test_orphans_are_found_by_their_parent_marker(self):
+        def argv(*args):
+            return b"".join(a.encode() + b"\0" for a in args)
+        cmdlines = {1: argv("epochflow-task", "--parent-pid=7"),
+                    2: argv("epochflow-task", "--parent-pid=70"),
+                    3: argv("bash", "-c", "x")}
+        self.assertEqual(pb.marked(cmdlines, [7]), [1])
+
+
+class AggregateTest(unittest.TestCase):
+    def test_all_passing_data_meets_every_criterion_and_the_gate(self):
+        data = passing_data()
+        got = verdicts(data)
+        self.assertEqual(sorted(got), sorted(f"AC-B{i}" for i in range(1, 13)))
+        for i in range(1, 12):
+            self.assertEqual(got[f"AC-B{i}"], "met", (i, pb.criteria(data)))
+        self.assertIs(pb.gate(pb.criteria(data)), True)
+
+    def change(self, experiment, predicate, **fields):
+        data = passing_data()
+        for r in data[experiment][1]:
+            if predicate(r):
+                r.update(fields)
+        return data
+
+    def test_each_threshold(self):
+        cases = [
+            ("AC-B2", "e-b0", lambda r: r["arm"] == "thread",
+             {"throughput_jobs_per_s": 94.0}),
+            ("AC-B3", "e-b2b", lambda r: r["arm"] == "process",
+             {"throughput_jobs_per_s": 9.4}),
+            ("AC-B4", "e-b2a", lambda r: r["arm"] == "process" and r["cell"].endswith("workers=1"),
+             {"p50_ms": 12.1}),
+            ("AC-B5", "e-b1", lambda r: r["arm"] == "process", {"recovery_ms": 251.0}),
+            ("AC-B6", "e-b4", lambda r: "cooperating" in r["cell"], {"cancel_ms": 201.0}),
+            ("AC-B6", "e-b4", lambda r: "grandchildren" in r["cell"], {"cancel_ms": 1201.0}),
+            ("AC-B6", "e-b4", lambda r: "in-flight" in r["cell"], {"cancel_ms": 1701.0}),
+            ("AC-B6", "e-b6", lambda r: True, {"reclaim_to_reaped_ms": [1201.0]}),
+            ("AC-B7", "e-b5", lambda r: "spin" in r["cell"], {"overshoot_ms": 1201.0}),
+            ("AC-B7", "e-b5", lambda r: "allocate" in r["cell"], {"passed": False}),
+            ("AC-B8", "e-b3", lambda r: True, {"fd_final": 17}),
+            ("AC-B8", "e-b3", lambda r: True, {"rss_final_kib": 9000 + 21 * 1024}),
+            ("AC-B8", "e-b3", lambda r: True, {"zombies": 1}),
+            ("AC-B9", "e-b1", lambda r: r["rep"] == 1, {"duplicate_effects": 1}),
+            ("AC-B10", "e-b4", lambda r: r["rep"] == 1, {"orphans": 1}),
+        ]
+        for criterion, experiment, predicate, fields in cases:
+            with self.subTest(criterion=criterion, fields=fields):
+                data = self.change(experiment, predicate, **fields)
+                self.assertEqual(verdicts(data)[criterion], "not met")
+                self.assertIs(pb.gate(pb.criteria(data)), criterion not in pb.GATE)
+
+    def test_boundaries_are_met(self):
+        data = self.change("e-b1", lambda r: r["arm"] == "process", recovery_ms=250.0)
+        for r in data["e-b4"][1]:
+            r["cancel_ms"] = (200.0 if "cooperating" in r["cell"]
+                              else 1700.0 if "in-flight" in r["cell"] else 1200.0)
+        self.assertEqual((verdicts(data)["AC-B5"], verdicts(data)["AC-B6"]), ("met", "met"))
+
+    def test_missing_or_errored_runs_are_inconclusive(self):
+        data = passing_data()
+        data["e-b2b"][1].pop()
+        data["e-b5"][1][0] = {**data["e-b5"][1][0], "error": "boom"}
+        got = verdicts(data)
+        self.assertEqual((got["AC-B3"], got["AC-B7"], got["AC-B11"]),
+                         ("inconclusive", "inconclusive", "not met"))
+        self.assertIs(pb.gate(pb.criteria(data)), False)
+        del data["e-b1"]
+        self.assertEqual(verdicts(data)["AC-B5"], "inconclusive")
+
+    def test_a_violation_counts_even_when_runs_are_missing(self):
+        data = self.change("e-b1", lambda r: r["rep"] == 1, orphans=1)
+        data["e-b1"][1].pop()
+        self.assertEqual(verdicts(data)["AC-B10"], "not met")
+
+    def test_a_rising_descriptor_count_within_the_limit_is_inconclusive(self):
+        data = self.change("e-b3", lambda r: True, fd_samples=[12, 12, 12, 12, 13, 13, 14, 14],
+                           fd_final=14)
+        self.assertEqual(verdicts(data)["AC-B8"], "inconclusive")
+
+    def test_excluded_runs_leave_statistics_but_not_correctness(self):
+        data = self.change("e-b2b", lambda r: r["arm"] == "process" and r["rep"] == 1,
+                           excluded="backlog exhausted", throughput_jobs_per_s=1.0,
+                           wrong_results=1)
+        self.assertEqual(verdicts(data)["AC-B3"], "met")
+        data = self.change("e-b4", lambda r: r["rep"] == 1, excluded="x", wrong_results=1)
+        self.assertEqual(verdicts(data)["AC-B9"], "not met")
+
+    def test_smoke_or_debug_runs_do_not_meet_the_protocol(self):
+        for key, value in (("smoke", True), ("build_type", {"phase-b": "Debug"}),
+                           ("durability", {"fsync": "off"}), ("database", {"port": "15432"})):
+            data = passing_data()
+            data["e-b1"][0][key] = value
+            self.assertEqual(verdicts(data)["AC-B1"], "not met", key)
+
+    def test_summaries_are_written_from_the_rows(self):
+        data = passing_data()
+        data["e-b2a"][1][0]["excluded"] = "backlog exhausted"
+        data["e-b1"][1][0]["host_flag"] = True
+        with tempfile.TemporaryDirectory() as out:
+            pb.write_summaries(out, data)
+            with open(os.path.join(out, "summary.md")) as f:
+                top = f.read()
+            with open(os.path.join(out, "e-b2a", "summary.md")) as f:
+                cost = f.read()
+            for e in pb.EXPERIMENTS:
+                self.assertTrue(os.path.getsize(os.path.join(out, e, "summary.md")), e)
+        self.assertLess(top.index("| AC-B1 |"), top.index("## Default-mode gate"))
+        self.assertIn("zero-work", top)
+        self.assertIn("| HB5 |", top)
+        self.assertIn("[E-B6-CHAOS](e-b6-chaos/summary.md) | 412 | 412 | 0 | 0 | 0 |", top)
+        self.assertIn("backlog exhausted", cost)
+
+
+class EstimateTest(unittest.TestCase):
+    def test_every_experiment_has_a_run_count_and_a_duration(self):
+        for e in pb.EXPERIMENTS:
+            p = pb.params_for(e, smoke=False)
+            runs, seconds = pb.estimate(e, p)
+            self.assertEqual(runs, len(pb.plan(e, p)), e)
+            self.assertGreater(seconds, runs, e)
+
+
+if __name__ == "__main__":
+    unittest.main()
