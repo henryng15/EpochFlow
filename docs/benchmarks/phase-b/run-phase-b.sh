@@ -3,7 +3,7 @@
 # Needs the owner's approval, a quiet host, and both builds made beforehand (no
 # build or test runs during an experiment):
 #   cmake --preset release && cmake --build --preset release
-#   git worktree add ../epochflow-baseline 9fa374a   # main before Phase B
+#   git worktree add ../epochflow-baseline 763a000   # main before Phase B code
 #   (cd ../epochflow-baseline && cmake --preset release && cmake --build --preset release)
 #   scripts/bench-db.sh up
 # Order: the blocking correctness experiments first, then cost and resources.

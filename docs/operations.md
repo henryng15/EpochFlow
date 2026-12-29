@@ -322,12 +322,13 @@ See the size of a run first; this starts nothing:
 scripts/bench_phase_b.py plan
 ```
 
-Prepare once. E-B0 needs a build of `main` before Phase B, in its own worktree:
+Prepare once. E-B0 needs a build of `763a000`, the last commit of `main` before Phase B code,
+in its own worktree:
 
 ```bash
 scripts/bench-db.sh up
 cmake --preset release && cmake --build --preset release -j6
-git worktree add ../epochflow-baseline 9fa374a
+git worktree add ../epochflow-baseline 763a000
 (cd ../epochflow-baseline && cmake --preset release && cmake --build --preset release -j6)
 ```
 
