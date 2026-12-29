@@ -19,7 +19,9 @@ each layer must cover.
   --mode compare --jobs 60 --check`; fails unless the EpochFlow run has every
   job completed with no duplicate effect or invariant violation.
   `bench.matrix_logic` (label `bench` only) unit-tests the matrix plan, resume,
-  and aggregation; `bench.matrix_smoke` runs a one-seed matrix end to end.
+  and aggregation, the chaos schedule, and that a pause stops a worker with its
+  task group; `bench.matrix_smoke` and `bench.matrix_smoke_process` run a
+  one-seed matrix end to end in each isolation mode.
 - **Phase A harness** (label `bench`): `bench.phase_a_logic` unit-tests the
   seeded plan, resume, exclusion and blocking rules, log parsing, and the
   acceptance verdicts. `bench.phase_a_smoke` (also label `db`; skipped without
@@ -177,6 +179,7 @@ the same faults ([flags](operations.md#configuration)).
 | Provider times out after charging | `UNKNOWN`, not retried; job-only reconcile refused; `reconcile --operation` resolves job and operation together |
 | Crash after the provider charged, before confirming | Next attempt `UNKNOWN`; provider charged once |
 | Provider charged, but no confirmation reaches the coordinator | `UNKNOWN`, not `COMPLETED` (I8); after `reconcile --operation`, a new job with the same id reuses the confirmation; provider charged once |
+| Renewals dropped (`drop-renewals`) | Result discarded; `LEASE_EXPIRED`, then `COMPLETED` by a second worker; one entry |
 
 The checkpoint scenarios run `task=train` with 2 MiB of state and a save every
 10 of 60 steps, against a coordinator with `--blob-dir`. Besides the outcome
@@ -231,6 +234,28 @@ The thread-mode reference digest of the checkpoint scenarios is computed with
 compares the two modes with a real task, and
 `Supervisor.StaleCheckpointStopsTheTask` checks that a refused commit leaves no
 row and ends the task before its next step.
+
+The process-level fault scenarios of Phase B map to these tests. Every test in
+`test_faults.py` also ends by requiring that no process carrying a worker's
+`--parent-pid` argument remains.
+
+| Scenario | Test (`ProcessFaultScenarios` unless noted) | Expected outcome |
+| --- | --- | --- |
+| Task crash after a ledger effect | `test_crash_after_effect_is_deduplicated` | `REQUEUED`, `COMPLETED`; one entry |
+| Task crash after a charge | `test_crash_during_external_call_is_never_charged_twice`, `test_task_crash_with_open_intent_is_unknown` | `UNKNOWN`; charged once |
+| Worker SIGKILL mid-task | `test_worker_sigkill_leaves_no_task` | Task group dies with the worker; `LEASE_EXPIRED`, `COMPLETED`; one entry |
+| Worker killed by its task after the effect (`worker-crash-after-effect`) | `test_worker_crash_after_effect_is_deduplicated`, `test_worker_crash_during_external_call_is_never_charged_twice` | As the two thread-mode crash scenarios |
+| Frozen worker reassigned and resumed | `test_paused_worker_cannot_apply_effect_after_reassignment`, `test_paused_worker_cannot_commit_after_reassignment`, `ProcessCheckpointFaultScenarios.test_stale_checkpoint_after_reassignment` | Stale request rejected |
+| Lease lost during a provider call that outlasts the grace (`lose-lease`) | `test_lease_lost_mid_charge` | Task killed, nothing reported; `UNKNOWN`; charged once |
+| The same, confirmed within the grace | `Supervisor.ConfirmIsForwardedAfterLeaseLost` | Confirmation recorded |
+| Grandchildren ignoring SIGTERM | `test_grandchild_ignoring_sigterm` | Whole group killed; job completes elsewhere |
+| Duplicate jobs with one operation id | `test_duplicate_requests_create_one_effect` | One entry |
+| Coordinator SIGKILL during proxied calls | `test_coordinator_killed_during_a_proxied_call`, `test_coordinator_crash_mid_run_loses_and_duplicates_nothing` | `UNKNOWN` with the charge unrecorded, charged once; ledger jobs all complete |
+| Task binary replaced mid-run | `test_task_binary_replaced_mid_run`, `e2e.task_binary_replaced_with_incompatible_version` | One attempt lost; the worker exits 1; another completes the job |
+| Dropped renewals | `test_dropped_renewals` | See above |
+
+A SIGKILL of the worker reaches the group leader only (I18): a grandchild of a
+task whose worker dies that way survives. No shipped task forks.
 
 Repeated runs of the Phase A faults by the benchmark harness passed 300 of 300
 ([E-A4 results](benchmarks/phase-a/e-a4/summary.md)).

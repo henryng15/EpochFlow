@@ -249,7 +249,7 @@ See [invariants.md](invariants.md).
 | `src/rpc/convert.*` | Wire conversion and status mapping |
 | `src/worker/tasks.*`, `src/worker/external_provider.*` | Demonstration tasks and the simulated provider |
 | `src/worker/train.*`, `src/worker/train_checkpoint.*` | `task=train` workload; saving and resuming its checkpoints |
-| `src/worker/faults.*` | `--fault` hooks on effects, checkpoint saves and commits, linked by the worker and the task; `kTaskFaults` lists those that act in the task process. Lost-message faults and `checkpoint-over-charge` stay in `apps/worker_main.cpp` |
+| `src/worker/faults.*` | `--fault` hooks on effects, checkpoint saves and commits, linked by the worker and the task; `kTaskFaults` lists those that act in the task process. Lost-message, lease-loss and `checkpoint-over-charge` faults stay in `apps/worker_main.cpp` |
 | `src/runner/local_runner.*` | In-process workers and reclaimer |
 | `proto/epochflow/task/v1/`, `src/ipc/frame.*`, `src/ipc/channel.*` | Task protocol messages (protobuf only) and framing |
 | `src/ipc/ipc_work_source.*`, `src/ipc/task_process.*` | `WorkSource` and process hardening inside a task process |

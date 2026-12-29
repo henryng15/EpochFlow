@@ -194,6 +194,12 @@ to the next attempt of each interrupted job) p50/p95/max, retries, stale
 requests rejected, effects deduplicated, ledger entries, duplicate entries,
 overcharge, and invariant violations.
 
+With `--isolation=process` a share of the events instead SIGKILLs the task of a
+worker that is running a job (skipped otherwise), and a freeze stops the worker
+and its task group, resuming the group first. The instants and the workers are
+those of the same seed in thread mode. A killed task's attempt is re-queued, so
+it counts as a retry, not in recovery latency.
+
 ```bash
 scripts/bench.py --bin build/bin --dsn "$(scripts/test-db.sh dsn)" --mode compare
 ```
@@ -205,6 +211,7 @@ scripts/bench.py --bin build/bin --dsn "$(scripts/test-db.sh dsn)" --mode compar
 | `--lease-ms`, `--reclaim-ms` | 1000, 100 | Coordinator timing |
 | `--work-ms`, `--work-after-effect-ms` | 30, 30 | Simulated work before and after each effect |
 | `--chaos-interval-ms`, `--kill-ratio` | 500, 0.6 | Mean time between events; share of kills |
+| `--isolation`, `--task-kill-ratio` | `thread`, 0.25 | Where jobs run; share of events that kill a task (process only) |
 | `--seed` | 1 | Chaos schedule |
 | `--json PATH` | none | Also write settings and results as JSON |
 | `--check` | off | Exit 1 unless the EpochFlow run completed every job with no duplicate, overcharge, or violation |
@@ -217,7 +224,8 @@ both must be the same machine's clock (true for local Docker).
 
 `scripts/bench_matrix.py` repeats `bench.py` over seeds, worker counts, and job
 counts. Each cell runs every seed in both modes back to back, so every pair
-shares a job set and chaos schedule. `run` appends one JSON object per run to
+shares a job set and chaos schedule. `run --isolation=process` runs the whole
+matrix with task processes (use a separate `--out`). `run` appends one JSON object per run to
 `OUT/raw.jsonl`, records the machine, PostgreSQL version, git commit, settings,
 and command in `OUT/environment.json`, and can be stopped and rerun: recorded
 runs are skipped and failed runs retried. It waits while less than 1 GiB of
@@ -322,7 +330,7 @@ Results are in the [Phase A summary](benchmarks/phase-a/summary.md).
 | worker | `--provider-log` | none | File acting as the external provider; required for `task=external` jobs |
 | worker | `--log-steps` | off | Log a line after every `task=train` step; used by the Phase A benchmark |
 | worker | `--fault` | none | Test only: inject one failure (see `epochflow-worker --help` and the table below) |
-| worker | `--fault-skip` | 0 | Test only: saves (commits, for the `*-commit` faults) left untouched before a checkpoint fault |
+| worker | `--fault-skip` | 0 | Test only: saves (commits, for the `*-commit` faults) left untouched before a checkpoint fault, or renewals before `lose-lease` and `drop-renewals` |
 | worker | `--fault-count` | 1 | Test only: length of the `disk-full` and `reserve-reached` window, in saves |
 | worker | `--blob-dir` | none | Artifact directory shared with the coordinator; `task=train` saves and loads checkpoints there; checked at startup. Without it nothing is saved, and a job that has checkpoints fails |
 | worker | `--blob-reserve-bytes` | 1073741824 | Free space a checkpoint write must leave on that filesystem |
@@ -340,6 +348,14 @@ With `--isolation=process` the faults around a task's effect, save or commit
 a crash kills the task, not the worker, and a pause stops both (resume the task
 first). Only the worker's first task carries the fault, so `--fault-skip` and
 `--fault-count` count within it. The other faults act in the worker as before.
+
+Lease and process faults of the worker (test and benchmark only):
+
+| `--fault` | Effect |
+| --- | --- |
+| `lose-lease` | After `--fault-skip` renewals, one `RenewLease` is answered stale without being sent; the job and generation are logged |
+| `drop-renewals` | The same, but the renewal fails as a transport error would. Either way the worker renews that job no more, so the coordinator really reclaims it |
+| `worker-crash-after-effect` | Needs `--isolation=process`: after its side effect the task SIGKILLs the worker, then itself |
 
 Checkpoint faults of the worker (test and benchmark only). All need
 `--blob-dir`; the worker refuses to start without it. Saves and commits are
