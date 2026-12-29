@@ -70,6 +70,10 @@ constexpr const char* kUsage = R"(usage: epochflow-worker [flags]
                                 crash-after-effect   SIGKILL right after the side
                                                      effect, before recording or
                                                      reporting anything else
+                                worker-crash-after-effect
+                                                     the task SIGKILLs its worker
+                                                     there (needs
+                                                     --isolation=process)
                                 lose-lease           a renewal answers stale
                                 drop-renewals        a renewal fails and never
                                                      reaches the coordinator
@@ -134,7 +138,8 @@ Logs events to stderr.
 constexpr const char* kFaults[] = {"crash-before-work",   "crash-after-effect", "pause-before-effect",
                                    "pause-before-report", "drop-report-ack",    "external-timeout",
                                    "lose-confirm",        "checkpoint-over-charge",
-                                   "lose-lease",          "drop-renewals"};
+                                   "lose-lease",          "drop-renewals",
+                                   "worker-crash-after-effect"};
 // Faults counted in saves or commits, see --fault-skip.
 constexpr const char* kCheckpointFaults[] = {"crash-mid-put",      "crash-before-commit",
                                              "crash-after-commit", "pause-before-commit",
@@ -307,6 +312,9 @@ int main(int argc, char** argv) {
     // These would otherwise never fire.
     if ((checkpoint_fault || fault == "checkpoint-over-charge") && !flags.Has("blob-dir")) {
       throw std::invalid_argument("--fault=" + fault + " needs --blob-dir");
+    }
+    if (fault == "worker-crash-after-effect" && !process) {
+      throw std::invalid_argument("--fault=" + fault + " needs --isolation=process");
     }
     const std::int64_t fault_skip = flags.GetInt("fault-skip", 0);
     const std::int64_t fault_count = flags.GetInt("fault-count", 1);

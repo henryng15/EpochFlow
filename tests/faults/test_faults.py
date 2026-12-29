@@ -110,9 +110,12 @@ class FaultScenarios(Scenarios):
 
     @with_cluster
     def test_crash_after_effect_is_deduplicated(self, c):
+        self.worker_dies_after_effect(c, "crash-after-effect")
+
+    def worker_dies_after_effect(self, c, fault):
         c.start_coordinator()
         [job] = c.submit(payment("order-1"))
-        crashed = c.start_worker("crashed", fault="crash-after-effect")
+        crashed = c.start_worker("crashed", fault=fault)
         self.assertEqual(crashed.wait(timeout=TIMEOUT_S), -signal.SIGKILL)
         self.assertEqual(c.ledger_entries("order-1"), ["1|1"])  # effect happened
 
@@ -271,9 +274,12 @@ class FaultScenarios(Scenarios):
 
     @with_cluster
     def test_crash_during_external_call_is_never_charged_twice(self, c):
+        self.worker_dies_during_external_call(c, "crash-after-effect")
+
+    def worker_dies_during_external_call(self, c, fault):
         c.start_coordinator()
         [job] = c.submit(external("charge-2"))
-        crashed = c.start_worker("crashed", fault="crash-after-effect")
+        crashed = c.start_worker("crashed", fault=fault)
         self.assertEqual(crashed.wait(timeout=TIMEOUT_S), -signal.SIGKILL)
         self.assertEqual(len(c.provider_charges("charge-2")), 1)  # charged, never confirmed
 
@@ -398,6 +404,14 @@ class ProcessFaultScenarios(ProcessIsolation, FaultScenarios):
         self.assertEqual(c.job(job)["result"], "ledger_entry=1;deduplicated=true")
         self.assertEqual(c.trace(job), ["1|killed|LEASE_EXPIRED", "2|rescuer|COMPLETED"])
         self.assertEqual(c.ledger_entries("order-1"), ["1|1"])
+
+    @with_cluster
+    def test_worker_crash_after_effect_is_deduplicated(self, c):
+        self.worker_dies_after_effect(c, "worker-crash-after-effect")
+
+    @with_cluster
+    def test_worker_crash_during_external_call_is_never_charged_twice(self, c):
+        self.worker_dies_during_external_call(c, "worker-crash-after-effect")
 
     @with_cluster
     def test_lease_lost_mid_charge(self, c):

@@ -12,8 +12,8 @@
 
 namespace epochflow {
 
-FaultPoint::FaultPoint(std::string worker, std::string name, pid_t also_stop)
-    : worker_(std::move(worker)), name_(std::move(name)), also_stop_(also_stop) {}
+FaultPoint::FaultPoint(std::string worker, std::string name, pid_t parent)
+    : worker_(std::move(worker)), name_(std::move(name)), parent_(parent) {}
 
 void FaultPoint::Fire(const Assignment& a, int signal) { Fire(a.job_id, a.generation, signal); }
 
@@ -24,7 +24,9 @@ void FaultPoint::Fire(JobId job, Generation generation, int signal) {
 void FaultPoint::Fire(const std::string& where, int signal) {
   if (fired_.exchange(true)) return;
   LogToStderr(std::format("worker={} fault={} firing{}", worker_, name_, where));
-  if (signal == SIGSTOP && also_stop_ > 0) ::kill(also_stop_, SIGSTOP);
+  if (parent_ > 0 && (signal == SIGSTOP || name_ == "worker-crash-after-effect")) {
+    ::kill(parent_, signal);
+  }
   ::raise(signal);
 }
 
@@ -41,7 +43,9 @@ TaskHooks EffectFaultHooks(const std::string& fault, FaultPoint& point) {
     return [&point, signal](const Assignment& a) { point.Fire(a, signal); };
   };
   return {.before_effect = at("pause-before-effect", SIGSTOP),
-          .after_effect = at("crash-after-effect", SIGKILL)};
+          .after_effect = fault == "worker-crash-after-effect"
+                              ? at("worker-crash-after-effect", SIGKILL)
+                              : at("crash-after-effect", SIGKILL)};
 }
 
 blob::BlobStoreHooks PutFaultHooks(const std::string& fault, const std::string& worker,

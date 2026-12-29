@@ -24,7 +24,7 @@ namespace epochflow {
 inline constexpr const char* kTaskFaults[] = {
     "external-timeout",    "crash-after-effect", "pause-before-effect", "crash-mid-put",
     "crash-before-commit", "crash-after-commit", "pause-before-commit", "disk-full",
-    "reserve-reached"};
+    "reserve-reached",     "worker-crash-after-effect"};
 
 // Raises `signal` the first time Fire is called, after logging where, so tests
 // can see the process reach the fault point. Later calls do nothing: each
@@ -36,9 +36,10 @@ inline constexpr const char* kTaskFaults[] = {
 // into the side effect before the whole process stops.
 class FaultPoint {
  public:
-  // `also_stop`, if positive, is stopped before this process by a SIGSTOP
-  // fault: a task process stops its worker, so that the whole worker freezes.
-  FaultPoint(std::string worker, std::string name, pid_t also_stop = 0);
+  // `parent`, if positive, is signalled before this process by a SIGSTOP fault
+  // (a task process stops its worker, so that the whole worker freezes) and by
+  // worker-crash-after-effect (the task kills its worker, then itself).
+  FaultPoint(std::string worker, std::string name, pid_t parent = 0);
 
   void Fire(const Assignment& a, int signal);
   void Fire(JobId job, Generation generation, int signal);
@@ -47,7 +48,7 @@ class FaultPoint {
  private:
   std::string worker_;
   std::string name_;
-  pid_t also_stop_;
+  pid_t parent_;
   std::atomic<bool> fired_{false};
 };
 
@@ -67,7 +68,7 @@ class FaultWindow {
 };
 
 // The before/after-effect hooks for `fault` (pause-before-effect,
-// crash-after-effect); empty for any other. `point` must outlive the hooks.
+// crash-after-effect, worker-crash-after-effect); empty for any other. `point` must outlive the hooks.
 TaskHooks EffectFaultHooks(const std::string& fault, FaultPoint& point);
 
 // Fails or interrupts Put according to `fault` (crash-mid-put, disk-full,
