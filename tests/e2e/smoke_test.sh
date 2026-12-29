@@ -123,6 +123,7 @@ if (( process )); then
   refused 2 --task-reap-timeout-ms=1000
   refused 2 --task-timeout-ms=1000
   refused 2 --task-memory-mb=512
+  refused 2 --fault=worker-crash-after-effect
   refused 2 --isolation=process --task-timeout-ms=-1
   refused 2 --isolation=process --task-memory-mb=255
   grep -q 'task-memory-mb must be 0 (no limit) or between 256 and' "$work/refused.log" ||
