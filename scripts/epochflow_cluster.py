@@ -124,6 +124,36 @@ class Cluster:
                 return int(children[0])
         return None
 
+    def task_processes(self):
+        """Live processes that carry the --parent-pid argument of one of this
+        cluster's workers: tasks, and fixtures forked from them."""
+        workers = [*self.processes.values(), *self.retired]
+        markers = {f"--parent-pid={p.pid}".encode() for p in workers}
+        found = []
+        for entry in filter(str.isdigit, os.listdir("/proc")):
+            try:
+                with open(f"/proc/{entry}/cmdline", "rb") as f:
+                    args = f.read().split(b"\0")
+            except OSError:
+                continue  # gone meanwhile
+            if markers.intersection(args):
+                found.append(int(entry))
+        return found
+
+    @staticmethod
+    def group_members(pgid):
+        """Pids of the processes in group `pgid`, zombies excluded."""
+        found = []
+        for entry in filter(str.isdigit, os.listdir("/proc")):
+            try:
+                with open(f"/proc/{entry}/stat") as f:
+                    state, _, group = f.read().rsplit(")", 1)[1].split()[:3]
+            except OSError:
+                continue
+            if int(group) == pgid and state != "Z":
+                found.append(int(entry))
+        return found
+
     def close(self):
         procs = list(self.processes.values()) + self.retired + (
             [self.coordinator] if self.coordinator else [])

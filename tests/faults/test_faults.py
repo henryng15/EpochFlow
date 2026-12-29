@@ -40,6 +40,7 @@ def with_cluster(test):
         cluster.worker_args = list(self.worker_args)
         try:
             test(self, cluster)
+            cluster.wait_for(lambda: not cluster.task_processes(), "no task process to remain")
             self.assertEqual(cluster.violations(), [], "invariant violations")
         except Exception as e:
             raise AssertionError(f"{e}\n{cluster.logs()}") from e
@@ -285,6 +286,7 @@ class FaultScenarios(Scenarios):
         self.assertIn("in doubt operation=charge-2", c.log("coordinator"))
 
 
+
 class ProcessFaultScenarios(ProcessIsolation, FaultScenarios):
 
     def wait_stale_effect(self, c, job):
@@ -352,6 +354,26 @@ class ProcessFaultScenarios(ProcessIsolation, FaultScenarios):
         j = c.job(job)
         self.assertEqual((j["attempts"], j["generation"]), ("1", "1"))
         self.assertIn("started and not confirmed: task killed by signal 6", j["error"])
+
+
+    @with_cluster
+    def test_worker_sigkill_leaves_no_task(self, c):
+        c.start_coordinator()
+        [job] = c.submit(payment("order-1"))
+        worker = c.start_worker("killed", work_after_effect_ms=60000)
+        c.wait_for(lambda: c.ledger_entries("order-1") != [], "the effect")
+        task = c.task_pid("killed")
+        self.assertEqual(c.group_members(task), [task])
+        worker.kill()
+        worker.wait(timeout=TIMEOUT_S)
+        c.wait_for(lambda: not c.group_members(task) and not c.task_processes(),
+                   "the task to die with its worker")
+
+        c.start_worker("rescuer")
+        c.wait_states([job], {"COMPLETED"})
+        self.assertEqual(c.job(job)["result"], "ledger_entry=1;deduplicated=true")
+        self.assertEqual(c.trace(job), ["1|killed|LEASE_EXPIRED", "2|rescuer|COMPLETED"])
+        self.assertEqual(c.ledger_entries("order-1"), ["1|1"])
 
 
 # --- checkpointed train jobs (task=train, --blob-dir) ------------------------
