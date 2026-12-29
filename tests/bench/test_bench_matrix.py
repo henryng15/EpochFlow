@@ -4,12 +4,17 @@
 import argparse
 import json
 import os
+import random
+import signal
+import subprocess
 import sys
 import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts"))
+import bench  # noqa: E402
 import bench_matrix  # noqa: E402
+from epochflow_cluster import Cluster  # noqa: E402
 
 
 def row(seed, mode, workers=3, jobs=200, **metrics):
@@ -19,6 +24,51 @@ def row(seed, mode, workers=3, jobs=200, **metrics):
             "duplicate_ledger_entries": 0, "overcharged_cents": 0, "invariant_violations": 0}
     base.update(metrics)
     return base
+
+
+def chaos_args(*extra):
+    return bench.build_parser().parse_args(["--bin", "b", "--dsn", "d", *extra])
+
+
+class ChaosTest(unittest.TestCase):
+    def test_process_mode_adds_task_kills_to_the_same_schedule(self):
+        thread = bench.chaos_schedule(chaos_args(), random.Random(1))
+        process = bench.chaos_schedule(chaos_args("--isolation=process"), random.Random(1))
+        self.assertEqual({a for _, a, _ in thread}, {"kill", "pause"})
+        self.assertEqual({a for _, a, _ in process}, {"kill", "pause", "task-kill"})
+        # Same instants and victims: only the actions differ.
+        self.assertEqual([(d, w) for d, _, w in thread], [(d, w) for d, _, w in process])
+
+    def test_pause_stops_the_worker_and_its_task_group(self):
+        # A "worker" whose "task" leads its own group and has a child in it.
+        script = ("import subprocess, sys, time; "
+                  "subprocess.Popen([sys.executable, '-c', 'import subprocess, sys, time; "
+                  "subprocess.Popen([\"sleep\", \"60\"]); time.sleep(60)'], "
+                  "process_group=0); time.sleep(60)")
+        worker = subprocess.Popen([sys.executable, "-c", script])
+        cluster = Cluster(".", None)
+        cluster.processes["w1"] = worker
+        group = []
+
+        def members():
+            task = cluster.task_pid("w1")
+            group[:] = cluster.group_members(task) if task else []
+            return len(group) == 2
+
+        try:
+            cluster.wait_for(members, "the task and its child")
+            chaos = bench.Chaos(cluster, chaos_args("--isolation=process"), [])
+            chaos.pause("w1")
+            states = lambda: {cluster.process_state(p) for p in [worker.pid, *group]}
+            cluster.wait_for(lambda: states() == {"T"}, "everything to stop")
+            chaos.resume_due(everything=True)
+            cluster.wait_for(lambda: "T" not in states(), "everything to resume")
+        finally:
+            for pid in group:
+                os.kill(pid, signal.SIGKILL)
+            worker.kill()
+            worker.wait()
+            cluster.close()
 
 
 class PlanTest(unittest.TestCase):

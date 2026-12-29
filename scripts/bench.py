@@ -8,6 +8,9 @@ back stale). Then it reports throughput, recovery latency, retries, rejected
 stale requests, deduplicated effects, ledger correctness, and invariant
 violations.
 
+With --isolation=process each job runs in a task process: chaos also SIGKILLs
+running tasks, and a pause stops the worker and its task group.
+
 Modes:
   epochflow  payments carry a stable operation id (idempotent)
   naive      the same workload with a fresh operation id per attempt, as a
@@ -49,18 +52,28 @@ def percentile(values, p):
 
 def chaos_schedule(args, rng):
     """Pre-draws (delay_s, action, worker) for the whole run from the seed, so
-    every mode replays the same schedule regardless of timing."""
+    every mode replays the same schedule regardless of timing. Process
+    isolation turns a share of the events into task kills; the instants and
+    workers stay those of the same seed in thread mode."""
+    task_kills = args.task_kill_ratio if args.isolation == "process" else 0.0
+
+    def action(r):
+        if r < task_kills:
+            return "task-kill"
+        return "kill" if (r - task_kills) / (1 - task_kills) < args.kill_ratio else "pause"
+
     schedule = []
     for _ in range(10_000):
         schedule.append((rng.uniform(0.5, 1.5) * args.chaos_interval_ms / 1000,
-                         "kill" if rng.random() < args.kill_ratio else "pause",
+                         action(rng.random()),
                          f"w{rng.randrange(args.workers) + 1}"))
     return schedule
 
 
 class Chaos(threading.Thread):
     """Replays a chaos schedule until stopped. An event is skipped (and still
-    consumed) if its worker is already paused. Every worker may be down at
+    consumed) if its worker is already paused, and a task kill also if the
+    worker is running no job. Every worker may be down at
     once for a moment; killed workers restart immediately and paused ones
     resume after 1.5 leases, so progress always resumes (and a single-worker
     run still sees chaos)."""
@@ -69,7 +82,7 @@ class Chaos(threading.Thread):
         super().__init__(daemon=True)
         self.cluster, self.args, self.schedule = cluster, args, schedule
         self.events = []  # (unix time, worker, action) actually applied
-        self.paused = {}  # worker -> resume deadline (monotonic)
+        self.paused = {}  # worker -> (resume deadline (monotonic), stopped task or None)
         self.stop = threading.Event()
         self.lock = threading.Lock()
 
@@ -85,19 +98,54 @@ class Chaos(threading.Thread):
                 self.resume_due()
                 if name in self.paused or name not in self.cluster.processes:
                     continue
-                proc = self.cluster.processes[name]
-                self.events.append((time.time(), name, action))
-                if action == "kill":
+                if action == "task-kill":
+                    if not self.kill_task(name):
+                        continue
+                elif action == "kill":
+                    proc = self.cluster.processes[name]
                     proc.send_signal(signal.SIGKILL)
                     proc.wait()
                     self.start_worker(name)
                 else:
-                    proc.send_signal(signal.SIGSTOP)
-                    self.paused[name] = time.monotonic() + 1.5 * self.args.lease_ms / 1000
+                    self.pause(name)
+                self.events.append((time.time(), name, action))
+
+    def kill_task(self, name):
+        """SIGKILLs the task of worker `name` if it has been given its job.
+        Before that (the startup self-check too) a death is a worker-local
+        fault, after which the worker exits."""
+        task = self.cluster.task_pid(name)
+        if task is None or f"task pid={task} started" not in self.cluster.log(name):
+            return False
+        return self.signal_group(os.kill, task, signal.SIGKILL)
+
+    @staticmethod
+    def signal_group(send, pid, number):
+        """False if there was nothing left to signal."""
+        try:
+            send(pid, number)
+        except ProcessLookupError:
+            return False
+        return True
+
+    def pause(self, name):
+        proc = self.cluster.processes[name]
+        proc.send_signal(signal.SIGSTOP)
+        task = None
+        if self.args.isolation == "process":
+            # Only once the worker has stopped can it start no further task.
+            self.cluster.wait_for(lambda: proc.poll() is not None
+                                  or self.cluster.state(name) == "T", f"{name} to stop")
+            task = self.cluster.task_pid(name)
+            if task is not None:
+                self.signal_group(os.killpg, task, signal.SIGSTOP)
+        self.paused[name] = (time.monotonic() + 1.5 * self.args.lease_ms / 1000, task)
 
     def resume_due(self, everything=False):
-        for name, deadline in list(self.paused.items()):
+        for name, (deadline, task) in list(self.paused.items()):
             if everything or time.monotonic() >= deadline:
+                if task is not None:  # first, so the worker finds it running
+                    self.signal_group(os.killpg, task, signal.SIGCONT)
                 self.cluster.processes[name].send_signal(signal.SIGCONT)
                 del self.paused[name]
 
@@ -112,6 +160,8 @@ def run(args, mode, seed):
     schedule = chaos_schedule(args, random.Random(seed))
     c = Cluster(args.bin, args.dsn, prefix=f"bench_{mode}", lease_ms=args.lease_ms,
                 reclaim_ms=args.reclaim_ms)
+    if args.isolation == "process":
+        c.worker_args = ["--isolation=process"]
     try:
         c.start_coordinator()
         chaos = Chaos(c, args, schedule)
@@ -179,6 +229,7 @@ def measure(c, mode, started, events):
         "chaos_events": len(events),
         "kills": sum(1 for e in events if e[2] == "kill"),
         "pauses": sum(1 for e in events if e[2] == "pause"),
+        "task_kills": sum(1 for e in events if e[2] == "task-kill"),
         "retries": int(retries),
         "lease_expirations": sum(1 for a in attempts.values() if a[3] == "LEASE_EXPIRED"),
         "recovery_p50_s": round(statistics.median(recoveries), 2) if recoveries else None,
@@ -215,7 +266,8 @@ ROWS = [
 
 def cell(result, key):
     if key == "chaos_events":
-        return f"{result['chaos_events']} ({result['kills']} / {result['pauses']})"
+        tasks = f" / {result['task_kills']} task" if result.get("task_kills") else ""
+        return f"{result['chaos_events']} ({result['kills']} / {result['pauses']}{tasks})"
     value = result[key]
     return "n/a" if value is None else str(value)
 
@@ -241,6 +293,10 @@ def build_parser():
     p.add_argument("--work-after-effect-ms", type=int, default=30, help="per job, after the effect")
     p.add_argument("--chaos-interval-ms", type=int, default=500)
     p.add_argument("--kill-ratio", type=float, default=0.6, help="share of kills vs pauses")
+    p.add_argument("--isolation", choices=["thread", "process"], default="thread",
+                   help="where the workers run jobs")
+    p.add_argument("--task-kill-ratio", type=float, default=0.25,
+                   help="share of events that kill a task (--isolation=process only)")
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--timeout-s", type=int, default=300)
     p.add_argument("--json", help="also write results to this file")

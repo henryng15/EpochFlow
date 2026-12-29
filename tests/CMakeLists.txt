@@ -158,6 +158,9 @@ set_tests_properties(bench.matrix_logic PROPERTIES LABELS "bench")
 add_test(NAME bench.matrix_smoke
   COMMAND sh -c "[ -n \"$EPOCHFLOW_DSN\" ] || exit 77; out='${CMAKE_CURRENT_BINARY_DIR}/bench-matrix-smoke'; rm -rf \"$out\" && python3 '${PROJECT_SOURCE_DIR}/scripts/bench_matrix.py' run --bin '${PROJECT_BINARY_DIR}/bin' --dsn \"$EPOCHFLOW_DSN\" --out \"$out\" --seeds 1 --workers 2 --jobs 30 --allow-debug --quiet-host-cores 1000 && python3 '${PROJECT_SOURCE_DIR}/scripts/bench_matrix.py' aggregate --out \"$out\" && grep -q '| 2 | 30 | epochflow | 1 | 0 | 0 |' \"$out/summary.md\"")
 set_tests_properties(bench.matrix_smoke PROPERTIES LABELS "bench;db" TIMEOUT 300 SKIP_RETURN_CODE 77)
+add_test(NAME bench.matrix_smoke_process
+  COMMAND sh -c "[ -n \"$EPOCHFLOW_DSN\" ] || exit 77; out='${CMAKE_CURRENT_BINARY_DIR}/bench-matrix-smoke-process'; rm -rf \"$out\" && python3 '${PROJECT_SOURCE_DIR}/scripts/bench_matrix.py' run --bin '${PROJECT_BINARY_DIR}/bin' --dsn \"$EPOCHFLOW_DSN\" --out \"$out\" --seeds 1 --workers 2 --jobs 30 --allow-debug --quiet-host-cores 1000 --isolation=process && python3 '${PROJECT_SOURCE_DIR}/scripts/bench_matrix.py' aggregate --out \"$out\" && grep -q '| 2 | 30 | epochflow | 1 | 0 | 0 |' \"$out/summary.md\"")
+set_tests_properties(bench.matrix_smoke_process PROPERTIES LABELS "bench;db" TIMEOUT 300 SKIP_RETURN_CODE 77)
 
 # Capacity benchmark: parsing, plan, and aggregation logic (no database), then
 # a short run against PostgreSQL and the in-memory store. The grep requires
