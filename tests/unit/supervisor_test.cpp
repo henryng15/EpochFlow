@@ -1598,6 +1598,8 @@ TEST(Supervisor, ClassifiesEachEnding) {
       EXPECT_NE(log.find(std::format("job=1 generation=1: {}", c.reason)), std::string::npos)
           << log;
       EXPECT_NE(log.find("(peak RSS "), std::string::npos) << log;
+      EXPECT_EQ(log.find("(reported UNKNOWN: open external intent)") != std::string::npos, intent)
+          << log;
       ExpectNoChildren();
     }
   }
@@ -1723,6 +1725,20 @@ TEST(Supervisor, CancelDuringTheClosedChannelGraceAddsNoTime) {
     EXPECT_LT(took, milliseconds{1400});  // a second grace would end at 1700
     ExpectNoChildren();
   }
+}
+
+// The log must not call an attempt succeeded that is reported UNKNOWN.
+TEST(Supervisor, LogsAnOpenIntentOverride) {
+  Fixture fixture;
+  Proxied source;
+  SupervisorOptions options = Options(fixture.Mode("begin-success"));
+  std::string log;
+  options.log = [&](std::string_view line) { log += std::string(line) + "\n"; };
+  const HandlerResult result = RunWith(source, source.Submit("x"), options);
+  EXPECT_TRUE(std::holds_alternative<JobUnknown>(result)) << Succeeded(result);
+  EXPECT_NE(log.find("succeeded (reported UNKNOWN: open external intent)"), std::string::npos)
+      << log;
+  ExpectNoChildren();
 }
 
 TEST(Supervisor, TimeoutWithOpenIntentIsUnknown) {

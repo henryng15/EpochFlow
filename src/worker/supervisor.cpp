@@ -732,11 +732,10 @@ class Supervisor::Session {
   // charge (I8).
   HandlerResult Classify() const {
     HandlerResult ended = Ended();
-    LogEnd(ended);
-    if (!IntentOpen() || lease_lost_.stop_requested() ||
-        std::holds_alternative<JobUnknown>(ended)) {
-      return ended;
-    }
+    const bool overridden = IntentOpen() && !lease_lost_.stop_requested() &&
+                            !std::holds_alternative<JobUnknown>(ended);
+    LogEnd(ended, overridden);
+    if (!overridden) return ended;
     if (const auto* failed = std::get_if<JobFailed>(&ended)) {
       return OpenIntentUnknown(failed->reason);
     }
@@ -746,7 +745,7 @@ class Supervisor::Session {
   // The report carries no reason into any log, so say here how the task ended
   // and what it used (FR-B13). The peak includes what the leader shared with the
   // worker before exec.
-  void LogEnd(const HandlerResult& ended) const {
+  void LogEnd(const HandlerResult& ended, bool overridden) const {
     const auto* failed = std::get_if<JobFailed>(&ended);
     const std::string_view how = failed != nullptr ? std::string_view(failed->reason)
                                  : std::holds_alternative<JobUnknown>(ended) ? "outcome unknown"
@@ -756,8 +755,9 @@ class Supervisor::Session {
     const std::string limit = options_.memory_mb > 0
                                   ? std::format(", memory limit {} MiB", options_.memory_mb)
                                   : std::string();
-    Log(std::format("task pid={} job={} generation={}: {} (peak RSS {} MiB, CPU {} ms{})",
-                    logged_pid_, assignment_->job_id, assignment_->generation, how,
+    const char* report = overridden ? " (reported UNKNOWN: open external intent)" : "";
+    Log(std::format("task pid={} job={} generation={}: {}{} (peak RSS {} MiB, CPU {} ms{})",
+                    logged_pid_, assignment_->job_id, assignment_->generation, how, report,
                     usage_.ru_maxrss / 1024, ms(usage_.ru_utime) + ms(usage_.ru_stime), limit));
   }
 
