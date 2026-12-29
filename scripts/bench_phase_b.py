@@ -96,6 +96,7 @@ SMOKE = {
     "e-b6-chaos": {"reps": 1, "cells": [[2, 30]], "stress": [], "timeout_s": 120},
 }
 
+CHAOS_RPC_TIMEOUT_MS = 500  # epochflow_cluster gives every worker this deadline
 FIXTURE_GRANDCHILDREN = "ignore-sigterm-3-grandchildren"
 ALLOWED_GROWTH_KIB = 20 * 1024
 
@@ -1081,15 +1082,29 @@ TRAIN_SCENARIOS = ("crash_mid_put", "crash_before_commit", "crash_after_commit",
                    "reserve_reached", "stale_commit")
 
 
-def reclaim_to_reaped(rows, events):
-    """ms from a LEASE_EXPIRED attempt's end to its group being reaped;
-    `rows` holds (job, generation, epoch). A task whose worker died logs
-    nothing and has none."""
+def freezes(chaos_events, resumes):
+    """[(worker, paused at, resumed at)]: each resume (time, worker) with the
+    pause event of bench.Chaos (time, worker, action) before it."""
+    out = []
+    for resumed, worker in resumes:
+        paused = max(at for at, name, action in chaos_events
+                     if name == worker and action == "pause" and at <= resumed)
+        out.append((worker, paused, resumed))
+    return out
+
+
+def reclaim_to_reaped(rows, events, frozen=()):
+    """ms from a LEASE_EXPIRED attempt's end to its group being reaped, less the
+    time in between that the task's worker was `frozen`; `rows` holds (job,
+    generation, epoch). A task whose worker died logs nothing and has none."""
     out = []
     for job, generation, at in rows:
         end = find(events, "task_end", int(job), int(generation))
-        if end:
-            out.append(round((end["ts"] - float(at)) * 1000, 3))
+        if not end:
+            continue
+        paused = sum(max(0.0, min(end["ts"], to) - max(float(at), since))
+                     for worker, since, to in frozen if worker == end["worker"])
+        out.append(round((end["ts"] - float(at) - paused) * 1000, 3))
     return out
 
 
@@ -1174,7 +1189,14 @@ def run_e_b6_chaos(ctx, cell, arm, rep):
                 # Returning lets bench.run measure what did finish.
                 extra["timed_out"] = True
 
+    resumes = []
+
     class Recorded(bench.Chaos):
+        def resume_due(self, everything=False):
+            paused = set(self.paused)
+            super().resume_due(everything)
+            resumes.extend((time.time(), name) for name in paused - set(self.paused))
+
         def start_worker(self, name):
             super().start_worker(name)
             pids.append(self.cluster.processes[name].pid)
@@ -1188,8 +1210,10 @@ def run_e_b6_chaos(ctx, cell, arm, rep):
         if arm == PROCESS:
             logs = [parse_line(line) for name in c.processes
                     for line in c.log(name).splitlines()]
-            extra["reaped"] = reclaim_to_reaped(
-                [x.split("|") for x in c.psql(EXPIRED)], [e for e in logs if e])
+            expired = [x.split("|") for x in c.psql(EXPIRED)]
+            logs = [e for e in logs if e]
+            extra["reaped"] = reclaim_to_reaped(expired, logs)
+            extra["unfrozen"] = reclaim_to_reaped(expired, logs, freezes(events, resumes))
         return row
 
     with patched(bench, Chaos=Recorded, Cluster=Timed, measure=measured_cluster):
@@ -1204,7 +1228,8 @@ def run_e_b6_chaos(ctx, cell, arm, rep):
             "jobs": args.jobs, "timed_out": extra.get("timed_out", False),
             "extra_charges": 0, "dangling": {},
             "wrong_results": 0 if naive else extra["wrong"], "orphans": extra["orphans"],
-            "reclaim_to_reaped_ms": extra.get("reaped", [])}
+            "reclaim_to_reaped_ms": extra.get("reaped", []),
+            "reclaim_to_reaped_unfrozen_ms": extra.get("unfrozen", [])}
 
 
 RUNNERS = {"e-b0": run_capacity, "e-b1": run_e_b1, "e-b2a": run_capacity,
@@ -1412,6 +1437,7 @@ METRICS = {
     "e-b6": [("reclaim_to_reaped_ms", "reclaim to reaped ms")],
     "e-b6-chaos": [("throughput_jobs_per_s", "jobs/s"),
                    ("reclaim_to_reaped_ms", "reclaim to reaped ms"),
+                   ("reclaim_to_reaped_unfrozen_ms", "the same less the pause, ms"),
                    ("orphans", "surviving tasks")],
 }
 METRICS["e-b2b"] = METRICS["e-b2a"]
@@ -1622,14 +1648,18 @@ def criteria(data):
                 value = reduce(values)
                 violated.append(value > limit)
                 evidence.append(f"{label}: {fmt(value, 1)} (<= {limit})")
-    reaped = [v for e in ("e-b4", "e-b6", "e-b6-chaos")
-              for v in values_of([r for r in every[e] if "in-flight" not in r["cell"]],
-                                 "reclaim_to_reaped_ms")]
-    if reaped:
-        grace = FULL["e-b4"]["grace_ms"]
-        violated.append(max(reaped) > grace + 200)
-        evidence.append(f"reclaim to reaped max of {len(reaped)}: {fmt(max(reaped), 1)} "
-                        f"(<= {grace + 200})")
+    # The chaos values are listed apart: they hold the harness's own pauses.
+    reaped, limit = [], FULL["e-b4"]["grace_ms"] + 200
+    for label, experiments in (("E-B4 and E-B6", ("e-b4", "e-b6")),
+                               ("E-B6 chaos", ("e-b6-chaos",))):
+        values = [v for e in experiments
+                  for v in values_of([r for r in every[e] if "in-flight" not in r["cell"]],
+                                     "reclaim_to_reaped_ms")]
+        if values:
+            violated.append(max(values) > limit)
+            evidence.append(f"{label} reclaim to reaped max of {len(values)}: "
+                            f"{fmt(max(values), 1)} (<= {limit})")
+        reaped += values
     violated += [r.get("passed") is False for r in every["e-b4"]]
     excluded = sum(bool(r.get("excluded")) for r in every["e-b4"])
     if excluded:
@@ -1712,6 +1742,20 @@ def gate(result):
     return all(verdicts[i] == MET for i in GATE)
 
 
+def proposed(data):
+    """The chaos reclaim-to-reaped as proposed for amendment: without the
+    harness's pause, against ADR 0012's bound with a proxied call in flight."""
+    rows = completed(data["e-b6-chaos"][1]) if "e-b6-chaos" in data else []
+    values = values_of(rows, "reclaim_to_reaped_unfrozen_ms")
+    # ADR 0012: the grace plus two proxied-RPC timeouts; 500 ms is the workers'.
+    limit = FULL["e-b6-chaos"]["grace_ms"] + 200 + 2 * CHAOS_RPC_TIMEOUT_MS
+    return ["## Proposed, not applied", "",
+            "No criterion reads this; it awaits the owner's approval of the proposed "
+            "amendment.", "",
+            f"- E-B6 chaos reclaim to reaped less the worker's pause, {len(values)} values: "
+            f"max {fmt(max(values, default=None), 1)} ms (limit {limit})"]
+
+
 def hypotheses(data, result):
     verdicts = {i: v for i, v, _ in result}
     evidence = {i: e for i, _, e in result}
@@ -1757,6 +1801,7 @@ def summary(data):
                                            "throughput_jobs_per_s")), 3)]
                    for cell in sorted({c for c, _ in cells(rows)}, key=natural)]
     lines += table(["Experiment", "Cell", "Ratio median"], ratios)
+    lines += ["", *proposed(data)]
     lines += ["", "## Hypotheses", ""]
     lines += table(["Hypothesis", "Statement", "Result", "Evidence"], hypotheses(data, result))
     attempts = [[e, ident, "yes" if replaced else "no",

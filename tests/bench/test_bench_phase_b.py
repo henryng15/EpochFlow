@@ -426,6 +426,31 @@ class ChaosTest(unittest.TestCase):
         self.assertEqual(verdicts(data)["AC-B9"], "met")
 
 
+class ChaosReclaimTest(unittest.TestCase):
+    def test_the_harness_pause_is_subtracted(self):
+        events = [{"event": "task_end", "job": 1, "generation": 1, "worker": "w1", "ts": 12.0},
+                  {"event": "task_end", "job": 2, "generation": 1, "worker": "w2", "ts": 12.0}]
+        expired = [(1, 1, "10.0"), (2, 1, "10.0")]
+        # w1 was paused from 9 to 11.5: 1.5 s of the 2 s after the reclaim.
+        chaos = [(9.0, "w1", "pause"), (9.5, "w2", "task-kill"), (12.5, "w1", "pause")]
+        freezes = pb.freezes(chaos, [(11.5, "w1"), (13.0, "w1")])
+        self.assertEqual(freezes, [("w1", 9.0, 11.5), ("w1", 12.5, 13.0)])
+        self.assertEqual(pb.reclaim_to_reaped(expired, events), [2000.0, 2000.0])
+        self.assertEqual(pb.reclaim_to_reaped(expired, events, freezes), [500.0, 2000.0])
+
+    def test_it_is_reported_beside_the_criterion_and_not_applied(self):
+        data = passing_data()
+        for r in data["e-b6-chaos"][1]:
+            r.update(reclaim_to_reaped_ms=[1500.0], reclaim_to_reaped_unfrozen_ms=[700.0])
+        _, verdict, evidence = next(c for c in pb.criteria(data) if c[0] == "AC-B6")
+        self.assertEqual(verdict, "not met")
+        self.assertRegex(evidence, r"E-B6 chaos reclaim to reaped max of \d+: 1500\.0 \(<= 1200\)")
+        self.assertRegex(evidence, r"reclaim to reaped max of \d+: 200\.0 \(<= 1200\)")
+        text = pb.summary(data)
+        section = text[text.index("## Proposed, not applied"):]
+        self.assertRegex(section, r"700\.0 ms \(limit 2200\)")
+
+
 class EstimateTest(unittest.TestCase):
     def test_every_experiment_has_a_run_count_and_a_duration(self):
         for e in pb.EXPERIMENTS:
