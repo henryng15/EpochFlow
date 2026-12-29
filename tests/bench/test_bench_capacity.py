@@ -92,6 +92,27 @@ class ProcTest(unittest.TestCase):
         self.assertIsNone(cap.parse_cpu_stat("user_usec 1\n"))
 
 
+    def test_reaped_children_count_as_cpu_of_the_process(self):
+        # A worker running --isolation=process spends most of its CPU in task
+        # processes it has reaped: cutime and cstime (fields 16 and 17).
+        pid = os.fork()
+        if pid == 0:
+            start = os.times()
+            while os.times().user - start.user < 0.3:
+                pass
+            os._exit(0)
+        os.waitpid(pid, 0)
+        with open("/proc/self/stat") as f:
+            stat = f.read()
+        ticks = os.sysconf("SC_CLK_TCK")
+        own = sum(os.times()[:2])
+        self.assertGreaterEqual(cap.parse_proc_stat(stat, ticks) - own, 0.2)
+
+    def test_cpu_seconds_include_the_children_fields(self):
+        line = "7 (a) S " + " ".join(["0"] * 10) + " 100 50 30 20 0"
+        self.assertEqual(cap.parse_proc_stat(line, 100), 2.0)
+
+
 class BuildTypeTest(unittest.TestCase):
     def test_read_from_the_cmake_cache_above_bin(self):
         with tempfile.TemporaryDirectory() as d:

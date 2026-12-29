@@ -106,10 +106,13 @@ def log_stats(events, start, end):
 
 
 def parse_proc_stat(text, ticks):
-    """CPU seconds (utime + stime, fields 14 and 15) of a /proc/<pid>/stat
-    line. The command name may contain spaces and ')', so split after the last."""
+    """CPU seconds of a /proc/<pid>/stat line: the process (utime, stime; fields
+    14 and 15) and the children it has reaped (cutime, cstime; 16 and 17), which
+    is where a worker's task processes are. A task still running is not counted
+    until it is reaped. The command name may contain spaces and ')', so split
+    after the last."""
     fields = text.rsplit(")", 1)[1].split()  # fields[0] is field 3
-    return (int(fields[11]) + int(fields[12])) / ticks
+    return sum(map(int, fields[11:15])) / ticks
 
 
 def parse_cpu_stat(text):
