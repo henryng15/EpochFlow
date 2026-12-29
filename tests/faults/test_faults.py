@@ -375,6 +375,36 @@ class ProcessFaultScenarios(ProcessIsolation, FaultScenarios):
         self.assertEqual(c.trace(job), ["1|killed|LEASE_EXPIRED", "2|rescuer|COMPLETED"])
         self.assertEqual(c.ledger_entries("order-1"), ["1|1"])
 
+    @with_cluster
+    def test_task_binary_replaced_mid_run(self, c):
+        """By an incompatible one: the running task is unaffected, the next job
+        costs one attempt and the worker exits."""
+        c.start_coordinator()
+        binary = os.path.join(c.dir, "epochflow-task")
+        shutil.copy(f"{BIN}/epochflow-task", binary)
+        [first] = c.submit(payment("order-1"))
+        worker = c.start_worker("w1", work_ms=1000,
+                                extra_args=(f"--task-binary={binary}",
+                                            "--artifact-failure-backoff-ms=100"))
+        c.wait_for(lambda: f"started job={first}" in c.log("w1"), "the first task")
+        [option] = self.misbehaving_task(c, "wrong-version")
+        replacement = os.path.join(c.dir, "replacement")
+        with open(replacement, "w") as f:
+            f.write(f'#!/bin/sh\nexec "{option.partition("=")[2]}" "$@"\n')
+        os.chmod(replacement, 0o755)
+        os.rename(replacement, binary)
+        [second] = c.submit(payment("order-2"))
+
+        self.assertEqual(worker.wait(timeout=TIMEOUT_S), 1)
+        self.assertEqual(c.job(first)["state"], "COMPLETED")
+        j = c.job(second)
+        self.assertEqual((j["state"], j["attempts"]), ("PENDING", "1"))
+        c.start_worker("w2")
+        c.wait_states([second], {"COMPLETED"})
+        self.assertEqual(c.trace(second), ["1|w1|REQUEUED", "2|w2|COMPLETED"])
+        for op in ("order-1", "order-2"):
+            self.assertEqual(len(c.ledger_entries(op)), 1)
+
 
 # --- checkpointed train jobs (task=train, --blob-dir) ------------------------
 
