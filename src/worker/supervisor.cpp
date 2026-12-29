@@ -272,7 +272,11 @@ class Supervisor::Session {
           if (shutdowns == 0) cause_ = "timeout";
           Log(std::format("task pid={}: cancelling ({}); SIGTERM", pid_, Cause()));
           api_.Kill(-pid_, SIGTERM);
+          // A grace already running (the task closed its channel) is not
+          // extended.
+          const auto armed = deadline_;
           StartGrace(shutdowns);
+          if (armed) deadline_ = std::min(*armed, *deadline_);
         }
       }
       const short events = static_cast<short>((eof_ ? 0 : POLLIN) | (outbox_.empty() ? 0 : POLLOUT));
@@ -291,7 +295,7 @@ class Supervisor::Session {
       // descendant can add to it, and as the last words of a dead task.
       if (fds[1].revents != 0 && state_ != State::kStarting) return;
       if ((fds[0].revents & POLLOUT) != 0) Flush();
-      if (!eof_ && (fds[0].revents & (POLLIN | POLLHUP | POLLERR)) != 0) Read();
+      if (!eof_ && (fds[0].revents & (POLLIN | POLLHUP | POLLERR)) != 0) Read(shutdowns);
       // A self-check ends here.
       if (assignment_ == nullptr && limited_) return;
       if (fds[1].revents != 0) return;  // exited
@@ -313,14 +317,16 @@ class Supervisor::Session {
     grace_shutdowns_ = shutdowns;
   }
 
-  // Reads once; false when nothing more can be read now.
-  bool Read() {
+  // Reads once; false when nothing more can be read now. A grace started by
+  // what is read counts `shutdowns`, the loop turn's snapshot, as older: a later
+  // request ends it.
+  bool Read(int shutdowns) {
     std::array<char, 64 * 1024> chunk;
     const ssize_t n = ::recv(fd_, chunk.data(), chunk.size(), 0);
     if (n < 0 && errno == EINTR) return true;
     if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) return false;
     if (n <= 0) {
-      OnEof();
+      OnEof(shutdowns);
       return false;
     }
     decoder_.Feed({chunk.data(), static_cast<std::size_t>(n)});
@@ -330,7 +336,7 @@ class Supervisor::Session {
         if (!body) break;
         v1::ChildMessage message;
         ipc::ParseFrame(*body, message);
-        OnMessage(message);
+        OnMessage(message, shutdowns);
       }
     } catch (const ipc::FrameError& e) {
       (state_ == State::kStarting ? fault_ : violation_) = e.what();
@@ -339,18 +345,18 @@ class Supervisor::Session {
   }
 
   // Normal during the task's exit; a task that stays is killed after the grace.
-  void OnEof() {
+  void OnEof(int shutdowns) {
     eof_ = true;
     outbox_.clear();
     if (draining_) return;
     if (state_ == State::kStarting) {
       fault_ = "the task closed the channel before Hello";
     } else if (state_ == State::kRunning) {
-      StartGrace(shutdowns_);
+      StartGrace(shutdowns);
     }
   }
 
-  void OnMessage(const v1::ChildMessage& message) {
+  void OnMessage(const v1::ChildMessage& message, int shutdowns) {
     if (state_ == State::kStarting) {
       OnHello(message);
       return;
@@ -369,7 +375,7 @@ class Supervisor::Session {
         if (result_->has_failed() && !BoundBackoff(*result_->mutable_failed())) return;
         if (state_ == State::kRunning) {
           state_ = State::kFinishing;
-          StartGrace(shutdowns_);
+          StartGrace(shutdowns);
         }
         return;
       case v1::ChildMessage::kApplyLedger:
@@ -645,7 +651,7 @@ class Supervisor::Session {
     }
     draining_ = true;
     // Bounded: a descendant that left the group may still hold the channel.
-    for (std::size_t reads = 0; reads < 256 && !eof_ && Read(); ++reads) {
+    for (std::size_t reads = 0; reads < 256 && !eof_ && Read(shutdowns_); ++reads) {
     }
   }
 

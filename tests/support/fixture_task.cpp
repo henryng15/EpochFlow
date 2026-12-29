@@ -355,7 +355,8 @@ int main(int argc, char** argv) {
         << grandchildren[0] << ' ' << grandchildren[1] << '\n';
     Sleep();
   }
-  if (mode == "hang" || mode == "ignore-sigterm") Sleep();
+  if (mode == "ignore-sigterm-close-channel") ::close(3);
+  if (mode == "hang" || mode == "ignore-sigterm" || mode == "ignore-sigterm-close-channel") Sleep();
   if (mode == "exit-without-result") return 3;
   if (mode == "grandchild" || mode == "setsid") {
     ::signal(SIGTERM, SIG_IGN);

@@ -1694,6 +1694,37 @@ TEST(Supervisor, SuccessWithinTheGraceAfterTimeoutCounts) {
   ExpectNoChildren();
 }
 
+// A task that closes its channel gets one grace; a cancel during it does not
+// start another.
+TEST(Supervisor, CancelDuringTheClosedChannelGraceAddsNoTime) {
+  Fixture fixture;
+  for (const bool timeout : {false, true}) {
+    SCOPED_TRACE(timeout ? "timeout" : "lease lost");
+    SupervisorOptions options = Options(fixture.Mode("ignore-sigterm-close-channel"));
+    options.kill_grace = milliseconds{1000};
+    if (timeout) options.task_timeout = milliseconds{700};
+    std::stop_source lease;
+    std::jthread lose;
+    std::chrono::steady_clock::time_point started;
+    options.log = [&](std::string_view line) {
+      if (line.find(" started job=") == std::string_view::npos) return;
+      started = std::chrono::steady_clock::now();
+      if (timeout) return;
+      lose = std::jthread([&lease] {
+        std::this_thread::sleep_for(milliseconds{700});
+        lease.request_stop();
+      });
+    };
+    Supervisor supervisor(options, Source());
+    supervisor.SelfCheck();
+    supervisor.Run(Job("x"), lease.get_token());
+    const auto took = std::chrono::steady_clock::now() - started;
+    if (lose.joinable()) lose.join();
+    EXPECT_LT(took, milliseconds{1400});  // a second grace would end at 1700
+    ExpectNoChildren();
+  }
+}
+
 TEST(Supervisor, TimeoutWithOpenIntentIsUnknown) {
   Fixture fixture;
   Proxied source;
