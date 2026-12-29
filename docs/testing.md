@@ -32,11 +32,15 @@ each layer must cover.
   `build/bench-artifacts`.
 - **Phase B harness** (label `bench`): `bench.phase_b_logic` unit-tests the
   plan and its run counts, resume, exclusions, log parsing, aggregation, the
-  acceptance verdicts, and the default-mode gate on synthetic rows.
+  acceptance verdicts, and the default-mode gate on synthetic rows; also the
+  recording of missed outcomes and errored attempts, the refusal of drifted
+  settings, torn-line recovery, the FIFO provider log, and leftover-process
+  cleanup.
   `bench.phase_b_smoke` (also label `db`; skipped without `EPOCHFLOW_DSN`) runs
   `bench_phase_b.py --smoke` over every experiment, every E-B5 fixture and E-B6
   fault included, and fails unless every planned run completes without error,
-  no blocking result occurs, and every E-B5 and E-B6 check passes. E-B0
+  no blocking result occurs, and no run misses an outcome or fails a check (a
+  job failed by a chaos run is a result). E-B0
   compares the build with itself there, and the numbers and verdicts mean
   nothing. `bench.capacity_logic` covers counting the CPU of reaped children.
 - **Docker demo** (CI job `docker-demo`): builds the image and runs

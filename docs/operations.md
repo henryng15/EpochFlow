@@ -360,9 +360,19 @@ scripts/bench_phase_b.py run --experiment e-b6-chaos --bin build-release/bin --d
 
 - E-B4 to E-B6 also need `epochflow_fixture_task` from the same build
   (`--fixture-task`, default `tests/` beside `--bin`).
-- `--artifact-root`, `--pg-container`, `--reps`, `--smoke`, `aggregate`, and
-  the rule that one result directory holds one configuration are as for the
-  Phase A benchmark. Without `--pg-container` the CPU per job is not reported.
+- `--artifact-root`, `--pg-container`, `--smoke`, and `aggregate` are as for
+  the Phase A benchmark. Without `--pg-container` the CPU per job is not
+  reported.
+- `--reps` and `--order-seed` are accepted only with `--smoke`. A resume is
+  refused if the commit, binaries, PostgreSQL version, durability, or settings
+  differ from `environment.json`, which keeps what was first recorded.
+- A run that misses an outcome (a timeout, say) is recorded as failed and is not
+  retried. A run that fails in the harness or its infrastructure is retried on
+  the next resume. Every such attempt, and a line of `raw.jsonl` torn by a crash,
+  is listed with an id in the summaries, and its experiment meets no criterion
+  until `OUT/<experiment>/explanations.json` explains it:
+  `{"<id>": "what happened"}`, then `aggregate`. The torn line is moved to
+  `raw.jsonl.torn`.
 - Do not build or run other heavy work meanwhile.
 
 ### Configuration
