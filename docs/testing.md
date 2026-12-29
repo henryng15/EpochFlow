@@ -130,7 +130,19 @@ the grace and is never repeated, a further shutdown during a grace, one case per
 row of the classification table with and without an open intent, the task
 timeout, and the memory limit (a large allocation, and `train` loading and
 saving under it). The memory-limit tests skip in sanitizer builds, whose shadow
-memory does not fit under `RLIMIT_AS`.
+memory does not fit under `RLIMIT_AS`; `LimitsAreSetBeforeTaskStart` then
+checks only `RLIMIT_CORE`. The load and save tests assume the task's baseline
+address space is below about 140 MiB (a 160 MiB state under a 300 MiB limit);
+different glibc arena settings could change that.
+
+One property has no test, because there is no seam: the supervisor reads the
+count of shutdown requests once per loop turn, so a request that arrives during
+a turn counts as a further one, not also as the cause or as older than a grace
+started in that turn. The window lies between two reads of an atomic inside one
+turn, and a hook there would exist only for the test. It is verified by review
+of `Watch` in `src/worker/supervisor.cpp`; `ShutdownDuringAGraceKillsAtOnce`,
+`CancelKeepsNonRetryable` and `e2e.second_signal` cover the same rules for
+requests that arrive between turns.
 
 End to end, `e2e.smoke_process` and `e2e.restart_process` run the thread-mode
 scripts with `--isolation=process`; the smoke run also checks that a task dies

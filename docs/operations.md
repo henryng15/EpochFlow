@@ -63,7 +63,8 @@ A first `SIGINT` or `SIGTERM` lets the running job finish. A second cancels its
 task (`SIGTERM`, then `SIGKILL` after the grace): the attempt is reported as a
 retryable failure, or `UNKNOWN` with an unconfirmed external operation, and the
 worker exits 0. A further signal while a grace is running, or a second one while
-a grace from a lost lease or a finished task is running, kills the task at once.
+a grace from a lost lease, a task timeout, a finished task or a task that closed
+its channel is running, kills the task at once.
 `SIGSTOP` and `SIGCONT` do not disturb the wait for signals. A worker in thread
 mode ignores further signals.
 
@@ -671,6 +672,8 @@ runs the same scenario automatically, including the SIGKILL recovery. With
   job as usual and logs how every task ended, with its peak resident memory and
   CPU time:
   `task pid=N job=J generation=G: task killed by signal 9 (SIGKILL) (peak RSS 41 MiB, CPU 12 ms)`.
+  With an open external intent the reason is followed by
+  `(reported UNKNOWN: open external intent)`.
   The peak is an upper bound: it includes what the new process shared with the
   worker before `exec`. The job's `error=` in `epochflowctl get <id>` holds the
   reason:

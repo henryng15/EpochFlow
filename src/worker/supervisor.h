@@ -86,7 +86,8 @@ class Supervisor {
 
   // Cancels the running attempt and fails every later one without spawning. A
   // call while a grace is already running (from an earlier call, a lost lease,
-  // or a result received) kills the group at once.
+  // the task timeout, a result received, or a closed channel) kills the group
+  // at once.
   // Those are retryable failures that cost the job an attempt, so also request
   // the Worker's stop (first), or it keeps acquiring jobs to fail them.
   void ForceShutdown();
