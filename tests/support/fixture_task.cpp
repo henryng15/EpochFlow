@@ -13,6 +13,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
@@ -88,6 +89,12 @@ v1::ChildMessage Confirm(const std::string& operation) {
   if (kind == "kill") die(SIGKILL);
   if (kind == "exit0") ::_exit(0);
   if (kind == "exit3") ::_exit(3);
+  if (kind == "oversize") {
+    // A header claiming more than the largest frame.
+    const char header[] = {0x7f, '\xff', '\xff', '\xff'};
+    if (::send(3, header, sizeof(header), MSG_NOSIGNAL) < 0) ::_exit(1);
+    Sleep();
+  }
   // A frame whose body is not a message.
   const char garbage[] = {0, 0, 0, 4, '\xff', '\xff', '\xff', '\xff'};
   if (::send(3, garbage, sizeof(garbage), MSG_NOSIGNAL) < 0) ::_exit(1);
@@ -343,19 +350,27 @@ int main(int argc, char** argv) {
     result = "answered twice";
   }
   if (mode == "slow-reader") result = std::to_string(message.start().payload().size());
-  // Two grandchildren that inherit the ignored SIGTERM; the payload names the
-  // file that gets their pids.
-  if (mode == "ignore-sigterm-grandchildren") {
-    pid_t grandchildren[2];
+  // Two (or three) grandchildren that inherit the ignored SIGTERM; the payload
+  // names the file that gets their pids.
+  if (mode == "ignore-sigterm-grandchildren" || mode == "ignore-sigterm-3-grandchildren") {
+    std::vector<pid_t> grandchildren(mode.find("-3-") != std::string::npos ? 3 : 2);
     for (pid_t& child : grandchildren) {
       child = ::fork();
       if (child == 0) Sleep();
     }
-    std::ofstream(message.start().payload())
-        << grandchildren[0] << ' ' << grandchildren[1] << '\n';
+    std::ofstream pids(message.start().payload());
+    for (const pid_t child : grandchildren) pids << child << ' ';
+    pids << std::endl;
     Sleep();
   }
   if (mode == "ignore-sigterm-close-channel") ::close(3);
+  // Uses a whole core until killed.
+  if (mode == "spin") {
+    std::atomic<std::uint64_t> turns{0};
+    while (true) {
+      turns.fetch_add(1, std::memory_order_relaxed);
+    }
+  }
   if (mode == "hang" || mode == "ignore-sigterm" || mode == "ignore-sigterm-close-channel") Sleep();
   if (mode == "exit-without-result") return 3;
   if (mode == "grandchild" || mode == "setsid") {
