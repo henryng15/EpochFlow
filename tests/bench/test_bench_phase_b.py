@@ -42,7 +42,9 @@ def passing_row(experiment, cell, arm, rep):
         "e-b5": {"passed": True, "checks": {"c": True},
                  "overshoot_ms": 20.0 if "allocate" not in cell else None},
         "e-b6": {"passed": True, "checks": {"c": True}, "reclaim_to_reaped_ms": [200.0]},
-        "e-b6-chaos": {"reclaim_to_reaped_ms": [300.0]},
+        "e-b6-chaos": {"reclaim_to_reaped_ms": [300.0], "jobs": 200, "jobs_completed": 200,
+                       "jobs_failed": 0, "overcharged_cents": 0,
+                       "bench_mode": cell.rsplit("mode=")[-1]},
     }[experiment]
     return row(experiment, cell, arm, rep, **fields)
 
@@ -355,6 +357,27 @@ class OutcomeTest(unittest.TestCase):
             with open(log) as f:
                 self.assertEqual(sorted(f.read().split("\n")[:-1]),
                                  ["job-1 first", "job-1 second"])
+
+
+class ChaosTest(unittest.TestCase):
+    def test_the_phase_2_checks_count(self):
+        for fields in ({"jobs_failed": 5}, {"overcharged_cents": 100}, {"jobs_completed": 199}):
+            for arm in ("thread", "process"):
+                data = passing_data()
+                r = next(r for r in data["e-b6-chaos"][1]
+                         if r["arm"] == arm and r["bench_mode"] == "epochflow")
+                r.update(fields)
+                got = verdicts(data)
+                self.assertEqual(got["AC-B9"], "not met", (fields, arm))
+                hb5 = [h for h in pb.hypotheses(data, pb.criteria(data)) if h[0] == "HB5"]
+                self.assertEqual(hb5[0][2], "contradicted", (fields, arm))
+
+    def test_the_naive_mode_is_not_held_to_them(self):
+        data = passing_data()
+        for r in data["e-b6-chaos"][1]:
+            if r["bench_mode"] == "naive":
+                r.update(overcharged_cents=100, jobs_failed=1)
+        self.assertEqual(verdicts(data)["AC-B9"], "met")
 
 
 class EstimateTest(unittest.TestCase):

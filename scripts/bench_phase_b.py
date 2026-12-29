@@ -1129,6 +1129,23 @@ def chaos_parser(isolation, extra):
     return parser.parse_args([*extra, f"--isolation={isolation}"])
 
 
+def chaos_checks(row):
+    """`bench.py --check` of an epochflow run (Story 7.1 AC2). The naive mode is
+    the comparison, not held to them."""
+    if row.get("bench_mode") != "epochflow" or "jobs" not in row:
+        return {}
+    return {"no failed job": row.get("jobs_failed") == 0,
+            "no overcharge": row.get("overcharged_cents") == 0,
+            "every job completed": row.get("jobs_completed") == row["jobs"]}
+
+
+def failed_result(row):
+    """Whether a completed run counts against AC-B9."""
+    return (any(row.get(k) for k in ("wrong_results", "invariant_violations",
+                                     "duplicate_effects", "extra_charges", "dangling"))
+            or row.get("passed") is False or not all(chaos_checks(row).values()))
+
+
 def run_e_b6_chaos(ctx, cell, arm, rep):
     f, p = cell_fields(cell), ctx.p
     args = chaos_parser(arm, ["--bin", ctx.bin, "--dsn", ctx.a.dsn,
@@ -1171,7 +1188,8 @@ def run_e_b6_chaos(ctx, cell, arm, rep):
     naive = f["mode"] == "naive"
     result["naive_duplicates"] = result["duplicate_ledger_entries"] if naive else 0
     result.pop("mode")
-    return {**result, "bench_mode": f["mode"],
+    checks = chaos_checks({**result, "bench_mode": f["mode"], "jobs": args.jobs})
+    return {**result, "bench_mode": f["mode"], "checks": checks, "passed": all(checks.values()),
             "duplicate_effects": 0 if naive else result["duplicate_ledger_entries"],
             "jobs": args.jobs, "timed_out": extra.get("timed_out", False),
             "extra_charges": 0, "dangling": {},
@@ -1418,13 +1436,15 @@ def results_table(experiment, rows):
         out += ["", "Added time per job in ms (median acquired to reported, process minus "
                 "thread); the criterion reads the W = 1 cells.", "",
                 *table(["Cell", "n", "Median", "Min", "Max"], added)]
-    if experiment in ("e-b5", "e-b6"):
-        checks = []
-        for (cell, _), runs in cells(rows).items():
-            failed = sorted({n for r in runs for n, ok in r["checks"].items() if not ok})
-            checks.append([cell, len(runs), sum(r["passed"] for r in runs),
-                           "; ".join(failed) or "-"])
-        out += ["", *table(["Cell", "n", "Passed", "Failed checks"], checks)]
+    checks = []
+    for (cell, arm), runs in cells(rows).items():
+        if not any(r.get("checks") for r in runs):
+            continue
+        failed = [n for r in runs for n, ok in r.get("checks", {}).items() if not ok]
+        checks.append([cell, arm, len(runs), sum(r.get("passed") is not False for r in runs),
+                       "; ".join(f"{n} ({failed.count(n)})" for n in sorted(set(failed))) or "-"])
+    if checks:
+        out += ["", *table(["Cell", "Arm", "n", "Passed", "Failed checks"], checks)]
     return out
 
 
@@ -1604,9 +1624,7 @@ def criteria(data):
 
     checked = [r for e in ("e-b1", "e-b2a", "e-b2b", "e-b2c", "e-b3", "e-b4", "e-b5", "e-b6",
                            "e-b6-chaos") for r in every[e]]
-    wrong = sum(bool(r.get("wrong_results") or r.get("invariant_violations")
-                     or r.get("duplicate_effects") or r.get("extra_charges")
-                     or r.get("dangling")) or r.get("passed") is False for r in checked)
+    wrong = sum(map(failed_result, checked))
     experiments = [e for e in EXPERIMENTS if e != "e-b0"]
     out.append(("AC-B9", bounded(bool(wrong), complete(*experiments)),
                 f"{wrong} failed results in {len(checked)} completed runs"))
