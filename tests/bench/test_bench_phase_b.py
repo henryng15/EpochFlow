@@ -161,6 +161,15 @@ class LogTest(unittest.TestCase):
         self.assertEqual(pb.task_start(events, "process", 1, 2), 5.5)
         self.assertIsNone(pb.task_start(events, "process", 1, 3))
 
+    def test_lease_lost_time_is_the_line_the_fault_logs(self):
+        log = "\n".join([
+            TS.format(1) + " fault=lose-lease firing job=1 generation=1",
+            TS.format(9) + " worker=w1 task pid=4: cancelling (lease lost); SIGTERM"])
+        cancel = pb.parse_line(log.splitlines()[1])
+        self.assertAlmostEqual(cancel["ts"] - pb.lease_lost_at(log, "lose-lease"), 0.008,
+                               places=6)
+        self.assertIsNone(pb.lease_lost_at(log, "drop-renewals"))
+
     def test_orphans_are_found_by_their_parent_marker(self):
         def argv(*args):
             return b"".join(a.encode() + b"\0" for a in args)

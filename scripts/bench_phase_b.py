@@ -75,7 +75,7 @@ FULL = {
     "e-b3": {"reps": 3, "jobs": 10000},
     "e-b4": {"reps": 20, "faults": ["lose-lease", "drop-renewals"],
              "tasks": ["cooperating", "ignore-sigterm", "grandchildren", "in-flight"],
-             "lease_ms": 1000, "reclaim_ms": 100, "grace_ms": 1000, "in_flight_work_ms": 400},
+             "lease_ms": 1000, "reclaim_ms": 100, "grace_ms": 1000, "in_flight_work_ms": 150},
     "e-b5": {"reps": 20, "memory_mb": [256, 1024], "timeout_ms": 2000, "grace_ms": 1000},
     "e-b6": {"reps": 20, "state_mib": 2, "job_s": 3, "interval_s": 0.3, "grace_ms": 1000},
     # The Phase 2 design: every main cell with seeds 1-20 and the single-worker
@@ -289,6 +289,12 @@ def log_time(log, text):
     return bench_capacity.parse_ts(line.split()[0]) if line else None
 
 
+def lease_lost_at(log, fault):
+    """When the worker observed the lost lease: the line its fault logs as the
+    renewal fails, before the supervisor, busy in a proxied call, can see it."""
+    return log_time(log, f"fault={fault} firing")
+
+
 # --- processes --------------------------------------------------------------
 
 def marked(cmdlines, worker_pids):
@@ -385,7 +391,14 @@ class Run(pa.Run):
         return self.tail.poll()
 
     def await_event(self, kind, job, generation, what, timeout=60):
-        return self.wait(lambda: find(self.tail.events, kind, job, generation), what, timeout)
+        def event():
+            found = find(self.tail.events, kind, job, generation)
+            if not found and self.cluster.processes and all(
+                    p.poll() is not None for p in self.cluster.processes.values()):
+                raise RuntimeError(f"every worker exited before {what}\n"
+                                   f"{self.cluster.logs()[-1500:]}")
+            return found
+        return self.wait(event, what, timeout)
 
     def charges(self):
         """{operation reference: provider charges}."""
@@ -620,18 +633,21 @@ def run_e_b4(ctx, cell, arm, rep):
                        and e["pid"] == start["pid"]), None)
         if cancel is None or cancel["cause"] != "lease lost":
             raise RuntimeError(f"the task ended without a lease-lost cancel: {end['how']}")
+        lost = lease_lost_at(r.cluster.log("w1"), fault)
+        if lost is None:
+            raise RuntimeError(f"the {fault} fault did not fire")
         r.wait_finished(30)
         reclaimed = log_time(r.cluster.read("coordinator.log"), "reclaimed ")
         in_flight = None
         if stopped:
             # The call is sent `in_flight_work_ms` after the task starts and can
             # last up to the RPC timeout.
-            since = (cancel["ts"] - start["ts"]) * 1000
+            since = (lost - start["ts"]) * 1000
             in_flight = (p["in_flight_work_ms"] <= since
                          <= p["in_flight_work_ms"] + r.rpc_timeout_ms + 50)
         row = r.correctness()
         return {"fault": fault, "task": task, "rpc_timeout_ms": r.rpc_timeout_ms,
-                "cancel_ms": round((end["ts"] - cancel["ts"]) * 1000, 3),
+                "cancel_ms": round((end["ts"] - lost) * 1000, 3),
                 "reclaim_to_reaped_ms": [] if reclaimed is None or stopped else
                 [round((end["ts"] - reclaimed) * 1000, 3)],
                 "in_flight": in_flight, **row}
