@@ -1870,6 +1870,28 @@ TEST(Supervisor, MemoryLimitWhileSavingSkipsTheCheckpoint) {
   ExpectNoChildren();
 }
 
+// The same digest and the same commits as in thread mode (FR-B11).
+TEST(Supervisor, TrainMatchesThreadDigest) {
+  const std::string payload = "task=train;steps=6;state_mib=1;seed=3;checkpoint_every=2";
+  Artifacts thread_artifacts;
+  Proxied thread_source;
+  TaskOptions task_options;
+  task_options.checkpoints.blob_dir = thread_artifacts.dir.path();
+  task_options.checkpoints.store.reserve_bytes = 0;
+  const HandlerResult thread =
+      InvokeHandler(MakeTaskHandler(thread_source, task_options), thread_source.Submit(payload),
+                    std::stop_token{});
+
+  Artifacts artifacts;
+  Proxied source;
+  const HandlerResult process = RunWith(source, source.Submit(payload), TrainOptions(artifacts));
+  ASSERT_TRUE(Succeeded(process).starts_with("train_digest=")) << Succeeded(process);
+  EXPECT_EQ(Succeeded(process), Succeeded(thread));
+  EXPECT_EQ(source.commits, thread_source.commits);
+  EXPECT_EQ(source.commits, (std::vector<std::int64_t>{2, 4}));
+  ExpectNoChildren();
+}
+
 // --- lease loss (story 3.3) --------------------------------------------------
 
 // A store on the real clock whose renewals stop reaching it, or are refused.
