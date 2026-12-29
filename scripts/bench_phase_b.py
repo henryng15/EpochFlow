@@ -1008,6 +1008,8 @@ def run_e_b6(ctx, name, arm, rep):
     p, mib = ctx.p, ctx.p["state_mib"]
     steps = every = 0
     payload, references = None, {}
+    if name == "checkpoint_over_charge":
+        payload = "task=external;account=alice;amount_cents=500"
     if name in TRAIN_SCENARIOS:
         steps, every, _ = pa.sizing(ctx, mib, p["job_s"], p["interval_s"])
         base = pa.train_payload(mib, steps, rep)
