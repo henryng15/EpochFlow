@@ -305,6 +305,65 @@ scripts/bench_phase_a.py run --experiment e-a4 --bin build-release/bin --dsn "$(
 Do not build or run other heavy work meanwhile. E-A1 to E-A3 take hours.
 Results are in the [Phase A summary](benchmarks/phase-a/summary.md).
 
+### Phase B benchmark
+
+`scripts/bench_phase_b.py` runs the experiments of the
+[Phase B methodology](benchmarks/phase-b/methodology.md). It behaves like the
+Phase A harness: fresh schema per run, quiet-host wait, one row per run in
+`OUT/<experiment>/raw.jsonl`, resume by rerunning, and summaries whose first
+table holds AC-B1 to AC-B12, each `met`, `not met`, or `inconclusive`, followed
+by the default-mode gate. It stops with exit status 1 at a blocking result
+(invariant violation, duplicate effect, extra charge, wrong result, dangling
+reference, surviving task process).
+
+See the size of a run first; this starts nothing:
+
+```bash
+scripts/bench_phase_b.py plan
+```
+
+Prepare once. E-B0 needs a build of `main` before Phase B, in its own worktree:
+
+```bash
+scripts/bench-db.sh up
+cmake --preset release && cmake --build --preset release -j6
+git worktree add ../epochflow-baseline 9fa374a
+(cd ../epochflow-baseline && cmake --preset release && cmake --build --preset release -j6)
+```
+
+`docs/benchmarks/phase-b/run-phase-b.sh` runs every experiment in order. Or one
+command per experiment:
+
+```bash
+# E-B0: thread mode against the pre-Phase-B build
+scripts/bench_phase_b.py run --experiment e-b0 --bin build-release/bin --baseline-bin ../epochflow-baseline/build-release/bin --dsn "$(scripts/bench-db.sh dsn)" --pg-container epochflow-bench-postgres-1 --out docs/benchmarks/phase-b
+# E-B1: crash recovery latency
+scripts/bench_phase_b.py run --experiment e-b1 --bin build-release/bin --dsn "$(scripts/bench-db.sh dsn)" --pg-container epochflow-bench-postgres-1 --out docs/benchmarks/phase-b
+# E-B2a: per-job cost, zero work
+scripts/bench_phase_b.py run --experiment e-b2a --bin build-release/bin --dsn "$(scripts/bench-db.sh dsn)" --pg-container epochflow-bench-postgres-1 --out docs/benchmarks/phase-b
+# E-B2b: per-job cost, 100 ms of work
+scripts/bench_phase_b.py run --experiment e-b2b --bin build-release/bin --dsn "$(scripts/bench-db.sh dsn)" --pg-container epochflow-bench-postgres-1 --out docs/benchmarks/phase-b
+# E-B2c: cost for train
+scripts/bench_phase_b.py run --experiment e-b2c --bin build-release/bin --dsn "$(scripts/bench-db.sh dsn)" --pg-container epochflow-bench-postgres-1 --out docs/benchmarks/phase-b
+# E-B3: resource use and leaks
+scripts/bench_phase_b.py run --experiment e-b3 --bin build-release/bin --dsn "$(scripts/bench-db.sh dsn)" --pg-container epochflow-bench-postgres-1 --out docs/benchmarks/phase-b
+# E-B4: cancellation latency
+scripts/bench_phase_b.py run --experiment e-b4 --bin build-release/bin --dsn "$(scripts/bench-db.sh dsn)" --pg-container epochflow-bench-postgres-1 --out docs/benchmarks/phase-b
+# E-B5: limit enforcement
+scripts/bench_phase_b.py run --experiment e-b5 --bin build-release/bin --dsn "$(scripts/bench-db.sh dsn)" --pg-container epochflow-bench-postgres-1 --out docs/benchmarks/phase-b
+# E-B6: fault matrix
+scripts/bench_phase_b.py run --experiment e-b6 --bin build-release/bin --dsn "$(scripts/bench-db.sh dsn)" --pg-container epochflow-bench-postgres-1 --out docs/benchmarks/phase-b
+# E-B6: chaos matrix in both isolation modes
+scripts/bench_phase_b.py run --experiment e-b6-chaos --bin build-release/bin --dsn "$(scripts/bench-db.sh dsn)" --pg-container epochflow-bench-postgres-1 --out docs/benchmarks/phase-b
+```
+
+- E-B4 to E-B6 also need `epochflow_fixture_task` from the same build
+  (`--fixture-task`, default `tests/` beside `--bin`).
+- `--artifact-root`, `--pg-container`, `--reps`, `--smoke`, `aggregate`, and
+  the rule that one result directory holds one configuration are as for the
+  Phase A benchmark. Without `--pg-container` the CPU per job is not reported.
+- Do not build or run other heavy work meanwhile.
+
 ### Configuration
 
 | Binary | Flag | Default | Meaning |

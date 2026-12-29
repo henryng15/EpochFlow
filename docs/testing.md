@@ -30,6 +30,15 @@ each layer must cover.
   error and every E-A4 check passes. E-A0 compares the build with itself there.
   The harness writes its per-run artifact directories under
   `build/bench-artifacts`.
+- **Phase B harness** (label `bench`): `bench.phase_b_logic` unit-tests the
+  plan and its run counts, resume, exclusions, log parsing, aggregation, the
+  acceptance verdicts, and the default-mode gate on synthetic rows.
+  `bench.phase_b_smoke` (also label `db`; skipped without `EPOCHFLOW_DSN`) runs
+  `bench_phase_b.py --smoke` over every experiment, every E-B5 fixture and E-B6
+  fault included, and fails unless every planned run completes without error,
+  no blocking result occurs, and every E-B5 and E-B6 check passes. E-B0
+  compares the build with itself there, and the numbers and verdicts mean
+  nothing. `bench.capacity_logic` covers counting the CPU of reaped children.
 - **Docker demo** (CI job `docker-demo`): builds the image and runs
   `scripts/demo-docker.sh`, which kills and freezes worker containers and runs
   the invariant checker.
@@ -375,6 +384,8 @@ cannot pass silently.
 | `scripts/bench.py`, `scripts/demo-docker.sh` | Benchmark (`bench.smoke`) and Docker demo |
 | `scripts/bench_matrix.py`, `tests/bench/` | Benchmark matrix and its tests (`bench.matrix_*`) |
 | `scripts/bench_phase_a.py`, `tests/bench/test_bench_phase_a.py` | Phase A experiments and their tests (`bench.phase_a_*`) |
+| `scripts/bench_phase_b.py`, `tests/bench/test_bench_phase_b.py` | Phase B experiments and their tests (`bench.phase_b_*`) |
+| `tests/support/fixture_task.cpp` | Misbehaving task binary (`epochflow_fixture_task`) of the supervisor tests, fault scenarios, and E-B4 to E-B6 |
 | `scripts/check-invariants.sql` | Invariant checker used by tests and operators |
 | `tests/integration/` | Database tests (contract on PostgreSQL, storage, coordinator artifact lock and identity), binary `epochflow_integration_tests` |
 | `docker-compose.test.yml`, `scripts/test-db.sh` | Disposable test database (tmpfs data) |
