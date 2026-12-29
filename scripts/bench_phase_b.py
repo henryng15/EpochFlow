@@ -1035,84 +1035,27 @@ def run_e_b6(ctx, name, arm, rep):
 
 # --- E-B6-CHAOS: the Phase 2 chaos matrix -------------------------------------
 
-def chaos_class(mode, seed, pids):
-    """bench.Chaos in `mode`; in process mode a third of the events kill the
-    task, and a pause stops the worker and its task group."""
-
-    class Chaos(bench.Chaos):
-        def __init__(self, cluster, args, schedule):
-            cluster.worker_args = [f"--isolation={mode}"]
-            if mode == PROCESS:
-                rng = random.Random(f"task-kill:{seed}")
-                schedule = [(delay, "task-kill" if rng.random() < 1 / 3 else action, name)
-                            for delay, action, name in schedule]
-            super().__init__(cluster, args, schedule)
-            self.groups = {}  # paused worker -> its stopped task group
-
-        def start_worker(self, name):
-            super().start_worker(name)
-            pids.append(self.cluster.processes[name].pid)
-
-        def run(self):
-            if mode == THREAD:
-                return super().run()
-            for delay, action, name in self.schedule:
-                if self.stop.wait(delay):
-                    return
-                with self.lock:
-                    self.resume_due()
-                    if name not in self.paused and name in self.cluster.processes:
-                        self.apply(action, name)
-
-        def task_of(self, name):
-            try:
-                return self.cluster.task_pid(name)
-            except OSError:
-                return None
-
-        def apply(self, action, name):
-            proc = self.cluster.processes[name]
-            if action == "task-kill":
-                task = self.task_of(name)
-                if task is None:
-                    return
-                self.events.append((time.time(), name, action))
-                with contextlib.suppress(ProcessLookupError):
-                    os.kill(task, signal.SIGKILL)
-                return
-            self.events.append((time.time(), name, action))
-            if action == "kill":
-                proc.send_signal(signal.SIGKILL)
-                proc.wait()
-                self.start_worker(name)
-                return
-            proc.send_signal(signal.SIGSTOP)
-            task = self.task_of(name)
-            if task is not None:
-                with contextlib.suppress(ProcessLookupError):
-                    os.killpg(task, signal.SIGSTOP)
-                    self.groups[name] = task
-            self.paused[name] = time.monotonic() + 1.5 * self.args.lease_ms / 1000
-
-        def resume_due(self, everything=False):
-            for name, deadline in list(self.paused.items()):
-                if everything or time.monotonic() >= deadline:
-                    if name in self.groups:  # the group first, then the worker
-                        with contextlib.suppress(ProcessLookupError):
-                            os.killpg(self.groups.pop(name), signal.SIGCONT)
-                    self.cluster.processes[name].send_signal(signal.SIGCONT)
-                    del self.paused[name]
-
-    return Chaos
+def chaos_parser(isolation, extra):
+    """bench.py's arguments; its chaos adds task kills and pauses the task
+    group with the worker in process mode (Story 7.1)."""
+    parser = bench.build_parser()
+    if "--isolation" not in parser.format_help():
+        raise RuntimeError("scripts/bench.py has no --isolation; E-B6-CHAOS needs Story 7.1")
+    return parser.parse_args([*extra, f"--isolation={isolation}"])
 
 
 def run_e_b6_chaos(ctx, cell, arm, rep):
     f, p = cell_fields(cell), ctx.p
-    args = bench.build_parser().parse_args(
-        ["--bin", ctx.bin, "--dsn", ctx.a.dsn, "--timeout-s", str(p["timeout_s"])])
+    args = chaos_parser(arm, ["--bin", ctx.bin, "--dsn", ctx.a.dsn,
+                              "--timeout-s", str(p["timeout_s"])])
     args.workers, args.jobs = int(f["workers"]), int(f["jobs"])
     pids, extra = [], {}
     measure = bench.measure
+
+    class Recorded(bench.Chaos):
+        def start_worker(self, name):
+            super().start_worker(name)
+            pids.append(self.cluster.processes[name].pid)
 
     def measured_cluster(c, mode, started, events):
         row = measure(c, mode, started, events)
@@ -1127,7 +1070,7 @@ def run_e_b6_chaos(ctx, cell, arm, rep):
                 [x.split("|") for x in c.psql(EXPIRED)], [e for e in logs if e])
         return row
 
-    with patched(bench, Chaos=chaos_class(arm, rep, pids), measure=measured_cluster):
+    with patched(bench, Chaos=Recorded, measure=measured_cluster):
         result = bench.run(args, f["mode"], rep)
     # The naive mode's duplicates are what it is there to show.
     naive = f["mode"] == "naive"
