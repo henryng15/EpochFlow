@@ -426,8 +426,10 @@ class ProcessFaultScenarios(ProcessIsolation, FaultScenarios):
             with open(c.provider_log) as f:
                 return f.read().splitlines()
 
+        # One renewal goes through: the loss is two thirds into the lease.
         c.start_worker("cut-off", fault="lose-lease",
-                       extra_args=self.misbehaving_task(c, "begin-charge-hang"))
+                       extra_args=(*self.misbehaving_task(c, "begin-charge-hang"),
+                                   "--fault-skip=1"))
         c.wait_for(lambda: charges() == ["job-1 charged"], "the provider call")
         self.stop_after_lease_loss(c, "cut-off", "lose-lease")
         self.assertIn("still running after the grace; SIGKILL", c.log("cut-off"))
@@ -446,7 +448,8 @@ class ProcessFaultScenarios(ProcessIsolation, FaultScenarios):
         pids = os.path.join(c.dir, "grandchildren")
         [job] = c.submit(pids)  # the fixture writes their pids there
         c.start_worker("cut-off", fault="drop-renewals",
-                       extra_args=self.misbehaving_task(c, "ignore-sigterm-grandchildren"))
+                       extra_args=(*self.misbehaving_task(c, "ignore-sigterm-grandchildren"),
+                                   "--fault-skip=1"))
 
         def written():
             if not os.path.exists(pids):
@@ -481,6 +484,8 @@ class ProcessFaultScenarios(ProcessIsolation, FaultScenarios):
         c.kill_coordinator()
         c.wait_for(lambda: f"job={job} generation=1: " in c.log("w1"), "the task to end")
 
+        # The confirmation reached the supervisor, and its forwarding failed.
+        c.wait_for(lambda: "confirmation retry failed" in c.log("w1"), "the failed retries")
         c.start_coordinator(listen=listen)
         c.wait_states([job], {"UNKNOWN"})
         self.assertEqual(len(c.provider_charges("charge-4")), 1)
@@ -494,7 +499,7 @@ class ProcessFaultScenarios(ProcessIsolation, FaultScenarios):
         binary = os.path.join(c.dir, "epochflow-task")
         shutil.copy(f"{BIN}/epochflow-task", binary)
         [first] = c.submit(payment("order-1"))
-        worker = c.start_worker("w1", work_ms=1000,
+        worker = c.start_worker("w1", work_ms=5000,
                                 extra_args=(f"--task-binary={binary}",
                                             "--artifact-failure-backoff-ms=100"))
         c.wait_for(lambda: f"started job={first}" in c.log("w1"), "the first task")
@@ -504,6 +509,7 @@ class ProcessFaultScenarios(ProcessIsolation, FaultScenarios):
             f.write(f'#!/bin/sh\nexec "{option.partition("=")[2]}" "$@"\n')
         os.chmod(replacement, 0o755)
         os.rename(replacement, binary)
+        self.assertEqual(c.job(first)["state"], "RUNNING")  # replaced under it
         [second] = c.submit(payment("order-2"))
 
         self.assertEqual(worker.wait(timeout=TIMEOUT_S), 1)
