@@ -22,6 +22,8 @@ mean nothing. Standard library only; needs psql. See docs/operations.md.
 
 import argparse
 import contextlib
+import datetime
+import hashlib
 import json
 import os
 import platform
@@ -1247,6 +1249,109 @@ def file_text(path):
         return "unknown"
 
 
+BENCH_SETTINGS = ("lease_ms", "reclaim_ms", "work_ms", "work_after_effect_ms",
+                  "chaos_interval_ms", "kill_ratio", "task_kill_ratio")
+# A resume must match these, and every parameter but the repetitions.
+FIXED_ENVIRONMENT = ("order_seed", "smoke", "build_type", "database", "git", "durability",
+                     "binaries", "postgres", "bench_settings")
+BASELINE_GIT = "763a000"  # the last commit of main before Phase B code
+BINARIES = ("epochflow-coordinator", "epochflow-worker", "epochflow-task", "epochflowctl")
+
+
+def bench_settings():
+    """The chaos settings E-B6-CHAOS takes from bench.py's defaults."""
+    args = bench.build_parser().parse_args(["--bin", "-", "--dsn", "-"])
+    return {k: getattr(args, k, None) for k in BENCH_SETTINGS}
+
+
+def binary_hashes(paths):
+    """{file name: sha256} of the paths that exist."""
+    out = {}
+    for path in paths:
+        if os.path.isfile(path):
+            with open(path, "rb") as f:
+                out[os.path.basename(path)] = hashlib.file_digest(f, "sha256").hexdigest()
+    return out
+
+
+def record_environment(out, env, planned):
+    """Writes environment.json. A resume keeps what was first recorded, is
+    refused if the code or a setting changed, and lists every other difference
+    with its command under "revisions"."""
+    path = os.path.join(out, "environment.json")
+    env = json.loads(json.dumps({**env, "planned": planned}))  # as it reads back
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+    revision = {"at": now, "command": env.get("command"), "git": env.get("git")}
+    if os.path.exists(path):
+        with open(path) as f:
+            old = json.load(f)
+        for k in FIXED_ENVIRONMENT:
+            if old.get(k) != env.get(k):
+                raise SystemExit(f"{k} differs from the recorded runs; use another --out")
+        if ({**old["parameters"], "reps": 0} != {**env["parameters"], "reps": 0}):
+            raise SystemExit("parameters differ from the recorded runs; use another --out")
+        changed = {k: v for k, v in env.items() if old.get(k) != v
+                   and k not in ("planned", "command", "started_at", "parameters")}
+        revisions = old["revisions"]
+        if changed or revisions[-1]["command"] != revision["command"]:
+            revisions.append({**revision, "changed": changed})
+        planned = list(map(list, dict.fromkeys(map(tuple, old["planned"] + env["planned"]))))
+        env = {**old, "planned": planned, "revisions": revisions}
+    else:
+        env["revisions"] = [revision]
+    with open(path, "w") as f:
+        json.dump(env, f, indent=2)
+
+
+def torn(line):
+    try:
+        json.loads(line)
+        return False
+    except ValueError:
+        return True
+
+
+def repair_raw(path):
+    """Moves a torn last line of `path` to `path`.torn, so that rows appended
+    after it stay readable."""
+    if not os.path.exists(path):
+        return
+    with open(path, "rb+") as f:
+        data = f.read()
+        body = data.rstrip(b"\n")
+        start = body.rfind(b"\n") + 1
+        if body[start:] and torn(body[start:]):
+            with open(path + ".torn", "ab") as aside:
+                aside.write(body[start:] + b"\n")
+            f.truncate(start)
+        elif data and not data.endswith(b"\n"):
+            f.write(b"\n")
+
+
+def torn_lines(path):
+    """The torn lines of `path`, set aside or not."""
+    out = []
+    for name, keep in ((path + ".torn", None), (path, torn)):
+        if os.path.exists(name):
+            with open(name, errors="replace") as f:
+                lines = [x.rstrip("\n") for x in f if x.strip()]
+            out += lines if keep is None else [x for x in lines[-1:] if keep(x)]
+    return out
+
+
+def append_row(path, row):
+    with open(path, "a") as f:
+        f.write(json.dumps(row) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def check_design(a):
+    """The methodology fixes the repetitions and the order."""
+    if not a.smoke and (a.reps is not None or a.order_seed != 1):
+        raise SystemExit("--reps and --order-seed need --smoke: the methodology fixes both")
+
+
 def environment(a, experiment, p):
     bins = {"phase-b": a.bin}
     if experiment == "e-b0":
@@ -1265,7 +1370,12 @@ def environment(a, experiment, p):
         "order_seed": a.order_seed,
         "smoke": a.smoke,
         "parameters": p,
+        "binaries": {k: binary_hashes([os.path.join(v, n) for n in BINARIES]
+                                      + ([a.fixture_task] if k == "phase-b" else []))
+                     for k, v in bins.items()},
     }
+    if experiment == "e-b6-chaos":
+        env["bench_settings"] = bench_settings()
     if experiment == "e-b0":
         base = os.path.dirname(os.path.abspath(a.baseline_checker))
         env["baseline_git"] = bench_matrix.shell_output("git", "-C", base, "rev-parse",
@@ -1302,10 +1412,11 @@ def run_experiment(a, experiment):
     os.makedirs(out, exist_ok=True)
     planned = plan(experiment, p, a.order_seed)
     env = environment(a, experiment, p)
-    pa.record_environment(out, env, planned)
+    record_environment(out, env, planned)
     ctx = pa.Context(a, experiment, p, out)
     raw = os.path.join(out, "raw.jsonl")
     order = {key: i for i, key in enumerate(planned)}
+    repair_raw(raw)
     todo = pending(planned, bench_matrix.load_rows(raw))
     print(f"{experiment}: {len(todo)} runs to go", flush=True)
     for i, (cell, arm, rep) in enumerate(todo, 1):
@@ -1323,8 +1434,7 @@ def run_experiment(a, experiment):
                "host_busy_cores_before": None if idle is None else round(idle, 2), **result,
                "wall_s": round(time.monotonic() - started, 1)}
         row["excluded"] = exclusion(row)
-        with open(raw, "a") as f:
-            f.write(json.dumps(row) + "\n")
+        append_row(raw, row)
         failed = [name for name, passed in row.get("checks", {}).items() if not passed]
         brief = row.get("error", "").split("\n")[0] or row["excluded"] or (
             f"FAILED: {', '.join(failed)}" if failed else "ok")
@@ -1346,6 +1456,7 @@ def selected(text):
 
 
 def cmd_run(a):
+    check_design(a)
     experiments = selected(a.experiment)
     bench_matrix.require_release(bench_matrix.build_type(a.bin), a.bin, a.allow_debug)
     a.bin = os.path.abspath(a.bin)
@@ -1364,6 +1475,10 @@ def cmd_run(a):
         if not os.path.exists(a.baseline_checker):
             raise SystemExit(f"no invariant checker at {a.baseline_checker}; pass "
                              "--baseline-checker")
+        base = os.path.dirname(os.path.abspath(a.baseline_checker))
+        found = bench_matrix.shell_output("git", "-C", base, "rev-parse", "HEAD")
+        if not a.smoke and not found.startswith(BASELINE_GIT):
+            raise SystemExit(f"the baseline is at {found[:12]}, not {BASELINE_GIT}")
     a.artifact_root = os.path.abspath(
         a.artifact_root or os.path.join(os.path.dirname(a.bin), "bench-artifacts"))
     os.makedirs(a.artifact_root, exist_ok=True)
@@ -1402,6 +1517,8 @@ def load_experiment(out, experiment):
     """(environment, rows), with the written explanations of errored attempts
     from OUT/<experiment>/explanations.json: {error_id: text}."""
     data = pa.load_experiment(out, experiment)
+    if data:
+        data[0]["torn"] = torn_lines(os.path.join(out, experiment, "raw.jsonl"))
     path = os.path.join(out, experiment, "explanations.json")
     if data and os.path.exists(path):
         with open(path) as f:
@@ -1418,6 +1535,11 @@ def errored_attempts(env, rows):
         if "error" in r:
             ident = r.get("error_id") or f"{r['cell']} {r['arm']} rep={r['rep']}"
             out.append((ident, r, run_key(r) in done, written.get(ident, "").strip()))
+    for i, line in enumerate(env.get("torn", []), 1):
+        # The run it belonged to cannot be told; it has no row, so it ran again.
+        ident = f"torn line {i}"
+        out.append((ident, {"error": f"torn line in raw.jsonl: {line[:120]}"}, False,
+                    written.get(ident, "").strip()))
     return out
 
 # (row key, label) of the values summarized per cell and arm; a list is pooled.
@@ -1595,12 +1717,16 @@ def criteria(data):
     out = []
     protocol = [set(env["build_type"].values()) == {"Release"} and not env.get("smoke")
                 and env.get("database", {}).get("port") == "15433"
+                and str(env.get("postgres", "")).split(".")[0] == "16"
+                and env.get("order_seed") == 1
+                and (e != "e-b0" or str(env.get("baseline_git", "")).startswith(BASELINE_GIT))
                 and all(env.get("durability", {}).get(k) == "on"
                         for k in ("fsync", "synchronous_commit", "full_page_writes"))
-                for env, _ in data.values()]
+                for e, (env, _) in data.items()]
     out.append(("AC-B1", INCONCLUSIVE if not protocol else MET if all(protocol) else NOT_MET,
-                "Release, the benchmark database (port 15433) with durable commits, and the "
-                "settings in each environment.json"))
+                "Release, the benchmark database (port 15433, PostgreSQL 16) with durable "
+                f"commits, order seed 1, the E-B0 baseline at {BASELINE_GIT}, and the settings "
+                "in each environment.json"))
 
     for ident, experiment, arm, base in (("AC-B2", "e-b0", THREAD, BASELINE),
                                          ("AC-B3", "e-b2b", PROCESS, THREAD)):
@@ -1693,11 +1819,14 @@ def criteria(data):
 
     totals = [coverage(env, r) for env, r in data.values()]
     gaps = sum(t["errored"] + t["missing"] for t in totals)
+    short = sum(len(set(plan(e, params_for(e, False)))
+                    - {run_key(r) for r in completed(rows)}) for e, (_, rows) in data.items())
     unexplained = sum(not why for env, r in data.values()
                       for *_, why in errored_attempts(env, r))
-    out.append(("AC-B11", NOT_MET if totals and (len(data) != len(EXPERIMENTS) or gaps)
+    out.append(("AC-B11", NOT_MET if totals and (len(data) != len(EXPERIMENTS) or gaps or short)
                 else INCONCLUSIVE if not totals or unexplained else MET,
                 f"{len(data)} of {len(EXPERIMENTS)} experiments; {gaps} runs errored or missing; "
+                f"{short} of the methodology's runs without a result; "
                 f"{unexplained} errored attempts without an explanation; hypotheses and unmet "
                 "criteria are listed here"))
     out.append(("AC-B12", INCONCLUSIVE,

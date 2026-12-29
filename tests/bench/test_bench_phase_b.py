@@ -3,6 +3,7 @@
 scripts/bench_phase_b.py (no database, no processes). Every row here is
 synthetic."""
 
+import json
 import os
 import sys
 import tempfile
@@ -13,6 +14,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts"))
+import bench_matrix  # noqa: E402
 import bench_phase_b as pb  # noqa: E402
 
 TS = "2026-12-29T12:00:00.{:03d}Z"
@@ -52,12 +54,13 @@ def passing_row(experiment, cell, arm, rep):
 def passing_data():
     env = {"build_type": {"phase-b": "Release"}, "smoke": False, "database": {"port": "15433"},
            "durability": {"fsync": "on", "synchronous_commit": "on", "full_page_writes": "on"},
-           "parameters": {}}
+           "postgres": "16.4 (Debian 16.4-1)", "order_seed": 1, "parameters": {}}
     data = {}
     for e in pb.EXPERIMENTS:
         p = pb.params_for(e, smoke=False)
         planned = pb.plan(e, p)
-        data[e] = ({**env, "parameters": p, "planned": planned},
+        data[e] = ({**env, "parameters": p, "planned": planned,
+                    **({"baseline_git": "763a000"} if e == "e-b0" else {})},
                    [passing_row(e, *key) for key in planned])
     return data
 
@@ -449,6 +452,91 @@ class ChaosReclaimTest(unittest.TestCase):
         text = pb.summary(data)
         section = text[text.index("## Proposed, not applied"):]
         self.assertRegex(section, r"700\.0 ms \(limit 2200\)")
+
+
+class SettingsTest(unittest.TestCase):
+    ENV = {"order_seed": 1, "smoke": False, "build_type": {"phase-b": "Release"},
+           "database": {"port": "15433"}, "git": "abc1234", "durability": {"fsync": "on"},
+           "binaries": {"phase-b": {"epochflow-worker": "aa"}}, "postgres": "16.4",
+           "parameters": {"reps": 5}, "command": "first", "kernel": "6.1"}
+
+    def test_protocol_needs_the_server_seed_and_baseline(self):
+        for experiment, key, value in (("e-b1", "postgres", "15.8"), ("e-b1", "order_seed", 2),
+                                       ("e-b0", "baseline_git", "9fa374a")):
+            data = passing_data()
+            data[experiment][0][key] = value
+            self.assertEqual(verdicts(data)["AC-B1"], "not met", key)
+
+    def test_fewer_runs_than_the_methodology_are_not_all_accounted_for(self):
+        data = passing_data()
+        env, rows = data["e-b1"]
+        env["planned"] = [k for k in env["planned"] if k[2] <= 2]
+        data["e-b1"] = (env, [r for r in rows if r["rep"] <= 2])
+        self.assertEqual(verdicts(data)["AC-B11"], "not met")
+
+    def test_a_resume_with_other_code_or_settings_is_refused(self):
+        for key, value in (("git", "def5678"), ("durability", {"fsync": "off"}),
+                           ("binaries", {"phase-b": {"epochflow-worker": "bb"}}),
+                           ("postgres", "17.0"), ("bench_settings", {"lease_ms": 2000})):
+            with self.subTest(key=key), tempfile.TemporaryDirectory() as out:
+                pb.record_environment(out, self.ENV, [("c", "thread", 1)])
+                with self.assertRaisesRegex(SystemExit, key):
+                    pb.record_environment(out, {**self.ENV, key: value}, [("c", "thread", 1)])
+
+    def test_a_resume_keeps_the_first_environment_and_records_what_changed(self):
+        with tempfile.TemporaryDirectory() as out:
+            pb.record_environment(out, self.ENV, [("c", "thread", 1)])
+            pb.record_environment(out, {**self.ENV, "kernel": "6.2", "command": "second"},
+                                  [("c", "thread", 2)])
+            with open(os.path.join(out, "environment.json")) as f:
+                got = json.load(f)
+        self.assertEqual((got["kernel"], got["command"]), ("6.1", "first"))
+        self.assertEqual(got["revisions"][-1]["changed"], {"kernel": "6.2"})
+        self.assertEqual(got["planned"], [["c", "thread", 1], ["c", "thread", 2]])
+
+    def test_repetitions_and_seed_are_fixed_outside_smoke(self):
+        for reps, seed in ((2, 1), (None, 7)):
+            with self.assertRaises(SystemExit):
+                pb.check_design(SimpleNamespace(smoke=False, reps=reps, order_seed=seed))
+            pb.check_design(SimpleNamespace(smoke=True, reps=reps, order_seed=seed))
+        pb.check_design(SimpleNamespace(smoke=False, reps=None, order_seed=1))
+
+    def test_the_chaos_settings_are_recorded(self):
+        got = pb.bench_settings()
+        self.assertEqual((got["lease_ms"], got["kill_ratio"], got["chaos_interval_ms"]),
+                         (1000, 0.6, 500))
+        self.assertIn("task_kill_ratio", got)
+
+
+class TornLineTest(unittest.TestCase):
+    def write(self, directory, text):
+        path = os.path.join(directory, "raw.jsonl")
+        with open(path, "w") as f:
+            f.write(text)
+        return path
+
+    def test_a_torn_last_line_does_not_block_loading(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = self.write(d, '{"a": 1}\n{"a": 2')
+            self.assertEqual(bench_matrix.load_rows(path), [{"a": 1}])
+            with self.assertRaises(ValueError):
+                bench_matrix.load_rows(self.write(d, '{"a": \n{"a": 2}\n'))
+
+    def test_it_is_set_aside_before_more_rows_are_appended(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = self.write(d, '{"a": 1}\n{"a": 2')
+            pb.repair_raw(path)
+            pb.append_row(path, {"a": 3})
+            self.assertEqual(bench_matrix.load_rows(path), [{"a": 1}, {"a": 3}])
+            self.assertEqual(pb.torn_lines(path), ['{"a": 2'])
+
+    def test_it_is_flagged_until_explained(self):
+        data = passing_data()
+        data["e-b4"][0]["torn"] = ['{"experiment": "e-b4", "ce']
+        self.assertEqual(verdicts(data)["AC-B6"], "inconclusive")
+        self.assertIn("torn line 1", pb.summary(data))
+        data["e-b4"][0]["explanations"] = {"torn line 1": "the host was rebooted"}
+        self.assertEqual(verdicts(data)["AC-B6"], "met")
 
 
 class EstimateTest(unittest.TestCase):
