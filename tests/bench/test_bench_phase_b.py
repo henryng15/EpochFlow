@@ -555,7 +555,7 @@ class SettingsTest(unittest.TestCase):
         got = pb.bench_settings()
         self.assertEqual((got["lease_ms"], got["kill_ratio"], got["chaos_interval_ms"]),
                          (1000, 0.6, 500))
-        self.assertIn("task_kill_ratio", got)
+        self.assertEqual(got["task_kill_ratio"], 0.25)  # not given: bench.py's default
 
 
 class TornLineTest(unittest.TestCase):

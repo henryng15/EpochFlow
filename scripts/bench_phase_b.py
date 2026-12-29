@@ -1178,15 +1178,6 @@ def run_e_b6(ctx, name, arm, rep):
 
 # --- E-B6-CHAOS: the Phase 2 chaos matrix -------------------------------------
 
-def chaos_parser(isolation, extra):
-    """bench.py's arguments; its chaos adds task kills and pauses the task
-    group with the worker in process mode (Story 7.1)."""
-    parser = bench.build_parser()
-    if "--isolation" not in parser.format_help():
-        raise RuntimeError("scripts/bench.py has no --isolation; E-B6-CHAOS needs Story 7.1")
-    return parser.parse_args([*extra, f"--isolation={isolation}"])
-
-
 def chaos_checks(row):
     """`bench.py --check` of an epochflow run (Story 7.1 AC2). The naive mode is
     the comparison, not held to them."""
@@ -1206,8 +1197,11 @@ def failed_result(row):
 
 def run_e_b6_chaos(ctx, cell, arm, rep):
     f, p = cell_fields(cell), ctx.p
-    args = chaos_parser(arm, ["--bin", ctx.bin, "--dsn", ctx.a.dsn,
-                              "--timeout-s", str(p["timeout_s"])])
+    # In process mode bench.py's chaos also kills tasks and pauses the task group
+    # with its worker.
+    args = bench.build_parser().parse_args(
+        ["--bin", ctx.bin, "--dsn", ctx.a.dsn, "--timeout-s", str(p["timeout_s"]),
+         f"--isolation={arm}"])
     args.workers, args.jobs = int(f["workers"]), int(f["jobs"])
     pids, extra = [], {}
     measure = bench.measure
@@ -1292,7 +1286,10 @@ BINARIES = ("epochflow-coordinator", "epochflow-worker", "epochflow-task", "epoc
 def bench_settings():
     """The chaos settings E-B6-CHAOS takes from bench.py's defaults."""
     args = bench.build_parser().parse_args(["--bin", "-", "--dsn", "-"])
-    return {k: getattr(args, k, None) for k in BENCH_SETTINGS}
+    out = {k: getattr(args, k) for k in BENCH_SETTINGS}
+    if out["task_kill_ratio"] is None:
+        out["task_kill_ratio"] = bench.TASK_KILL_RATIO
+    return out
 
 
 def binary_hashes(paths):
