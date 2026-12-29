@@ -1622,8 +1622,10 @@ TEST(Supervisor, CancelKeepsNonRetryable) {
     SCOPED_TRACE(before ? "result first" : "cancel first");
     SupervisorOptions options =
         Options(fixture.Mode(before ? "fail-and-hang" : "fail-after-term-final"));
+    // Far longer than the test: only the second shutdown can end a hang.
+    options.kill_grace = std::chrono::seconds{30};
     Supervisor* running = nullptr;
-    std::jthread later;
+    std::jthread later;  // joined below, while the supervisor lives
     options.log = [&](std::string_view line) {
       if (line.find(" started job=") == std::string_view::npos) return;
       if (!before) return running->ForceShutdown();
@@ -1635,7 +1637,11 @@ TEST(Supervisor, CancelKeepsNonRetryable) {
     Supervisor supervisor(options, Source());
     running = &supervisor;
     supervisor.SelfCheck();
+    const auto start = std::chrono::steady_clock::now();
     const HandlerResult result = supervisor.Run(Job("x"), std::stop_token{});
+    const auto took = std::chrono::steady_clock::now() - start;
+    if (later.joinable()) later.join();
+    EXPECT_LT(took, std::chrono::seconds{10});
     const auto* failed = std::get_if<JobFailed>(&result);
     ASSERT_NE(failed, nullptr) << Succeeded(result);
     EXPECT_EQ(failed->reason, before ? "gave up" : "task cancelled: worker shutdown");
@@ -1657,16 +1663,23 @@ TEST(Supervisor, TimeoutOverridesHandlerText) {
     options.work = std::chrono::seconds{60};
     options.task_timeout = milliseconds{200};
     options.kill_grace = milliseconds{300};
+    // The task's start: spawn and Hello are not part of its timeout.
+    std::chrono::steady_clock::time_point started;
+    options.log = [&started](std::string_view line) {
+      if (line.find(" started job=") != std::string_view::npos) {
+        started = std::chrono::steady_clock::now();
+      }
+    };
     Supervisor supervisor(options, Source());
     supervisor.SelfCheck();
-    const auto start = std::chrono::steady_clock::now();
+    const auto before = std::chrono::steady_clock::now();
     const HandlerResult result = supervisor.Run(Job("x"), std::stop_token{});
-    const auto took = std::chrono::steady_clock::now() - start;
+    const auto end = std::chrono::steady_clock::now();
     EXPECT_EQ(Succeeded(result), "failed: task cancelled: timeout");
     EXPECT_TRUE(std::get<JobFailed>(result).retryable);
-    EXPECT_GE(took, options.task_timeout);
+    EXPECT_GE(end - before, options.task_timeout);
     // Overshoot within the grace plus 200 ms (NFR-B6).
-    EXPECT_LE(took, options.task_timeout + options.kill_grace + milliseconds{200});
+    EXPECT_LE(end - started, options.task_timeout + options.kill_grace + milliseconds{200});
     ExpectNoChildren();
   }
 }
@@ -1707,23 +1720,31 @@ TEST(Supervisor, CommitIsForwardedAfterTimeout) {
   ExpectNoChildren();
 }
 
+// A sanitizer's shadow memory does not fit under an address-space limit.
+#if defined(__SANITIZE_THREAD__) || defined(__SANITIZE_ADDRESS__)
+constexpr bool kSanitized = true;
+#else
+constexpr bool kSanitized = false;
+#endif
+#define SKIP_UNDER_SANITIZER() \
+  if (kSanitized) GTEST_SKIP() << "RLIMIT_AS and sanitizers do not mix"
+
 TEST(Supervisor, LimitsAreSetBeforeTaskStart) {
   Fixture fixture;
   SupervisorOptions options = Options(fixture.Mode("report-limits"));
-  options.memory_mb = 300;
+  // A sanitizer build runs out of memory under an address-space limit, so
+  // only the core limit is checked there.
+  if (!kSanitized) options.memory_mb = 300;
   Supervisor supervisor(options, Source());
   supervisor.SelfCheck();
-  EXPECT_EQ(Succeeded(supervisor.Run(Job("x"), std::stop_token{})),
-            std::format("core=0 address={}", 300ULL << 20));
+  const std::string limits = Succeeded(supervisor.Run(Job("x"), std::stop_token{}));
+  if (kSanitized) {
+    EXPECT_TRUE(limits.starts_with("core=0 ")) << limits;
+  } else {
+    EXPECT_EQ(limits, std::format("core=0 address={}", 300ULL << 20));
+  }
   ExpectNoChildren();
 }
-
-// A sanitizer's shadow memory does not fit under an address-space limit.
-#if defined(__SANITIZE_THREAD__) || defined(__SANITIZE_ADDRESS__)
-#define SKIP_UNDER_SANITIZER() GTEST_SKIP() << "RLIMIT_AS and sanitizers do not mix"
-#else
-#define SKIP_UNDER_SANITIZER()
-#endif
 
 TEST(Supervisor, MemoryLimitFailsAllocation) {
   SKIP_UNDER_SANITIZER();

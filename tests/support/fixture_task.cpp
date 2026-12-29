@@ -57,7 +57,7 @@ std::string State() {
                      ::getpgrp() == ::getpid());
 }
 
-void Sleep() {
+[[noreturn]] void Sleep() {
   while (true) ::pause();
 }
 
