@@ -224,7 +224,17 @@ def load_rows(path):
     if not os.path.exists(path):
         return []
     with open(path) as f:
-        return [json.loads(line) for line in f if line.strip()]
+        lines = [line for line in f if line.strip()]
+    rows = []
+    for i, line in enumerate(lines, 1):
+        try:
+            rows.append(json.loads(line))
+        except ValueError:
+            if i != len(lines):
+                raise
+            # A write cut short by a crash: that run has no row and runs again.
+            print(f"warning: {path}: ignoring the torn last line", file=sys.stderr)
+    return rows
 
 
 LIMITATIONS = """\
