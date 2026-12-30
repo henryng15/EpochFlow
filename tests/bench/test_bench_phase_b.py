@@ -410,7 +410,106 @@ class LimitFixtureTest(unittest.TestCase):
         self.assertFalse(classified("success-after-timeout", self.TWICE, "COMPLETED", "finished"))
 
 
+class ExhaustionTest(unittest.TestCase):
+    """A chaos job FAILED only because injected faults used up its attempts is
+    reported apart from AC-B9 (amendment 2, item 32)."""
+
+    JOB = {"state": "FAILED", "attempts": 3, "max_attempts": 3, "open_external": 0,
+           "error": "task killed by signal 9 (SIGKILL)"}
+    ATTEMPTS = [("w1", 10.0, 11.5, "LEASE_EXPIRED"), ("w2", 12.0, 12.4, "REQUEUED"),
+                ("w3", 13.0, 13.4, "FAILED")]
+    EVENTS = [(10.1, "w1", "kill"), (12.3, "w2", "task-kill"), (13.3, "w3", "task-kill")]
+
+    def why(self, job=(), attempts=None, events=None):
+        return pb.not_exhaustion({**self.JOB, **dict(job)},
+                                 self.ATTEMPTS if attempts is None else attempts,
+                                 self.EVENTS if events is None else events, 1.0)
+
+    def test_every_attempt_ended_by_an_injected_fault(self):
+        self.assertEqual(self.why(), "")
+        expired = [*self.ATTEMPTS[:2], ("w3", 13.0, 15.0, "LEASE_EXPIRED")]
+        self.assertEqual(self.why({"error": "lease expired; no attempts left"}, expired,
+                                  [*self.EVENTS[:2], (13.3, "w3", "pause")]), "")
+        # An acquire in flight when the worker was killed starts just after it.
+        self.assertEqual(self.why(events=[(9.99, "w1", "kill"), *self.EVENTS[1:]]), "")
+
+    def test_anything_else_is_not_exhaustion(self):
+        for job in ({"attempts": 2}, {"state": "UNKNOWN"}, {"open_external": 1},
+                    {"error": "account is closed"}):
+            self.assertTrue(self.why(job), job)
+        self.assertTrue(self.why(attempts=self.ATTEMPTS[1:]), "a missing attempt")
+        for i in range(3):  # an attempt no fault explains
+            self.assertTrue(self.why(events=self.EVENTS[:i] + self.EVENTS[i + 1:]), i)
+        # A worker kill does not explain a reported failure.
+        self.assertTrue(self.why(events=[*self.EVENTS[:2], (13.3, "w3", "kill")]))
+        for outcome in ("", "UNKNOWN", "COMPLETED"):
+            attempts = [("w1", 10.0, 11.5, outcome), *self.ATTEMPTS[1:]]
+            self.assertTrue(self.why(attempts=attempts), outcome)
+
+    def psql(self, sql):
+        if "job_attempts" in sql:
+            return [f"{w}|{start}|{end}|{outcome}" for w, start, end, outcome in self.ATTEMPTS]
+        if "operations" in sql:
+            return ["FAILED|3|3|0|task killed by signal 9 (SIGKILL)"]
+        return ["7"]
+
+    def test_the_history_is_read_from_the_run_database(self):
+        self.assertEqual(pb.failed_jobs(self.psql, self.EVENTS, 1.0), [{"job": 7, "why": ""}])
+
+    def test_an_unreadable_history_is_not_exhaustion_and_says_why(self):
+        def broken(sql):
+            if "job_attempts" in sql:
+                raise AssertionError("psql failed: boom")
+            return self.psql(sql)
+        [job] = pb.failed_jobs(broken, self.EVENTS, 1.0)
+        self.assertIn("history unreadable", job["why"])
+        self.assertIn("boom", job["why"])
+
+        def down(sql):
+            raise AssertionError("psql failed: down")
+        [job] = pb.failed_jobs(down, self.EVENTS, 1.0)
+        self.assertIsNone(job["job"])
+        self.assertIn("down", job["why"])
+
+
 class ChaosTest(unittest.TestCase):
+    def chaos(self, arm="process", **fields):
+        data = passing_data()
+        r = next(r for r in data["e-b6-chaos"][1]
+                 if r["arm"] == arm and r["bench_mode"] == "epochflow")
+        r.update(fields)
+        return data, r
+
+    EXHAUSTED = {"jobs_failed": 1, "jobs_completed": 199, "jobs_exhausted": 1,
+                 "failed_jobs": [{"job": 7, "why": ""}]}
+
+    def test_an_exhaustion_failure_is_reported_apart_from_ac_b9(self):
+        for arm in ("thread", "process"):
+            data, r = self.chaos(arm, **self.EXHAUSTED)
+            self.assertEqual(verdicts(data)["AC-B9"], "met", arm)
+            text = pb.summary(data)
+            section = text[text.index("## Chaos jobs failed by attempt exhaustion"):]
+            runs = [x for x in data["e-b6-chaos"][1]
+                    if (x["arm"], x["cell"]) == (arm, r["cell"])]
+            jobs = sum(x["jobs"] for x in runs)
+            self.assertIn(f"| {arm} | {r['cell']} | 1 | {jobs} | {100 / jobs:.3f}% |", section)
+            self.assertRegex(section, rf"\| {arm} \| all \| 1 \| \d+ \|")
+
+    def test_other_failures_still_count_and_say_why(self):
+        for why in ("attempt 1 REQUEUED: no injected fault explains it",
+                    "history unreadable: psql failed"):
+            data, _ = self.chaos(jobs_failed=1, jobs_completed=199, jobs_exhausted=0,
+                                 failed_jobs=[{"job": 7, "why": why}])
+            self.assertEqual(verdicts(data)["AC-B9"], "not met", why)
+            self.assertIn(why, pb.summary(data))
+
+    def test_exhaustion_excuses_nothing_else(self):
+        for fields in ({"overcharged_cents": 100}, {"jobs_completed": 198},
+                       {"jobs_failed": 2, "jobs_completed": 198},
+                       {"duplicate_effects": 1}, {"invariant_violations": 1}):
+            data, _ = self.chaos(**{**self.EXHAUSTED, **fields})
+            self.assertEqual(verdicts(data)["AC-B9"], "not met", fields)
+
     def test_the_phase_2_checks_count(self):
         for fields in ({"jobs_failed": 5}, {"overcharged_cents": 100}, {"jobs_completed": 199}):
             for arm in ("thread", "process"):
@@ -452,7 +551,7 @@ class ChaosReclaimTest(unittest.TestCase):
         self.assertRegex(evidence, r"E-B6 chaos reclaim to reaped max of \d+: 1500\.0 \(<= 1200\)")
         self.assertRegex(evidence, r"reclaim to reaped max of \d+: 200\.0 \(<= 1200\)")
         text = pb.summary(data)
-        section = text[text.index("## Proposed, not applied"):]
+        section = text[text.index("## Reported beside AC-B6"):]
         self.assertRegex(section, r"700\.0 ms \(limit 2200\)")
 
 

@@ -35,7 +35,9 @@ each layer must cover.
   acceptance verdicts, and the default-mode gate on synthetic rows; also the
   recording of missed outcomes and errored attempts, the refusal of drifted
   settings, torn-line recovery, the FIFO provider log, and leftover-process
-  cleanup.
+  cleanup. It also covers what AC-B9 counts in the chaos matrix: a job FAILED
+  with every attempt ended by an injected fault is reported apart (methodology
+  amendment 2, item 32); any other failed job counts.
   `bench.phase_b_smoke` (also label `db`; skipped without `EPOCHFLOW_DSN`) runs
   `bench_phase_b.py --smoke` over every experiment, every E-B5 fixture and E-B6
   fault included, and fails unless every planned run completes without error,

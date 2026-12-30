@@ -1178,14 +1178,85 @@ def run_e_b6(ctx, name, arm, rep):
 
 # --- E-B6-CHAOS: the Phase 2 chaos matrix -------------------------------------
 
+TASK_KILLED = "task killed by signal 9 (SIGKILL)"  # what chaos's task kill reports
+
+
+def not_exhaustion(job, attempts, events, slack_s):
+    """Why a chaos job that did not complete is not an exhaustion failure
+    (amendment 2, item 32), or "" if it is one. `attempts` is its job_attempts
+    history [(worker, start, finish, outcome)] by generation, `events` the
+    applied chaos [(time, worker, action)]. A fault explains an attempt if it hit
+    the attempt's worker before the attempt ended and at most `slack_s` before it
+    started (an acquire already in flight is granted to a worker just hit)."""
+    if job["state"] != "FAILED":
+        return f"state {job['state']}"
+    if not job["attempts"] == job["max_attempts"] == len(attempts):
+        return (f"{job['attempts']} of {job['max_attempts']} attempts, "
+                f"{len(attempts)} in the history")
+    if job["open_external"]:
+        return "an external operation is not confirmed"
+    for n, (worker, start, finish, outcome) in enumerate(attempts, 1):
+        last = n == len(attempts)
+        # A killed task is reported by its worker; a killed or paused worker
+        # reports nothing, so its lease expires.
+        if outcome == "LEASE_EXPIRED":
+            actions, error = ("kill", "pause"), "lease expired"
+        elif outcome == ("FAILED" if last else "REQUEUED"):
+            actions, error = ("task-kill",), TASK_KILLED
+        else:
+            return f"attempt {n} ended {outcome or 'unfinished'}"
+        if last and not job["error"].startswith(error):
+            return f"error: {job['error']}"
+        if not any(w == worker and a in actions and start - slack_s <= at <= finish
+                   for at, w, a in events):
+            return f"attempt {n} {outcome}: no injected fault explains it"
+    return ""
+
+
+def failed_jobs(psql, events, slack_s):
+    """[{"job", "why"}] of the FAILED jobs of a chaos run, from its database;
+    `why` as in not_exhaustion. An unreadable history is not exhaustion."""
+    def unreadable(e):
+        return f"history unreadable: {type(e).__name__}: {e}".split("\n")[0][:300]
+
+    try:
+        ids = [int(j) for j in psql("SELECT job_id FROM jobs WHERE state = 'FAILED' "
+                                    "ORDER BY job_id")]
+    except Exception as e:
+        return [{"job": None, "why": unreadable(e)}]
+    out = []
+    for job in ids:
+        try:
+            [line] = psql(
+                "SELECT state, attempts, max_attempts, (SELECT count(*) FROM operations o "
+                "WHERE o.job_id = j.job_id AND o.kind = 'EXTERNAL' AND o.status <> 'CONFIRMED'), "
+                "replace(coalesce(error, ''), chr(10), ' ') "
+                f"FROM jobs j WHERE job_id = {job}")
+            state, tried, allowed, open_external, error = line.split("|", 4)
+            history = [(w, float(start), float(finish or "nan"), outcome)
+                       for w, start, finish, outcome in (x.split("|") for x in psql(
+                           "SELECT worker_id, extract(epoch FROM started_at), "
+                           "extract(epoch FROM finished_at), coalesce(outcome, '') "
+                           f"FROM job_attempts WHERE job_id = {job} ORDER BY generation"))]
+            why = not_exhaustion(
+                {"state": state, "attempts": int(tried), "max_attempts": int(allowed),
+                 "open_external": int(open_external), "error": error},
+                history, events, slack_s)
+        except Exception as e:
+            why = unreadable(e)
+        out.append({"job": job, "why": why})
+    return out
+
+
 def chaos_checks(row):
     """`bench.py --check` of an epochflow run (Story 7.1 AC2). The naive mode is
     the comparison, not held to them."""
     if row.get("bench_mode") != "epochflow" or "jobs" not in row:
         return {}
-    return {"no failed job": row.get("jobs_failed") == 0,
+    exhausted = row.get("jobs_exhausted", 0)  # reported apart (item 32)
+    return {"no failed job": row.get("jobs_failed") == exhausted,
             "no overcharge": row.get("overcharged_cents") == 0,
-            "every job completed": row.get("jobs_completed") == row["jobs"]}
+            "every job completed": row.get("jobs_completed") == row["jobs"] - exhausted}
 
 
 def failed_result(row):
@@ -1231,6 +1302,8 @@ def run_e_b6_chaos(ctx, cell, arm, rep):
     def measured_cluster(c, mode, started, events):
         row = measure(c, mode, started, events)
         extra["orphans"] = orphans(pids) if arm == PROCESS else 0
+        if row["jobs_failed"]:  # while the schema is still there
+            extra["failed"] = failed_jobs(c.psql, events, args.lease_ms / 1000)
         extra["wrong"] = int(c.psql(
             "SELECT count(*) FROM jobs WHERE state = 'COMPLETED' AND "
             "convert_from(result, 'UTF8') NOT LIKE 'ledger_entry=%'")[0])
@@ -1249,9 +1322,13 @@ def run_e_b6_chaos(ctx, cell, arm, rep):
     naive = f["mode"] == "naive"
     result["naive_duplicates"] = result["duplicate_ledger_entries"] if naive else 0
     result.pop("mode")
-    checks = chaos_checks({**result, "bench_mode": f["mode"], "jobs": args.jobs})
+    failed = extra.get("failed", [])
+    exhausted = sum(not j["why"] for j in failed)
+    checks = chaos_checks({**result, "bench_mode": f["mode"], "jobs": args.jobs,
+                           "jobs_exhausted": exhausted})
     return {**result, "bench_mode": f["mode"], "checks": checks, "passed": all(checks.values()),
             "duplicate_effects": 0 if naive else result["duplicate_ledger_entries"],
+            "failed_jobs": failed, "jobs_exhausted": exhausted,
             "jobs": args.jobs, "timed_out": extra.get("timed_out", False),
             "extra_charges": 0, "dangling": {},
             "wrong_results": 0 if naive else extra["wrong"], "orphans": extra["orphans"],
@@ -1836,8 +1913,11 @@ def criteria(data):
                            "e-b6-chaos") for r in every[e]]
     wrong = sum(map(failed_result, checked))
     experiments = [e for e in EXPERIMENTS if e != "e-b0"]
+    exhausted = sum(r.get("jobs_exhausted", 0) for r in checked
+                    if r.get("bench_mode") == "epochflow")
     out.append(("AC-B9", bounded(bool(wrong), complete(*experiments)),
-                f"{wrong} failed results in {len(checked)} completed runs"))
+                f"{wrong} failed results in {len(checked)} completed runs; {exhausted} chaos "
+                "jobs failed by attempt exhaustion, reported below and not counted"))
 
     checked = [r for e in ("e-b1", "e-b4", "e-b6", "e-b6-chaos") for r in every[e]]
     survivors = sum(r.get("orphans") or 0 for r in checked)
@@ -1908,15 +1988,14 @@ def gate(result):
 
 
 def proposed(data):
-    """The chaos reclaim-to-reaped as proposed for amendment: without the
-    harness's pause, against ADR 0012's bound with a proxied call in flight."""
+    """The chaos reclaim-to-reaped without the harness's pause, against ADR
+    0012's bound with a proxied call in flight (amendment 2, items 30 and 31)."""
     rows = completed(data["e-b6-chaos"][1]) if "e-b6-chaos" in data else []
     values = values_of(rows, "reclaim_to_reaped_unfrozen_ms")
     # ADR 0012: the grace plus two proxied-RPC timeouts; 500 ms is the workers'.
     limit = FULL["e-b6-chaos"]["grace_ms"] + 200 + 2 * CHAOS_RPC_TIMEOUT_MS
-    return ["## Proposed, not applied", "",
-            "No criterion reads this; it awaits the owner's approval of the proposed "
-            "amendment.", "",
+    return ["## Reported beside AC-B6", "",
+            "No criterion reads this (methodology amendment 2, items 30 and 31).", "",
             f"- E-B6 chaos reclaim to reaped less the worker's pause, {len(values)} values: "
             f"max {fmt(max(values, default=None), 1)} ms (limit {limit})"]
 
@@ -1942,6 +2021,30 @@ def hypotheses(data, result):
     ]
 
 
+def exhaustion(data):
+    """The chaos jobs failed by attempt exhaustion, per arm and cell, and why
+    every other failed job counts against AC-B9."""
+    rows = [r for r in (completed(data["e-b6-chaos"][1]) if "e-b6-chaos" in data else [])
+            if r.get("bench_mode") == "epochflow"]
+    counts, counted = [], []
+    for arm in MODES:
+        of_arm = [r for r in rows if r["arm"] == arm]
+        for cell in [*sorted({r["cell"] for r in of_arm}, key=natural), "all"]:
+            runs = [r for r in of_arm if cell in ("all", r["cell"])]
+            jobs = sum(r.get("jobs", 0) for r in runs)
+            n = sum(r.get("jobs_exhausted", 0) for r in runs)
+            if jobs:
+                counts.append([arm, cell, n, jobs, f"{100 * n / jobs:.3f}%"])
+    for r in rows:
+        counted += [f"- {r['arm']}, {r['cell']}, rep {r['rep']}, job {j['job']}: {j['why']}"
+                    for j in r.get("failed_jobs", []) if j["why"]]
+    return ["## Chaos jobs failed by attempt exhaustion", "",
+            "Every attempt ended by an injected fault (methodology amendment 2, item 32). "
+            "They count against neither AC-B9 nor HB5.", "",
+            *table(["Arm", "Cell", "Exhausted", "Jobs", "Rate"], counts),
+            *(["", "Other failed jobs, counted against AC-B9:", "", *counted] if counted else [])]
+
+
 def summary(data):
     result = criteria(data)
     lines = ["# Phase B benchmark summary", "",
@@ -1951,6 +2054,7 @@ def summary(data):
         lines += ["**Contains smoke runs: the verdicts mean nothing.**", ""]
     lines += table(["Criterion", "Result", "Evidence"],
                    [[i, v, e] for i, v, e in result])
+    lines += ["", *exhaustion(data)]
     lines += ["", "## Default-mode gate", "",
               f"Criteria: {', '.join(GATE)}. " + (
                   "Every one is met: `--isolation=process` becomes the default."
