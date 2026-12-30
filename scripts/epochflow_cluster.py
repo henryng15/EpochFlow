@@ -114,6 +114,24 @@ class Cluster:
         with open(f"/proc/{pid}/stat") as f:
             return f.read().rsplit(")", 1)[1].split()[0]
 
+    @staticmethod
+    def stopped(pid):
+        """True once every thread of `pid` is stopped. kill(SIGSTOP) returns
+        before that: one thread starts the group stop when it next runs, and
+        until then the others keep running."""
+        try:
+            threads = os.listdir(f"/proc/{pid}/task")
+        except FileNotFoundError:
+            return False
+        for thread in threads:
+            try:
+                with open(f"/proc/{pid}/task/{thread}/stat") as f:
+                    if f.read().rsplit(")", 1)[1].split()[0] not in ("T", "t"):
+                        return False
+            except FileNotFoundError:
+                pass  # the thread has exited
+        return True
+
     def task_pid(self, name):
         """The task process of worker `name` (--isolation=process), or None, also
         if the worker is gone."""

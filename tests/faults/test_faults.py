@@ -478,7 +478,10 @@ class ProcessFaultScenarios(ProcessIsolation, FaultScenarios):
         [job] = c.submit(external("charge-4"))
         c.start_worker("w1", fault="pause-before-effect")
         self.wait_paused(c, "w1")  # the intent is recorded, the provider not called
-        os.kill(c.coordinator.pid, signal.SIGSTOP)  # it can answer nothing now
+        os.kill(c.coordinator.pid, signal.SIGSTOP)
+        # It can answer nothing now; until then a thread could still record the
+        # confirmation.
+        c.wait_for(lambda: c.stopped(c.coordinator.pid), "the coordinator to stop")
         self.resume(c, "w1")
         c.wait_for(lambda: len(c.provider_charges("charge-4")) == 1, "the charge")
         c.kill_coordinator()
