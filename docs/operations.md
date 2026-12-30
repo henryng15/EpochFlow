@@ -57,7 +57,8 @@ sandbox. Deploy `epochflow-worker` and `epochflow-task` from the same build, in
 the same directory (or set `--task-binary`); the image ships both. No migration
 and no coordinator change are needed, and both kinds of worker can run side by
 side. Upgrade: install both binaries, then restart the worker. Roll back with
-`--isolation=thread`.
+`--isolation=thread`. What process mode costs per job: pending the Phase B
+measured run (`docs/benchmarks/phase-b/summary.md`).
 
 A first `SIGINT` or `SIGTERM` lets the running job finish. A second cancels its
 task (`SIGTERM`, then `SIGKILL` after the grace): the attempt is reported as a
@@ -710,6 +711,26 @@ step=S                      (only with --log-steps)
 
 `load_ms` covers reading, verifying, and decoding. `put_ms` excludes
 `hash_ms`, the time spent hashing while writing; `commit_ms` includes retries.
+
+With `--isolation=process` the worker also logs, each prefixed `worker=ID`
+(`N` is the task's pid). The task's own lines go to the same stream.
+
+| Line | Meaning |
+| --- | --- |
+| `task pid=N started job=J generation=G` | `TaskStart` queued |
+| `task pid=N: external operation started` | `BeginExternal` answered `START` |
+| `task pid=N: cancelling (CAUSE); SIGTERM` | `lease lost`, `timeout` or `worker shutdown` |
+| `task pid=N: still running after the grace; SIGKILL` | The grace expired (also after a result or a closed channel) |
+| `task pid=N: shutdown requested again; SIGKILL` | A further signal ended the grace |
+| `task pid=N: CALL not forwarded after cancellation` | `ApplyLedger` or `BeginExternal` refused as stale |
+| `task pid=N: CommitCheckpoint not forwarded after lease loss` | Same, for a checkpoint |
+| `task pid=N: failure backoff of X ms clamped to Y ms` | See `--artifact-failure-backoff-ms` |
+| `task pid=N sent a frame after its result; ignored` | A frame after `Result` |
+| `task pid=N: confirmation retry failed...` | A retried `ConfirmExternal` threw |
+| `task pid=N: the supervisor failed with an external intent open` | Reported `UNKNOWN` |
+| `task pid=N job=J generation=G: REASON (peak RSS M MiB, CPU T ms)` | How every attempt ended; see "Troubleshooting" |
+| `task pid=N: ... not reaped in X ms; exiting` | The reap deadline passed |
+| `task pid=N: a leftover process still running outside its group`, `reaped leftover process pid=P` | A descendant left the group |
 
 ## Verification
 
