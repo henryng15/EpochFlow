@@ -288,6 +288,7 @@ or successful result and an exception inside the supervisor.
 ## Related documents
 
 - [Architecture](architecture.md)
+- [Cancellation and classification diagram](diagrams/phase-b-cancellation.svg)
 - [Invariants](invariants.md)
 - [Operations](operations.md)
 - [ADR 0003: coordinator protocol](decisions/0003-coordinator-protocol.md)
