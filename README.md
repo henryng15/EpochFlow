@@ -87,6 +87,15 @@ The old assignment is fenced after reclaim changes the job's state. A result
 that arrives after the deadline but *before* reclaim may still be accepted.
 If no attempts remain, the job becomes `FAILED` instead of being retried.
 
+### What if the worker loses its lease mid-task?
+
+By default the task is only asked to stop. With `--isolation=process` the worker
+kills the task's process group, then classifies how the attempt ended; an
+unconfirmed external operation becomes `UNKNOWN` (after a lost lease, through
+reclaim).
+
+![Cancelling and classifying an isolated task](docs/diagrams/phase-b-cancellation.svg)
+
 ### What if the coordinator stops?
 
 With PostgreSQL, committed jobs and lease deadlines survive a coordinator
@@ -128,7 +137,8 @@ the worker, coordinator, recovery and side-effect paths. Use
 | **Done** | The job engine, PostgreSQL storage, lease recovery and fault-injection demo work. |
 | **Done** | Phase A: checkpoints, resumable execution, artifact garbage collection and the stall limit. |
 | **Done** | Uncertain external payments are held for review; an operator can record the confirmed outcome. |
-| **In progress** | [Phase B](docs/architecture.md#phase-b-process-isolation-in-progress): `--isolation=process` runs each job in its own process and kills it on lease loss; it can also limit a task's time and memory; measurements are not done. |
+| **Done** | [Phase B](docs/architecture.md#phase-b-process-isolation): `--isolation=process` runs each job in its own process and kills it on lease loss; it can also limit a task's time and memory. |
+| **Pending** | Phase B measurements, which decide whether `process` becomes the default (today: `thread`). |
 | **Deferred** | A decision trace and an AI document-processing example. |
 
 See [Phase 2](docs/phase-2.md) for the detailed plan and evidence.
@@ -219,6 +229,13 @@ as having other CPU load on the host.
 - All acceptance criteria were met; AC-A9 only after correcting how artifact
   bytes were measured. Hypotheses, negative results and run events are in the
   [Phase A report](docs/benchmarks/phase-a/report.md).
+
+### Process isolation (Phase B)
+
+Cost per job, recovery latency and cancellation latency of
+`--isolation=process`: pending the Phase B measured run
+(`docs/benchmarks/phase-b/summary.md`). See the
+[methodology](docs/benchmarks/phase-b/methodology.md).
 
 ## Quick start
 
