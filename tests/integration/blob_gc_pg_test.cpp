@@ -154,11 +154,12 @@ TEST(BlobGc, ReferenceQueryGivesUpOnALockedTable) {
 }
 
 // The exit status and output of the real coordinator in in-memory mode, ended
-// after two seconds if it serves. `blob_dir` false leaves out --blob-dir.
+// after five seconds if it serves: under a loaded `ctest -j` its start alone
+// has taken almost two, which left no time for a 100 ms GC pass. `blob_dir` false leaves out --blob-dir.
 std::pair<int, std::string> RunCoordinator(const std::string& flags, bool blob_dir = true) {
   TempDir dir;
   const std::string command = std::format(
-      "timeout 2 \"{}\" --listen=127.0.0.1:0 {} {} 2>&1", EPOCHFLOW_COORDINATOR_BIN,
+      "timeout 5 \"{}\" --listen=127.0.0.1:0 {} {} 2>&1", EPOCHFLOW_COORDINATOR_BIN,
       blob_dir ? "--blob-dir=\"" + dir.path().string() + "\"" : std::string(), flags);
   FILE* pipe = ::popen(command.c_str(), "r");
   if (pipe == nullptr) return {-1, "popen failed"};
