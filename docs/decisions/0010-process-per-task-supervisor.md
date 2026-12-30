@@ -2,7 +2,11 @@
 
 ## Status
 
-Accepted (2026-12-28). Proposed 2026-12-27, amended after Phase A was built.
+Accepted (2026-12-28) and implemented. Proposed 2026-12-27, amended after Phase
+A was built.
+Code: `src/worker/supervisor.*`,
+`src/worker/task_spawn.*`, `src/ipc/task_process.*`, `apps/task_main.cpp`,
+`apps/worker_main.cpp` (`--isolation`).
 
 ## Context
 
@@ -28,7 +32,8 @@ of its own. The worker is multithreaded (gRPC, lease keeper).
 ## Consequences
 
 - A crash, leak, or hang is contained in one process and reported at once.
-- Every job pays process startup.
+- Every job pays process startup (how much: pending the Phase B measured run,
+  `docs/benchmarks/phase-b/summary.md`).
 - A second binary must be deployed from the same build.
 - The task binary links libcrypto (checkpoints are hashed in the task), which
   adds to its startup cost.

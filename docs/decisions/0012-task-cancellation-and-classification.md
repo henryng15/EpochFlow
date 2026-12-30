@@ -2,7 +2,11 @@
 
 ## Status
 
-Accepted (2026-12-28). Proposed 2026-12-27, amended after Phase A was built.
+Accepted (2026-12-28) and implemented. Proposed 2026-12-27, amended after Phase
+A was built.
+Code: `src/worker/supervisor.cpp` (`Watch`,
+`KillAndDrain`, `Classify`), `src/client/coordinator_client.cpp` (renewal
+deadline).
 
 ## Context
 

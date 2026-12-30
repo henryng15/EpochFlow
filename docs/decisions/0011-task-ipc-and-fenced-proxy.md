@@ -2,7 +2,10 @@
 
 ## Status
 
-Accepted (2026-12-28). Proposed 2026-12-27, amended after Phase A was built.
+Accepted (2026-12-28) and implemented. Proposed 2026-12-27, amended after Phase
+A was built.
+Code: `proto/epochflow/task/v1/task.proto`,
+`src/ipc/`, `src/worker/supervisor.cpp`.
 
 ## Context
 
