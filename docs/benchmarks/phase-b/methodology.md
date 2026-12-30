@@ -225,12 +225,12 @@ binary, `epochflow_fixture_task`, selected through the task-binary path
 (`--task-binary`), not a mode of `epochflow-task`. Where this document names the
 worker flag `--test-only-fixtures`, this applies instead. No threshold changed.
 
-## Amendment 2 (proposed, awaiting owner approval)
+## Amendment 2
 
-**Not approved.** Proposed 2026-12-28, before any measured Phase B run. It
-lists the choices the harness (`scripts/bench_phase_b.py`) makes where the
-frozen text above is silent. It changes no threshold and no experiment. Until
-the owner approves it, the frozen text is the only specification.
+**Approved by the owner 2026-12-29, before any measured Phase B run.** Proposed
+2026-12-28. It lists the choices the harness (`scripts/bench_phase_b.py`) makes
+where the frozen text above is silent, and, in item 32, what AC-B9 counts in the
+chaos matrix. It changes no threshold and no experiment.
 
 1. Task start is the worker's `acquired` line in thread mode and the
    supervisor's `task pid=N started` line in process mode.
@@ -276,7 +276,8 @@ the owner approves it, the frozen text is the only specification.
     rejected reports.
 18. AC-B9 also counts failed checks of E-B5 and E-B6, missed outcomes, and, for
     every epochflow chaos run in both modes, the `bench.py --check` checks: no
-    failed job, no overcharge, every job completed.
+    failed job, no overcharge, every job completed. Exhaustion failures
+    (item 32) are the one exception to the first and last of these.
 19. E-B6 parameters: lease 1 s, reclaim 100 ms, grace 1 s; train jobs of about
     3 s with 2 MiB of state saved every 0.3 s; `max_attempts` 20 except where a
     row needs fewer; work of 0.8 to 1.5 s where a task must be caught running;
@@ -296,7 +297,7 @@ the owner approves it, the frozen text is the only specification.
     E-B6); other jobs are checked against the expected form of their result.
 26. Scope: chaos uses the `bench.py` defaults (lease 1 s, 30 ms of work before
     and after the effect, an event every 500 ms, kill ratio 0.6, `max_attempts`
-    3), so a job failed by attempt exhaustion counts. AC-B1 requires Release,
+    3), so attempt exhaustion occurs; item 32 says how it counts. AC-B1 requires Release,
     port 15433, PostgreSQL 16, durable commits, order seed 1 and the E-B0
     baseline `763a000` (the last commit of main before Phase B code). A resume
     is refused if the commit, binaries, durability, server version or settings
@@ -314,3 +315,14 @@ the owner approves it, the frozen text is the only specification.
 31. That reported line is compared with the ADR 0012 bound for a proxied call in
     flight, grace + 200 ms + two RPC timeouts of 500 ms (2200 ms). AC-B6 keeps
     its frozen limit and reads the unadjusted values.
+32. A chaos job that ended `FAILED` counts against AC-B9 unless it is an
+    exhaustion failure: its attempts equal its `max_attempts`, every attempt
+    ended by an injected fault, and no external operation is left unconfirmed.
+    `LEASE_EXPIRED` is explained by a worker kill or pause, and `REQUEUED` or a
+    final `FAILED` ("task killed by signal 9") by a task kill, on the attempt's
+    worker, before the attempt ended and at most one lease before it started.
+    A job whose history cannot be read counts. Exhaustion failures are reported
+    in the summary per arm and cell (count, jobs, rate) and count against
+    neither AC-B9 nor HB5. Jobs neither completed nor terminal, overcharges,
+    duplicate effects and invariant violations still count. The naive mode is
+    as in item 6.
