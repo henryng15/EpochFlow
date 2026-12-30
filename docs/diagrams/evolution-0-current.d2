@@ -13,8 +13,8 @@ worker: "Worker process (one job at a time)" {
   loop: "Worker loop\npoll, run, report" {class: existing}
   keeper: "LeaseKeeper thread\nstarted by the loop" {class: existing}
   task: "Task handler (same process)\necho · payment · external" {class: existing}
-  loop -> task: "call with\nstop token" {class: call}
-  keeper -> task: "lease lost:\nrequest stop" {class: call}
+  loop -> task: "run" {class: call}
+  keeper -> task: "lease\nlost" {class: call}
   gaps: "Limitation A: no checkpoint, a retry restarts from scratch\nLimitation B: no isolation, a crash kills the worker; cancel is only a request" {class: limit}
   task -- gaps {class: fail}
 }
@@ -31,9 +31,7 @@ coord: "Coordinator process" {
 db: "PostgreSQL\njobs · job_attempts\noperations · ledger_entries" {class: [store; existing]}
 provider: "Provider simulator\nfile log, no idempotency key" {class: existing}
 
-cli -> coord.svc: "gRPC: Submit,\nGet, Reconcile" {class: call}
-worker.loop -> coord.svc: "gRPC: Acquire, Complete,\nFail, MarkUnknown" {class: call}
-worker.task -> coord.svc: "gRPC: ApplyLedger,\nBegin / ConfirmExternal" {class: call}
-worker.keeper -> coord.svc: "gRPC: RenewLease\nevery lease/3" {class: call}
+cli -> coord: "gRPC: Submit,\nGet, Reconcile" {class: call}
+worker -> coord: "gRPC: Acquire, Complete, Fail, MarkUnknown (loop)\nRenewLease every lease/3 (LeaseKeeper)\nApplyLedger, Begin / ConfirmExternal (handler)" {class: call}
 coord.pgs -> db: "SQL transactions (libpq)" {class: call}
 worker.task -> provider: "charge" {class: call}

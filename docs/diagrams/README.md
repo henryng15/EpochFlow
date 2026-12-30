@@ -23,21 +23,21 @@ Hand-drawn-style diagrams used by the README and `docs/architecture.md`. Each
 | `roadmap.d2` | Version 1 milestones and Phase 2 |
 | `evolution-0-current.d2` | Architecture before Phase A, with the limitations Phases A and B address |
 | `evolution-1-phase-a.d2` | Phase A: checkpoints and resumable execution |
-| `evolution-2-phase-b.d2` | Proposed: process isolation and enforced cancellation, on top of Phase A |
-| `evolution-3-final.d2` | End-to-end processes, protocols and data stores; Phase B parts proposed |
+| `evolution-2-phase-b.d2` | Phase B: process isolation and enforced cancellation, on top of Phase A |
+| `evolution-3-final.d2` | End-to-end processes, protocols and data stores; including the Phase B task process |
 | `flow-checkpoint-recovery.d2` | Checkpoint, worker death, verified resume |
 | `flow-stale-worker-rejection.d2` | Stale checkpoint, ledger and completion requests rejected |
-| `flow-process-isolation.d2` | Proposed: one job in an isolated task process (process group, rlimits; no namespaces or seccomp) |
-| `flow-cancellation.d2` | Proposed: lease loss to cooperative stop, process group kill and reap |
-| `flow-crash-recovery.d2` | Proposed: task crash or allocation failure, failure report, resume |
+| `flow-process-isolation.d2` | One job in an isolated task process (process group, rlimits; no namespaces or seccomp) |
+| `flow-cancellation.d2` | Lease loss to cooperative stop, process group kill, drain and reap |
+| `phase-b-cancellation.d2` | Proxied fenced calls, cancel escalation, drain and classification of an isolated task |
+| `flow-crash-recovery.d2` | Task crash or allocation failure, failure report, resume |
 
-`architecture.d2`, the `evolution-*.d2` diagrams and the `flow-*.d2` diagrams
-share one style, [lib/evolution-style.d2](lib/evolution-style.d2), which holds
-the classes and the legend: blue is existing, orange modified, green new, a
-dashed border or line marks something proposed (not yet implemented; solid means
-in the code), and red marks a failure path or limitation. Colours are relative
-to the architecture before Phase A, except in `evolution-2-phase-b.d2`, where
-they are relative to Phase A.
+`architecture.d2`, the `evolution-*.d2`, `flow-*.d2` and `phase-b-*.d2`
+diagrams share one style, [lib/evolution-style.d2](lib/evolution-style.d2), which
+holds the classes and the legend: blue is existing, orange modified, green new,
+and red marks a failure path or limitation. Everything drawn is in the code.
+Colours are relative to the architecture before Phase A, except in
+`evolution-2-phase-b.d2`, where they are relative to Phase A.
 
 ## Prerequisites
 

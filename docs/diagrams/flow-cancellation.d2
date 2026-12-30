@@ -1,46 +1,46 @@
-# Enforced cancellation after lease loss. PROPOSED (Phase B), not implemented.
+# Enforced cancellation after lease loss (--isolation=process).
 # Shared legend: lib/evolution-style.d2. Render: scripts/render-diagrams.sh
 ...@lib/evolution-style
 
-title: "Enforced cancellation on lease loss (proposed design, not implemented)" {class: title}
+title: "Enforced cancellation on lease loss" {class: title}
 shape: sequence_diagram
 
 c: "Coordinator\nprocess" {class: modified}
 k: "LeaseKeeper\n(Worker process)" {class: existing}
-s: "Supervisor\n(Worker process)" {class: new-p}
-t: "Task process group\n(child + descendants)" {class: new-p}
+s: "Supervisor\n(Worker process)" {class: new}
+t: "Task process group\n(child + descendants)" {class: new}
 
-today: "Today (implemented): cancellation is cooperative" {
+thread: "Default, --isolation=thread: cancellation is cooperative" {
   k."request_stop() on a stop token; a handler\nthat ignores it keeps running" {class: limit}
 }
 
-lost: "Proposed: lease lost" {
-  k -> c: "gRPC RenewLease; process mode clamps\nthe deadline to min(rpc timeout, lease/3)" {class: call-mod-p}
+lost: "Lease lost" {
+  k -> c: "gRPC RenewLease; process mode clamps\nthe deadline to min(rpc timeout, lease/3)" {class: call-mod}
   c -> k: "FAILED_PRECONDITION or RPC error" {class: fail}
-  k -> s: "stop_callback: set cause,\nwrite the eventfd" {class: call-new-p}
-  s -> s: "refuse new fenced requests;\nstill forward ConfirmExternal" {class: call-new-p}
+  k -> s: "stop_callback:\nwrite the eventfd" {class: call-new}
+  s -> s: "answer new ApplyLedger, BeginExternal,\nCommitCheckpoint with STALE;\nstill forward ConfirmExternal" {class: call-new}
 }
 
 kill: "Escalation" {
-  s -> t: "SIGTERM to the process group" {class: fail-p}
-  t -> t: "child's sigwait thread requests stop\non the task handler's stop token" {class: call-new-p}
-  t -> s: "within the grace (1 s default):\nIPC ConfirmExternal, if charged" {class: call-new-p}
-  s -> c: "gRPC ConfirmExternal (still fenced)" {class: call-new-p}
-  s -> t: "still running after the grace:\nSIGKILL to the process group" {class: fail-p}
-  t -> s: "pidfd readable" {class: call-new-p}
+  s -> t: "SIGTERM to the process group" {class: fail}
+  t -> t: "child's sigwait thread requests stop\non the task handler's stop token" {class: call-new}
+  t -> s: "within the grace (1 s default):\nIPC ConfirmExternal, if charged" {class: call-new}
+  s -> c: "gRPC ConfirmExternalOperation" {class: call-new}
+  t -> s: "exits (pidfd readable),\nor the grace expires" {class: call-new}
 }
 
-reap: "Reap (always, even if the child exited on SIGTERM)" {
-  s -> t: "FIRST kill(-pgid, SIGKILL),\nleader still a zombie" {class: fail-p}
-  s -> s: "drain, then non-blocking reap:\nwait4(WNOHANG), waitid(P_PGID)\nuntil ECHILD (one deadline)" {class: call-new-p}
+reap: "Kill, drain, reap (always, even if the child exited on SIGTERM)" {
+  s -> t: "FIRST kill(-pgid, SIGKILL),\nleader still unreaped" {class: fail}
+  s -> s: "then drain the socket" {class: call-new}
+  s -> s: "non-blocking reap: wait4(WNOHANG),\nwaitid(P_PGID) until ECHILD (one deadline)" {class: call-new}
   s."no report: the generation\nis already stale" {class: limit}
 }
 
 bound: "Cancellation bound (I16)" {
-  s."No new request is forwarded except ConfirmExternal.\nWhile the worker runs, the old group is dead at most grace\n(plus up to two proxied-RPC timeouts when calls are in flight)\nafter the job can be reassigned." {class: new-p}
+  s."No new request is forwarded except ConfirmExternal.\nWhile the worker runs, the old group is dead at most grace\n(plus up to two proxied-RPC timeouts when calls are in flight)\nafter the job can be reassigned." {class: new}
 }
 
-other: "Different case: abnormal exit while the lease is still held (e.g. task timeout)" {
-  s -> c: "external intent open:\nWorker loop sends MarkJobUnknown(gen)" {class: fail-p}
-  s -> c: "otherwise: Worker loop sends\nFailJob(retryable, reason)" {class: fail-p}
+other: "Different case: timeout or shutdown, or a crash, with the lease still held" {
+  s -> c: "external intent open:\nWorker loop sends MarkJobUnknown(gen)" {class: fail}
+  s -> c: "otherwise: Worker loop sends\nFailJob(retryable, reason)" {class: fail}
 }

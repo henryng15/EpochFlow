@@ -1,23 +1,23 @@
-# End-to-end architecture after Phases A and B. Phase A is implemented; dashed
-# parts (Phase B) are proposed. Colours are relative to before Phase A. Shared legend: lib/evolution-style.d2
+# End-to-end architecture after Phases A and B, both implemented (the task
+# process only with --isolation=process). Colours are relative to before Phase A. Shared legend: lib/evolution-style.d2
 # Render: scripts/render-diagrams.sh
 ...@lib/evolution-style
 
-title: "End state after Phases A and B (dashed = Phase B, proposed)" {class: title}
+title: "EpochFlow after Phases A and B (task process: --isolation=process)" {class: title}
 direction: down
 
 cli: "epochflowctl\n(client process)" {class: existing}
 
 worker: "Worker process (× N, one job each)" {
-  class: process-mod-p
+  class: process-mod
   loop: "Worker loop +\nLeaseKeeper thread" {class: existing}
-  sup: "Supervisor\nspawn, watch, kill, reap,\nproxy fenced RPCs" {class: new-p}
-  loop -> sup: "job; eventfd\non lease loss" {class: call-new-p}
+  sup: "Supervisor\nspawn, watch, kill, reap,\nproxy fenced RPCs" {class: new}
+  loop -> sup: "job; eventfd\non lease loss" {class: call-new}
 }
 
 task: "Task process (isolated child process, one per job)" {
-  class: process-new-p
-  handler: "Task handler\necho · payment · external · train" {class: modified-p}
+  class: process-new
+  handler: "Task handler\necho · payment · external · train" {class: modified}
   blob: "FsBlobStore\nsave, verify, resume" {class: new}
   handler -> blob: "state" {class: call-new}
 }
@@ -41,9 +41,9 @@ cli -> coord.svc: "gRPC (HTTP/2, protobuf)\nSubmit, Get, Reconcile" {class: call
 worker -> coord.svc: "gRPC (HTTP/2, protobuf)\nAcquire, Renew, commits, reports" {class: call-mod}
 # Ends at the process border: the socketpair joins the processes, and an edge
 # to the handler inside would cross the container title.
-worker.sup -> task: "socketpair, fd 3\nframed protobuf" {class: call-new-p}
+worker.sup -> task: "socketpair, fd 3\nframed protobuf" {class: call-new}
 task.blob -> vol: "filesystem\nwrite, fsync, rename, read" {class: call-new}
-task.handler -> provider: "charge" {class: call}
+task -> provider: "handler: charge" {class: call}
 coord.gc -> vol: "filesystem\ndelete unreferenced" {class: call-new}
 coord.svc -> vol: "filesystem\nstat before commit" {class: call-new}
 coord.pgs -> db: "SQL (libpq)" {class: call-mod}

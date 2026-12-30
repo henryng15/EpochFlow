@@ -1,0 +1,43 @@
+# One isolated attempt: proxied calls, cancellation and classification
+# (src/worker/supervisor.cpp). Shared legend: lib/evolution-style.d2
+# Render: scripts/render-diagrams.sh
+...@lib/evolution-style
+
+title: "Cancelling and classifying an isolated task" {class: title}
+direction: down
+
+task: "Task process group" {class: new}
+proxy: "Supervisor proxy\nadds job id + generation\n(no sequence number:\none request outstanding)" {class: new}
+coord: "Coordinator" {class: modified}
+
+task -> proxy: "fd 3: ApplyLedger, BeginExternal,\nConfirmExternal, CommitCheckpoint" {class: call-new}
+proxy -> coord: "fenced gRPC" {class: call-new}
+
+cause: "Cancel cause\nlease lost, task timeout\nor second signal" {class: limit}
+early: "TaskStart not sent yet:\nSIGKILL at once" {class: new}
+term: "SIGTERM to the group" {class: new}
+grace: "Grace, 1 s\n(--task-kill-grace-ms);\na further signal ends it" {class: new}
+kill: "SIGKILL to the group\n(on every path)" {class: new}
+exit: "Wait for the pidfd:\nleader has exited" {class: new}
+drain: "Drain buffered frames: forward only\nConfirmExternal, and CommitCheckpoint\nunless the lease is lost" {class: new}
+reap: "Reap the whole group,\nretry an unanswered confirmation" {class: new}
+verdict: "Classify\n(first match)" {shape: diamond; class: new}
+
+lost: "Lease lost:\nnothing is reported,\nreclaim decides" {class: limit}
+unknown: "External intent open:\nMarkJobUnknown" {class: limit}
+result: "Result received:\nreport it (a failure after timeout or\nshutdown says task cancelled: cause\nand keeps its retryable flag)" {class: existing}
+failed: "No result:\nretryable failure naming\nhow the task ended" {class: existing}
+
+cause -> term: "task running" {class: fail}
+cause -> early: "starting" {class: fail}
+term -> grace {class: call-new}
+grace -> kill: "exited or expired" {class: call-new}
+early -> kill {class: call-new}
+kill -> exit {class: call-new}
+exit -> drain {class: call-new}
+drain -> reap {class: call-new}
+reap -> verdict {class: call-new}
+verdict -> lost: "1" {class: fail}
+verdict -> unknown: "2" {class: fail}
+verdict -> result: "3" {class: call}
+verdict -> failed: "4" {class: call}
