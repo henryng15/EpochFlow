@@ -3,7 +3,7 @@
 ## Purpose
 
 Describes EpochFlow's components and their data and control flows. This page
-tracks what exists; planned parts (Phase B) are marked as such.
+tracks what exists.
 
 ## Context and terminology
 
@@ -36,8 +36,10 @@ gate that commits hold shared
 ([operations](operations.md#artifact-garbage-collection)). `--stall-limit`
 bounds attempts that make no checkpoint progress (I12). The Compose deployment
 shares the directory as a named volume
-([operations](operations.md#docker-compose)). Phase B (process isolation) is
-[in progress](#phase-b-process-isolation-in-progress).
+([operations](operations.md#docker-compose)). **Phase B (process isolation and
+enforced cancellation) is implemented** behind `--isolation=process`
+([design](#phase-b-process-isolation)); `thread` stays the default until the
+benchmark gate decides.
 
 ### Diagram walkthrough
 
@@ -95,7 +97,7 @@ separate thread in the coordinator process.
 
 Each worker runs one job at a time, on a worker thread by default or, with
 `--isolation=process`, in an `epochflow-task` process per job
-([Phase B](#phase-b-process-isolation-in-progress)). While its handler runs, a separate
+([Phase B](#phase-b-process-isolation)). While its handler runs, a separate
 `LeaseKeeper` thread renews the lease. An empty poll is followed by backoff;
 after reporting or discarding a result, the worker polls again. Failed reports
 are retried with the same generation; exhausted retries leave recovery to lease
@@ -291,7 +293,7 @@ Flows: [checkpoint and recovery](diagrams/flow-checkpoint-recovery.svg),
 point, with the limitations Phases A and B address, is
 [evolution-0-current](diagrams/evolution-0-current.svg).
 
-## Phase B: process isolation (in progress)
+## Phase B: process isolation
 
 `epochflow-worker --isolation=process` runs each job in an `epochflow-task`
 process; `thread`, the default, is unchanged
@@ -329,27 +331,34 @@ waiting for the lease to expire, and the next one resumes from the newest
 committed checkpoint. A commit the task sent before it died is still forwarded
 (not after lease loss); its blob was stored before it was sent (I10).
 
-In the diagrams, dashed borders and lines mark Phase B and were drawn before it
-was built; colour and dash conventions are in
-[diagrams/README.md](diagrams/README.md).
+![Phase B: supervisor in the worker and an isolated task process](diagrams/evolution-2-phase-b.svg)
 
-### Phase B: process isolation and enforced cancellation
+One attempt, from the proxied calls to the classification of how it ended (the
+frames carry no sequence number, and the group is killed before the socket is
+drained):
 
-A supervisor in the worker runs each job in a separate task process, proxies its
-fenced requests, and kills it when the lease is lost.
+![Cancelling and classifying an isolated task](diagrams/phase-b-cancellation.svg)
 
-![Proposed Phase B: supervisor and an isolated task process](diagrams/evolution-2-phase-b.svg)
+Sequence diagrams: [process isolation](diagrams/flow-process-isolation.svg),
+[cancellation on lease loss](diagrams/flow-cancellation.svg),
+[crash recovery](diagrams/flow-crash-recovery.svg). Decisions: ADR
+[0010](decisions/0010-process-per-task-supervisor.md),
+[0011](decisions/0011-task-ipc-and-fenced-proxy.md),
+[0012](decisions/0012-task-cancellation-and-classification.md).
 
-Flows: [process isolation](diagrams/flow-process-isolation.svg),
-[cancellation](diagrams/flow-cancellation.svg),
-[crash recovery](diagrams/flow-crash-recovery.svg).
+**Limits.** A SIGKILL of the worker kills only the task's group leader
+(`PR_SET_PDEATHSIG`), so its grandchildren survive; descendants that leave the
+group are logged, not contained. This is not a sandbox. Cost and recovery
+latency of process mode: pending the Phase B measured run
+(`docs/benchmarks/phase-b/summary.md`); method:
+[methodology](benchmarks/phase-b/methodology.md).
 
 ### End state
 
 All processes, the protocols between them, and the data stores after both
-phases. Solid parts exist; dashed parts are proposed.
+phases. The task process exists only with `--isolation=process`.
 
-![End-to-end architecture after Phases A and B; Phase B parts are proposed](diagrams/evolution-3-final.svg)
+![End-to-end architecture after Phases A and B](diagrams/evolution-3-final.svg)
 
 ## Related documents
 
@@ -367,4 +376,4 @@ phases. Solid parts exist; dashed parts are proposed.
 - [ADR 0007: content-addressed artifact store](decisions/0007-content-addressed-artifact-store.md) (Phase A, accepted and implemented)
 - [ADR 0008: generation-fenced checkpoints](decisions/0008-generation-fenced-checkpoints.md) (Phase A, accepted and implemented)
 - [ADR 0009: progress-aware bounded retries](decisions/0009-progress-aware-bounded-retries.md) (Phase A, accepted and implemented: migration `0006_stall_limit.sql`, `--stall-limit`)
-- [ADR 0010](decisions/0010-process-per-task-supervisor.md), [0011](decisions/0011-task-ipc-and-fenced-proxy.md), [0012](decisions/0012-task-cancellation-and-classification.md): Phase B, accepted, partly implemented
+- [ADR 0010](decisions/0010-process-per-task-supervisor.md), [0011](decisions/0011-task-ipc-and-fenced-proxy.md), [0012](decisions/0012-task-cancellation-and-classification.md): (Phase B, accepted and implemented: `src/worker/supervisor.*`, `src/ipc/*`, `apps/task_main.cpp`)
