@@ -270,6 +270,9 @@ The process-level fault scenarios of Phase B map to these tests. Every test in
 A SIGKILL of the worker reaches the group leader only (I18): a grandchild of a
 task whose worker dies that way survives. No shipped task forks.
 
+Results of the Phase B fault and chaos experiments (E-B6): pending the Phase B
+measured run (`docs/benchmarks/phase-b/summary.md`).
+
 Repeated runs of the Phase A faults by the benchmark harness passed 300 of 300
 ([E-A4 results](benchmarks/phase-a/e-a4/summary.md)).
 
