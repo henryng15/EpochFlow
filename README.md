@@ -138,7 +138,7 @@ the worker, coordinator, recovery and side-effect paths. Use
 | **Done** | Phase A: checkpoints, resumable execution, artifact garbage collection and the stall limit. |
 | **Done** | Uncertain external payments are held for review; an operator can record the confirmed outcome. |
 | **Done** | [Phase B](docs/architecture.md#phase-b-process-isolation): `--isolation=process` runs each job in its own process and kills it on lease loss; it can also limit a task's time and memory. |
-| **Pending** | Phase B measurements, which decide whether `process` becomes the default (today: `thread`). |
+| **Done** | [Phase B measurements](docs/benchmarks/phase-b/report.md): the default-mode gate was not met (AC-B6, a frozen worker's task is reaped only after it resumes), so `thread` stays the default and `process` is opt-in. |
 | **Deferred** | A decision trace and an AI document-processing example. |
 
 See [Phase 2](docs/phase-2.md) for the detailed plan and evidence.
