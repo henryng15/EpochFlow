@@ -38,8 +38,8 @@ bounds attempts that make no checkpoint progress (I12). The Compose deployment
 shares the directory as a named volume
 ([operations](operations.md#docker-compose)). **Phase B (process isolation and
 enforced cancellation) is implemented** behind `--isolation=process`
-([design](#phase-b-process-isolation)); `thread` stays the default until the
-benchmark gate decides.
+([design](#phase-b-process-isolation)); `thread` stays the default because the
+benchmark gate was not met ([report](benchmarks/phase-b/report.md)).
 
 ### Diagram walkthrough
 
@@ -348,10 +348,15 @@ Sequence diagrams: [process isolation](diagrams/flow-process-isolation.svg),
 
 **Limits.** A SIGKILL of the worker kills only the task's group leader
 (`PR_SET_PDEATHSIG`), so its grandchildren survive; descendants that leave the
-group are logged, not contained. This is not a sandbox. Cost and recovery
-latency of process mode: pending the Phase B measured run
-(`docs/benchmarks/phase-b/summary.md`); method:
-[methodology](benchmarks/phase-b/methodology.md).
+group are logged, not contained. This is not a sandbox. A frozen worker cannot
+enforce cancellation until it resumes.
+
+**Measured** ([report](benchmarks/phase-b/report.md),
+[methodology](benchmarks/phase-b/methodology.md)): p95 crash recovery 11 to
+13 ms against about 1 to 10 s in thread mode; 3 to 4 ms added per job;
+zero-work throughput 0.50 to 0.61 of thread mode. `thread` stays the default
+because AC-B6 was not met (reclaim-to-reaped of a frozen worker includes the
+freeze); process mode is opt-in.
 
 ### End state
 

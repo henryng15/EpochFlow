@@ -272,8 +272,11 @@ The process-level fault scenarios of Phase B map to these tests. Every test in
 A SIGKILL of the worker reaches the group leader only (I18): a grandchild of a
 task whose worker dies that way survives. No shipped task forks.
 
-Results of the Phase B fault and chaos experiments (E-B6): pending the Phase B
-measured run (`docs/benchmarks/phase-b/summary.md`).
+In the Phase B measured run all 420 fault runs of E-B6 passed, and its chaos
+matrix had 0 failed results and 0 surviving tasks. AC-B6 was not met: chaos
+reclaim-to-reaped, which includes the pause of a frozen worker, reached
+9549.1 ms against 1200 ms, so `thread` stays the default
+([report](benchmarks/phase-b/report.md)).
 
 Repeated runs of the Phase A faults by the benchmark harness passed 300 of 300
 ([E-A4 results](benchmarks/phase-a/e-a4/summary.md)).

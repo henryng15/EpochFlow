@@ -32,8 +32,12 @@ of its own. The worker is multithreaded (gRPC, lease keeper).
 ## Consequences
 
 - A crash, leak, or hang is contained in one process and reported at once.
-- Every job pays process startup (how much: pending the Phase B measured run,
-  `docs/benchmarks/phase-b/summary.md`).
+- Every job pays process startup: 3 to 4 ms per job, and zero-work throughput
+  0.50 to 0.61 of thread mode. A task crash is recovered in 11 to 13 ms at p95
+  against about 1 to 10 s.
+- The default-mode gate was not met (AC-B6: a frozen worker cannot enforce
+  cancellation until it resumes), so `thread` stays the default and `process` is
+  opt-in ([Phase B report](../benchmarks/phase-b/report.md)).
 - A second binary must be deployed from the same build.
 - The task binary links libcrypto (checkpoints are hashed in the task), which
   adds to its startup cost.

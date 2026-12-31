@@ -24,7 +24,7 @@ crash: "1. Failure" {
   t1 -> s: "either a crash (SIGSEGV / abort):\npidfd readable, no Result" {class: fail}
   t1 -> s: "or, allocation failure only:\nfailed Result frame (bad_alloc)" {class: fail}
   s -> s: "SIGKILL the group, then drain,\nreap and classify:\nwithout an open intent, both\nare a retryable failure" {class: call-new}
-  s -> c: "Worker loop: gRPC FailJob(gen 1, reason, retryable)\nat once, without waiting for the lease;\nlatency: pending the Phase B measured run\n(docs/benchmarks/phase-b/summary.md)" {class: fail}
+  s -> c: "Worker loop: gRPC FailJob(gen 1, reason, retryable)\nat once, without waiting for the lease;\nrecovery p95 11 to 13 ms (thread mode: about 1 to 10 s);\nthread stays the default: AC-B6 not met\n(docs/benchmarks/phase-b/report.md)" {class: fail}
 }
 
 unknown: "External intent open: any end except lease loss (failed Result included)" {

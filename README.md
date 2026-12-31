@@ -232,10 +232,18 @@ as having other CPU load on the host.
 
 ### Process isolation (Phase B)
 
-Cost per job, recovery latency and cancellation latency of
-`--isolation=process`: pending the Phase B measured run
-(`docs/benchmarks/phase-b/summary.md`). See the
-[methodology](docs/benchmarks/phase-b/methodology.md).
+`thread` stays the default: the pre-registered gate was not met, because
+reclaim-to-reaped of a frozen worker includes the freeze (AC-B6, up to 9549.1 ms
+against 1200 ms). `--isolation=process` is opt-in.
+
+- **Recovery:** p95 after a task crash was 11 to 13 ms, against about 1 s
+  (1 s lease) and 10 s (10 s lease) in thread mode
+  ([E-B1](docs/benchmarks/phase-b/e-b1/summary.md)).
+- **Cost:** 3 to 4 ms added per job. With zero work, throughput was 0.50 to
+  0.61 of thread mode; with 100 ms of work, 0.96 to 0.99.
+- Criteria, negative results and incidents are in the
+  [Phase B report](docs/benchmarks/phase-b/report.md)
+  ([methodology](docs/benchmarks/phase-b/methodology.md)).
 
 ## Quick start
 
@@ -290,6 +298,8 @@ runbook, and the benchmark.
 - [Stage 0 capacity](docs/benchmarks/stage-0/summary.md): dispatch capacity and bottleneck
 - [Phase A results](docs/benchmarks/phase-a/summary.md): acceptance criteria, faults, capacity
 - [Phase A report](docs/benchmarks/phase-a/report.md): hypotheses, negative results, run events
+- [Phase B results](docs/benchmarks/phase-b/summary.md): acceptance criteria, default-mode gate
+- [Phase B report](docs/benchmarks/phase-b/report.md): hypotheses, negative results, run events
 - [Decisions](docs/decisions/): ADRs
 - [Diagrams](docs/diagrams/README.md): D2 sources and how to re-render them
 

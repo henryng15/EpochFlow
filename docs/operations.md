@@ -57,8 +57,11 @@ sandbox. Deploy `epochflow-worker` and `epochflow-task` from the same build, in
 the same directory (or set `--task-binary`); the image ships both. No migration
 and no coordinator change are needed, and both kinds of worker can run side by
 side. Upgrade: install both binaries, then restart the worker. Roll back with
-`--isolation=thread`. What process mode costs per job: pending the Phase B
-measured run (`docs/benchmarks/phase-b/summary.md`).
+`--isolation=thread`. Measured, process mode adds 3 to 4 ms per job (zero-work
+throughput 0.50 to 0.61 of thread mode) and recovers a task crash in 11 to 13 ms
+at p95 against about 1 to 10 s. `thread` stays the default: the benchmark gate
+was not met, because a frozen worker's task is reaped only after it resumes
+(AC-B6); see the [Phase B report](benchmarks/phase-b/report.md).
 
 A first `SIGINT` or `SIGTERM` lets the running job finish. A second cancels its
 task (`SIGTERM`, then `SIGKILL` after the grace): the attempt is reported as a
