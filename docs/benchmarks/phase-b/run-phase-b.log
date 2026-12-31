@@ -1,0 +1,3298 @@
+=== start 2026-12-29T23:47:46-05:00 commit 122da3c
+=== e-b6 2026-12-29T23:47:46-05:00
+e-b6: 420 runs to go
+[1/420] e-b6 reserve_reached process rep=16 9.7s ok
+[2/420] e-b6 task_abort process rep=6 4.3s ok
+[3/420] e-b6 garbage_frame process rep=13 1.8s ok
+[4/420] e-b6 crash_mid_put process rep=8 9.2s ok
+[5/420] e-b6 garbage_frame process rep=19 2.1s ok
+[6/420] e-b6 frozen_worker process rep=14 3.1s ok
+[7/420] e-b6 ignore_sigterm_grandchildren process rep=6 3.4s ok
+[8/420] e-b6 coordinator_kill process rep=3 8.0s ok
+[9/420] e-b6 crash_after_charge process rep=10 3.8s ok
+[10/420] e-b6 disk_full process rep=2 8.6s ok
+[11/420] e-b6 coordinator_kill process rep=6 8.0s ok
+[12/420] e-b6 task_segv process rep=19 4.1s ok
+[13/420] e-b6 frozen_worker process rep=6 3.1s ok
+waiting for a quiet host (2.3 cores busy elsewhere)
+[14/420] e-b6 frozen_worker process rep=12 3.1s ok
+[15/420] e-b6 task_segv process rep=12 4.5s ok
+[16/420] e-b6 crash_mid_put process rep=19 9.3s ok
+[17/420] e-b6 task_segv process rep=4 4.3s ok
+[18/420] e-b6 oversize_frame process rep=13 1.8s ok
+waiting for a quiet host (1.2 cores busy elsewhere)
+[19/420] e-b6 disk_full process rep=12 9.0s ok
+[20/420] e-b6 worker_sigkill process rep=9 3.9s ok
+[21/420] e-b6 disk_full process rep=11 8.8s ok
+[22/420] e-b6 worker_sigkill process rep=5 4.0s ok
+[23/420] e-b6 crash_before_commit process rep=13 9.3s ok
+[24/420] e-b6 checkpoint_over_charge process rep=11 4.4s ok
+[25/420] e-b6 crash_before_commit process rep=15 9.3s ok
+[26/420] e-b6 task_kill process rep=4 4.0s ok
+[27/420] e-b6 binary_replaced process rep=18 2.1s ok
+[28/420] e-b6 reserve_reached process rep=1 8.9s ok
+[29/420] e-b6 garbage_frame process rep=6 1.9s ok
+[30/420] e-b6 stale_commit process rep=5 10.4s ok
+[31/420] e-b6 task_segv process rep=20 4.3s ok
+[32/420] e-b6 lease_lost_long process rep=16 3.6s ok
+[33/420] e-b6 crash_after_charge process rep=1 4.0s ok
+waiting for a quiet host (1.6 cores busy elsewhere)
+[34/420] e-b6 lease_lost_long process rep=1 3.5s ok
+[35/420] e-b6 crash_after_commit process rep=17 8.9s ok
+[36/420] e-b6 coordinator_kill process rep=11 7.6s ok
+[37/420] e-b6 crash_after_effect process rep=8 1.8s ok
+[38/420] e-b6 crash_mid_put process rep=20 9.4s ok
+[39/420] e-b6 oversize_frame process rep=8 2.0s ok
+[40/420] e-b6 lease_lost_long process rep=15 3.6s ok
+[41/420] e-b6 reserve_reached process rep=15 5.1s ok
+[42/420] e-b6 coordinator_kill process rep=9 7.6s ok
+[43/420] e-b6 lease_lost_short process rep=3 3.3s ok
+[44/420] e-b6 task_segv process rep=1 4.6s ok
+[45/420] e-b6 crash_after_effect process rep=4 2.0s ok
+[46/420] e-b6 crash_after_charge process rep=14 3.9s ok
+[47/420] e-b6 worker_sigkill process rep=4 4.0s ok
+[48/420] e-b6 crash_before_commit process rep=6 9.6s ok
+[49/420] e-b6 crash_after_charge process rep=2 3.9s ok
+[50/420] e-b6 ignore_sigterm_grandchildren process rep=14 3.5s ok
+[51/420] e-b6 frozen_worker process rep=3 3.1s ok
+[52/420] e-b6 garbage_frame process rep=18 1.9s ok
+[53/420] e-b6 checkpoint_over_charge process rep=3 4.5s ok
+waiting for a quiet host (1.0 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+[54/420] e-b6 crash_after_commit process rep=7 8.9s ok
+waiting for a quiet host (1.0 cores busy elsewhere)
+[55/420] e-b6 ignore_sigterm_grandchildren process rep=11 3.7s ok
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+[56/420] e-b6 crash_mid_put process rep=12 5.7s ok
+[57/420] e-b6 task_abort process rep=20 4.4s ok
+[58/420] e-b6 crash_after_charge process rep=5 4.0s ok
+[59/420] e-b6 ignore_sigterm_grandchildren process rep=19 3.4s ok
+[60/420] e-b6 binary_replaced process rep=8 2.2s ok
+[61/420] e-b6 lease_lost_short process rep=14 3.4s ok
+[62/420] e-b6 crash_after_effect process rep=12 2.0s ok
+[63/420] e-b6 task_abort process rep=11 3.9s ok
+[64/420] e-b6 frozen_worker process rep=19 3.2s ok
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+[65/420] e-b6 oversize_frame process rep=12 2.0s ok
+[66/420] e-b6 crash_mid_put process rep=13 5.6s ok
+[67/420] e-b6 crash_after_commit process rep=8 5.1s ok
+[68/420] e-b6 frozen_worker process rep=1 3.1s ok
+[69/420] e-b6 checkpoint_over_charge process rep=4 4.5s ok
+[70/420] e-b6 crash_after_charge process rep=6 3.9s ok
+[71/420] e-b6 stale_commit process rep=17 6.6s ok
+waiting for a quiet host (3.6 cores busy elsewhere)
+[72/420] e-b6 ignore_sigterm_grandchildren process rep=2 3.6s ok
+[73/420] e-b6 ignore_sigterm_grandchildren process rep=18 3.6s ok
+waiting for a quiet host (1.0 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+[74/420] e-b6 worker_sigkill process rep=1 4.2s ok
+waiting for a quiet host (2.3 cores busy elsewhere)
+[75/420] e-b6 reserve_reached process rep=6 5.2s ok
+waiting for a quiet host (1.2 cores busy elsewhere)
+[76/420] e-b6 task_abort process rep=19 3.6s ok
+waiting for a quiet host (1.9 cores busy elsewhere)
+[77/420] e-b6 lease_lost_long process rep=19 3.5s ok
+[78/420] e-b6 frozen_worker process rep=4 3.2s ok
+[79/420] e-b6 lease_lost_short process rep=2 3.2s ok
+[80/420] e-b6 disk_full process rep=1 5.2s ok
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+[81/420] e-b6 checkpoint_over_charge process rep=16 4.5s ok
+waiting for a quiet host (1.0 cores busy elsewhere)
+[82/420] e-b6 garbage_frame process rep=20 1.9s ok
+[83/420] e-b6 lease_lost_short process rep=11 3.4s ok
+[84/420] e-b6 stale_commit process rep=4 9.8s ok
+[85/420] e-b6 crash_before_commit process rep=11 5.5s ok
+[86/420] e-b6 lease_lost_short process rep=19 3.3s ok
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+[87/420] e-b6 crash_after_effect process rep=14 2.0s ok
+waiting for a quiet host (2.1 cores busy elsewhere)
+[88/420] e-b6 lease_lost_long process rep=4 3.6s ok
+waiting for a quiet host (2.3 cores busy elsewhere)
+[89/420] e-b6 reserve_reached process rep=19 5.1s ok
+waiting for a quiet host (1.6 cores busy elsewhere)
+[90/420] e-b6 lease_lost_short process rep=17 3.4s ok
+waiting for a quiet host (2.0 cores busy elsewhere)
+[91/420] e-b6 coordinator_kill process rep=16 7.7s ok
+[92/420] e-b6 worker_sigkill process rep=12 4.3s ok
+[93/420] e-b6 checkpoint_over_charge process rep=7 4.4s ok
+[94/420] e-b6 crash_before_commit process rep=10 9.2s ok
+[95/420] e-b6 ignore_sigterm_grandchildren process rep=4 3.4s ok
+[96/420] e-b6 crash_mid_put process rep=5 5.6s ok
+[97/420] e-b6 lease_lost_long process rep=5 3.6s ok
+[98/420] e-b6 binary_replaced process rep=2 2.2s ok
+[99/420] e-b6 binary_replaced process rep=1 2.2s ok
+[100/420] e-b6 coordinator_kill process rep=15 8.1s ok
+[101/420] e-b6 stale_commit process rep=6 6.2s ok
+[102/420] e-b6 reserve_reached process rep=3 8.9s ok
+[103/420] e-b6 crash_after_effect process rep=11 1.9s ok
+[104/420] e-b6 crash_after_effect process rep=15 1.8s ok
+[105/420] e-b6 reserve_reached process rep=2 5.3s ok
+[106/420] e-b6 crash_after_effect process rep=3 1.9s ok
+[107/420] e-b6 crash_after_charge process rep=12 3.8s ok
+[108/420] e-b6 lease_lost_short process rep=13 3.3s ok
+[109/420] e-b6 crash_after_effect process rep=18 2.0s ok
+[110/420] e-b6 task_segv process rep=11 3.8s ok
+[111/420] e-b6 coordinator_kill process rep=18 8.2s ok
+waiting for a quiet host (1.5 cores busy elsewhere)
+[112/420] e-b6 crash_mid_put process rep=15 5.7s ok
+[113/420] e-b6 checkpoint_over_charge process rep=15 4.6s ok
+[114/420] e-b6 lease_lost_long process rep=8 3.6s ok
+waiting for a quiet host (1.7 cores busy elsewhere)
+[115/420] e-b6 task_abort process rep=8 4.0s ok
+[116/420] e-b6 disk_full process rep=16 5.1s ok
+[117/420] e-b6 garbage_frame process rep=14 2.1s ok
+[118/420] e-b6 crash_after_commit process rep=14 8.8s ok
+[119/420] e-b6 crash_before_commit process rep=2 5.6s ok
+[120/420] e-b6 oversize_frame process rep=15 1.9s ok
+[121/420] e-b6 coordinator_kill process rep=1 8.0s ok
+[122/420] e-b6 lease_lost_short process rep=10 3.4s ok
+[123/420] e-b6 garbage_frame process rep=10 2.0s ok
+[124/420] e-b6 stale_commit process rep=14 6.2s ok
+[125/420] e-b6 disk_full process rep=5 5.0s ok
+[126/420] e-b6 lease_lost_short process rep=15 3.3s ok
+[127/420] e-b6 frozen_worker process rep=9 3.1s ok
+[128/420] e-b6 lease_lost_short process rep=1 3.3s ok
+[129/420] e-b6 task_segv process rep=2 4.3s ok
+[130/420] e-b6 task_kill process rep=11 3.7s ok
+[131/420] e-b6 crash_mid_put process rep=9 9.3s ok
+[132/420] e-b6 binary_replaced process rep=14 2.2s ok
+[133/420] e-b6 disk_full process rep=20 5.2s ok
+[134/420] e-b6 ignore_sigterm_grandchildren process rep=13 3.5s ok
+[135/420] e-b6 reserve_reached process rep=10 5.1s ok
+[136/420] e-b6 task_segv process rep=5 4.1s ok
+[137/420] e-b6 binary_replaced process rep=20 2.2s ok
+[138/420] e-b6 garbage_frame process rep=8 2.0s ok
+[139/420] e-b6 binary_replaced process rep=9 2.5s ok
+[140/420] e-b6 crash_after_commit process rep=20 5.1s ok
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+[141/420] e-b6 task_segv process rep=15 3.7s ok
+[142/420] e-b6 stale_commit process rep=2 6.3s ok
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+[143/420] e-b6 stale_commit process rep=9 6.3s ok
+[144/420] e-b6 oversize_frame process rep=3 1.9s ok
+waiting for a quiet host (1.4 cores busy elsewhere)
+[145/420] e-b6 reserve_reached process rep=14 5.1s ok
+[146/420] e-b6 crash_after_effect process rep=13 2.0s ok
+[147/420] e-b6 crash_before_commit process rep=7 5.7s ok
+[148/420] e-b6 checkpoint_over_charge process rep=1 4.4s ok
+[149/420] e-b6 coordinator_kill process rep=20 8.1s ok
+[150/420] e-b6 reserve_reached process rep=18 8.9s ok
+[151/420] e-b6 checkpoint_over_charge process rep=2 4.4s ok
+waiting for a quiet host (1.4 cores busy elsewhere)
+[152/420] e-b6 oversize_frame process rep=5 1.9s ok
+[153/420] e-b6 crash_after_charge process rep=20 4.1s ok
+[154/420] e-b6 task_segv process rep=7 4.2s ok
+[155/420] e-b6 frozen_worker process rep=7 3.1s ok
+[156/420] e-b6 task_abort process rep=10 4.1s ok
+[157/420] e-b6 lease_lost_long process rep=12 3.6s ok
+[158/420] e-b6 garbage_frame process rep=4 1.8s ok
+[159/420] e-b6 lease_lost_short process rep=7 3.4s ok
+waiting for a quiet host (1.2 cores busy elsewhere)
+[160/420] e-b6 binary_replaced process rep=12 2.2s ok
+[161/420] e-b6 task_segv process rep=6 4.2s ok
+waiting for a quiet host (1.5 cores busy elsewhere)
+[162/420] e-b6 disk_full process rep=17 5.1s ok
+[163/420] e-b6 reserve_reached process rep=20 5.0s ok
+[164/420] e-b6 crash_after_charge process rep=17 3.9s ok
+[165/420] e-b6 crash_before_commit process rep=18 5.6s ok
+[166/420] e-b6 garbage_frame process rep=7 1.9s ok
+[167/420] e-b6 lease_lost_short process rep=20 3.4s ok
+[168/420] e-b6 binary_replaced process rep=7 2.2s ok
+[169/420] e-b6 crash_mid_put process rep=14 5.5s ok
+[170/420] e-b6 reserve_reached process rep=8 5.3s ok
+waiting for a quiet host (1.6 cores busy elsewhere)
+[171/420] e-b6 disk_full process rep=10 5.0s ok
+[172/420] e-b6 stale_commit process rep=16 6.5s ok
+[173/420] e-b6 reserve_reached process rep=13 5.1s ok
+[174/420] e-b6 crash_after_commit process rep=18 5.0s ok
+[175/420] e-b6 crash_before_commit process rep=19 5.6s ok
+[176/420] e-b6 task_segv process rep=14 4.2s ok
+waiting for a quiet host (1.2 cores busy elsewhere)
+[177/420] e-b6 stale_commit process rep=15 6.3s ok
+[178/420] e-b6 lease_lost_short process rep=5 3.3s ok
+[179/420] e-b6 worker_sigkill process rep=7 4.4s ok
+[180/420] e-b6 checkpoint_over_charge process rep=13 4.4s ok
+[181/420] e-b6 disk_full process rep=6 5.0s ok
+[182/420] e-b6 garbage_frame process rep=17 1.8s ok
+[183/420] e-b6 task_kill process rep=20 3.7s ok
+[184/420] e-b6 task_kill process rep=19 4.0s ok
+[185/420] e-b6 crash_after_effect process rep=19 1.9s ok
+[186/420] e-b6 task_kill process rep=13 3.8s ok
+[187/420] e-b6 task_abort process rep=15 4.0s ok
+waiting for a quiet host (1.2 cores busy elsewhere)
+[188/420] e-b6 binary_replaced process rep=16 2.1s ok
+[189/420] e-b6 crash_after_effect process rep=17 1.9s ok
+[190/420] e-b6 ignore_sigterm_grandchildren process rep=9 3.6s ok
+[191/420] e-b6 disk_full process rep=4 5.2s ok
+waiting for a quiet host (1.2 cores busy elsewhere)
+[192/420] e-b6 garbage_frame process rep=3 2.0s ok
+[193/420] e-b6 disk_full process rep=19 5.0s ok
+waiting for a quiet host (1.9 cores busy elsewhere)
+[194/420] e-b6 crash_before_commit process rep=14 5.7s ok
+[195/420] e-b6 binary_replaced process rep=10 2.3s ok
+[196/420] e-b6 lease_lost_short process rep=8 3.4s ok
+[197/420] e-b6 lease_lost_long process rep=13 3.6s ok
+[198/420] e-b6 binary_replaced process rep=19 2.2s ok
+[199/420] e-b6 crash_after_commit process rep=6 5.2s ok
+[200/420] e-b6 lease_lost_long process rep=7 3.6s ok
+[201/420] e-b6 frozen_worker process rep=15 3.1s ok
+[202/420] e-b6 garbage_frame process rep=1 1.9s ok
+[203/420] e-b6 worker_sigkill process rep=16 4.1s ok
+[204/420] e-b6 frozen_worker process rep=13 3.2s ok
+[205/420] e-b6 crash_before_commit process rep=20 5.6s ok
+[206/420] e-b6 coordinator_kill process rep=5 8.0s ok
+[207/420] e-b6 lease_lost_long process rep=2 3.6s ok
+[208/420] e-b6 stale_commit process rep=1 6.1s ok
+[209/420] e-b6 frozen_worker process rep=20 3.1s ok
+[210/420] e-b6 worker_sigkill process rep=10 3.6s ok
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+[211/420] e-b6 lease_lost_long process rep=14 3.8s ok
+[212/420] e-b6 frozen_worker process rep=10 3.1s ok
+waiting for a quiet host (1.2 cores busy elsewhere)
+[213/420] e-b6 stale_commit process rep=19 6.2s ok
+[214/420] e-b6 worker_sigkill process rep=15 4.3s ok
+[215/420] e-b6 task_abort process rep=2 4.3s ok
+[216/420] e-b6 ignore_sigterm_grandchildren process rep=5 3.4s ok
+[217/420] e-b6 task_kill process rep=10 4.1s ok
+[218/420] e-b6 task_segv process rep=18 3.9s ok
+[219/420] e-b6 worker_sigkill process rep=2 4.2s ok
+[220/420] e-b6 stale_commit process rep=3 6.2s ok
+[221/420] e-b6 task_abort process rep=18 4.2s ok
+[222/420] e-b6 task_kill process rep=6 4.4s ok
+[223/420] e-b6 coordinator_kill process rep=10 8.3s ok
+[224/420] e-b6 checkpoint_over_charge process rep=20 4.5s ok
+[225/420] e-b6 reserve_reached process rep=9 5.1s ok
+[226/420] e-b6 task_abort process rep=14 4.0s ok
+[227/420] e-b6 crash_mid_put process rep=10 5.6s ok
+[228/420] e-b6 crash_before_commit process rep=9 5.7s ok
+[229/420] e-b6 crash_after_effect process rep=5 1.9s ok
+[230/420] e-b6 task_segv process rep=8 4.2s ok
+[231/420] e-b6 crash_after_commit process rep=19 5.0s ok
+[232/420] e-b6 binary_replaced process rep=5 2.2s ok
+[233/420] e-b6 coordinator_kill process rep=4 7.6s ok
+[234/420] e-b6 binary_replaced process rep=6 2.1s ok
+[235/420] e-b6 crash_after_commit process rep=16 5.0s ok
+[236/420] e-b6 crash_after_charge process rep=19 3.9s ok
+[237/420] e-b6 crash_after_effect process rep=20 2.0s ok
+[238/420] e-b6 stale_commit process rep=20 6.7s ok
+[239/420] e-b6 task_segv process rep=10 4.2s ok
+[240/420] e-b6 frozen_worker process rep=2 3.2s ok
+waiting for a quiet host (1.3 cores busy elsewhere)
+[241/420] e-b6 crash_mid_put process rep=2 5.7s ok
+[242/420] e-b6 crash_after_charge process rep=3 3.9s ok
+waiting for a quiet host (2.3 cores busy elsewhere)
+[243/420] e-b6 lease_lost_long process rep=20 3.6s ok
+[244/420] e-b6 crash_after_commit process rep=13 5.0s ok
+[245/420] e-b6 crash_after_effect process rep=16 2.5s ok
+[246/420] e-b6 crash_before_commit process rep=3 5.7s ok
+[247/420] e-b6 lease_lost_long process rep=6 3.6s ok
+[248/420] e-b6 crash_after_effect process rep=10 1.9s ok
+[249/420] e-b6 lease_lost_long process rep=9 3.6s ok
+[250/420] e-b6 task_abort process rep=4 4.4s ok
+[251/420] e-b6 oversize_frame process rep=4 2.0s ok
+[252/420] e-b6 frozen_worker process rep=16 3.2s ok
+[253/420] e-b6 crash_after_effect process rep=6 2.0s ok
+[254/420] e-b6 task_abort process rep=1 3.8s ok
+[255/420] e-b6 disk_full process rep=8 5.2s ok
+[256/420] e-b6 task_segv process rep=16 4.3s ok
+[257/420] e-b6 checkpoint_over_charge process rep=5 4.5s ok
+[258/420] e-b6 crash_after_commit process rep=5 5.7s ok
+[259/420] e-b6 crash_after_charge process rep=15 3.9s ok
+[260/420] e-b6 task_abort process rep=17 3.7s ok
+[261/420] e-b6 checkpoint_over_charge process rep=8 4.4s ok
+[262/420] e-b6 frozen_worker process rep=8 3.0s ok
+[263/420] e-b6 lease_lost_short process rep=4 3.3s ok
+[264/420] e-b6 task_kill process rep=8 4.0s ok
+[265/420] e-b6 garbage_frame process rep=12 1.9s ok
+[266/420] e-b6 task_kill process rep=9 3.7s ok
+[267/420] e-b6 task_abort process rep=3 3.7s ok
+[268/420] e-b6 task_segv process rep=17 3.8s ok
+[269/420] e-b6 task_kill process rep=17 4.0s ok
+[270/420] e-b6 binary_replaced process rep=15 2.3s ok
+[271/420] e-b6 task_abort process rep=7 4.0s ok
+[272/420] e-b6 crash_after_charge process rep=13 3.9s ok
+[273/420] e-b6 crash_after_charge process rep=11 4.0s ok
+[274/420] e-b6 binary_replaced process rep=17 2.4s ok
+[275/420] e-b6 checkpoint_over_charge process rep=17 4.4s ok
+[276/420] e-b6 garbage_frame process rep=15 1.8s ok
+[277/420] e-b6 lease_lost_long process rep=10 3.5s ok
+[278/420] e-b6 crash_after_commit process rep=10 5.1s ok
+[279/420] e-b6 crash_mid_put process rep=16 5.7s ok
+[280/420] e-b6 task_kill process rep=1 4.2s ok
+[281/420] e-b6 lease_lost_long process rep=18 3.6s ok
+[282/420] e-b6 disk_full process rep=18 5.1s ok
+[283/420] e-b6 ignore_sigterm_grandchildren process rep=3 3.4s ok
+[284/420] e-b6 oversize_frame process rep=9 1.9s ok
+[285/420] e-b6 coordinator_kill process rep=12 8.5s ok
+[286/420] e-b6 reserve_reached process rep=5 5.0s ok
+[287/420] e-b6 crash_after_commit process rep=11 5.0s ok
+[288/420] e-b6 checkpoint_over_charge process rep=18 4.4s ok
+[289/420] e-b6 ignore_sigterm_grandchildren process rep=7 3.5s ok
+[290/420] e-b6 oversize_frame process rep=7 2.2s ok
+[291/420] e-b6 task_segv process rep=9 4.3s ok
+[292/420] e-b6 coordinator_kill process rep=19 7.9s ok
+[293/420] e-b6 worker_sigkill process rep=6 3.5s ok
+[294/420] e-b6 crash_before_commit process rep=8 5.5s ok
+[295/420] e-b6 crash_mid_put process rep=6 5.7s ok
+[296/420] e-b6 crash_after_effect process rep=7 1.8s ok
+[297/420] e-b6 crash_mid_put process rep=3 5.6s ok
+[298/420] e-b6 ignore_sigterm_grandchildren process rep=17 3.4s ok
+[299/420] e-b6 task_kill process rep=3 4.3s ok
+[300/420] e-b6 crash_after_commit process rep=9 5.1s ok
+[301/420] e-b6 frozen_worker process rep=18 3.1s ok
+[302/420] e-b6 checkpoint_over_charge process rep=6 4.5s ok
+[303/420] e-b6 ignore_sigterm_grandchildren process rep=1 3.6s ok
+[304/420] e-b6 crash_before_commit process rep=16 5.7s ok
+[305/420] e-b6 stale_commit process rep=18 6.1s ok
+[306/420] e-b6 crash_mid_put process rep=4 5.6s ok
+[307/420] e-b6 coordinator_kill process rep=8 7.7s ok
+[308/420] e-b6 checkpoint_over_charge process rep=9 4.5s ok
+[309/420] e-b6 disk_full process rep=15 5.1s ok
+[310/420] e-b6 crash_mid_put process rep=17 5.7s ok
+[311/420] e-b6 worker_sigkill process rep=3 4.5s ok
+[312/420] e-b6 task_kill process rep=7 4.2s ok
+[313/420] e-b6 worker_sigkill process rep=17 3.9s ok
+[314/420] e-b6 oversize_frame process rep=18 1.9s ok
+[315/420] e-b6 crash_after_charge process rep=7 3.9s ok
+[316/420] e-b6 crash_after_charge process rep=8 4.0s ok
+[317/420] e-b6 disk_full process rep=7 5.0s ok
+[318/420] e-b6 crash_before_commit process rep=17 5.7s ok
+[319/420] e-b6 crash_after_commit process rep=4 5.1s ok
+[320/420] e-b6 crash_after_commit process rep=15 5.1s ok
+[321/420] e-b6 lease_lost_short process rep=18 3.4s ok
+[322/420] e-b6 task_segv process rep=3 4.4s ok
+[323/420] e-b6 oversize_frame process rep=1 1.8s ok
+[324/420] e-b6 stale_commit process rep=8 6.3s ok
+[325/420] e-b6 oversize_frame process rep=11 1.8s ok
+[326/420] e-b6 ignore_sigterm_grandchildren process rep=10 3.4s ok
+[327/420] e-b6 reserve_reached process rep=11 5.1s ok
+[328/420] e-b6 crash_mid_put process rep=7 5.5s ok
+[329/420] e-b6 crash_after_charge process rep=4 3.8s ok
+[330/420] e-b6 task_abort process rep=16 4.2s ok
+[331/420] e-b6 crash_mid_put process rep=1 5.6s ok
+[332/420] e-b6 checkpoint_over_charge process rep=14 4.4s ok
+[333/420] e-b6 task_abort process rep=5 4.3s ok
+[334/420] e-b6 ignore_sigterm_grandchildren process rep=12 3.4s ok
+[335/420] e-b6 crash_before_commit process rep=1 5.6s ok
+[336/420] e-b6 ignore_sigterm_grandchildren process rep=8 3.4s ok
+[337/420] e-b6 crash_after_charge process rep=9 3.8s ok
+[338/420] e-b6 coordinator_kill process rep=13 8.0s ok
+[339/420] e-b6 coordinator_kill process rep=7 8.1s ok
+[340/420] e-b6 frozen_worker process rep=5 3.1s ok
+[341/420] e-b6 oversize_frame process rep=6 1.9s ok
+[342/420] e-b6 task_kill process rep=18 4.4s ok
+[343/420] e-b6 crash_after_commit process rep=2 5.1s ok
+[344/420] e-b6 coordinator_kill process rep=2 8.1s ok
+[345/420] e-b6 oversize_frame process rep=19 1.8s ok
+[346/420] e-b6 oversize_frame process rep=16 1.9s ok
+[347/420] e-b6 crash_after_commit process rep=1 5.0s ok
+[348/420] e-b6 lease_lost_short process rep=6 3.3s ok
+[349/420] e-b6 lease_lost_short process rep=16 3.4s ok
+[350/420] e-b6 crash_after_charge process rep=18 3.8s ok
+[351/420] e-b6 reserve_reached process rep=4 5.0s ok
+[352/420] e-b6 oversize_frame process rep=20 1.8s ok
+[353/420] e-b6 checkpoint_over_charge process rep=19 4.4s ok
+[354/420] e-b6 oversize_frame process rep=17 2.0s ok
+[355/420] e-b6 lease_lost_long process rep=11 3.6s ok
+[356/420] e-b6 crash_after_effect process rep=2 1.9s ok
+[357/420] e-b6 lease_lost_short process rep=12 3.4s ok
+[358/420] e-b6 disk_full process rep=3 5.1s ok
+[359/420] e-b6 crash_after_charge process rep=16 3.9s ok
+[360/420] e-b6 task_abort process rep=12 4.1s ok
+[361/420] e-b6 disk_full process rep=9 5.0s ok
+[362/420] e-b6 crash_before_commit process rep=5 5.6s ok
+[363/420] e-b6 coordinator_kill process rep=14 8.1s ok
+[364/420] e-b6 stale_commit process rep=7 6.1s ok
+[365/420] e-b6 lease_lost_short process rep=9 3.4s ok
+[366/420] e-b6 garbage_frame process rep=16 2.0s ok
+[367/420] e-b6 worker_sigkill process rep=13 4.2s ok
+[368/420] e-b6 reserve_reached process rep=7 5.1s ok
+[369/420] e-b6 worker_sigkill process rep=19 4.3s ok
+[370/420] e-b6 lease_lost_long process rep=17 3.6s ok
+[371/420] e-b6 worker_sigkill process rep=20 4.4s ok
+[372/420] e-b6 crash_before_commit process rep=4 5.6s ok
+[373/420] e-b6 binary_replaced process rep=13 2.2s ok
+[374/420] e-b6 garbage_frame process rep=5 2.0s ok
+[375/420] e-b6 worker_sigkill process rep=14 4.5s ok
+[376/420] e-b6 crash_mid_put process rep=11 5.7s ok
+[377/420] e-b6 binary_replaced process rep=3 2.2s ok
+[378/420] e-b6 checkpoint_over_charge process rep=12 4.4s ok
+[379/420] e-b6 coordinator_kill process rep=17 8.4s ok
+[380/420] e-b6 worker_sigkill process rep=11 4.3s ok
+[381/420] e-b6 reserve_reached process rep=12 5.1s ok
+[382/420] e-b6 ignore_sigterm_grandchildren process rep=16 3.5s ok
+[383/420] e-b6 task_kill process rep=5 4.0s ok
+[384/420] e-b6 crash_mid_put process rep=18 5.6s ok
+[385/420] e-b6 disk_full process rep=13 5.0s ok
+[386/420] e-b6 task_kill process rep=14 3.7s ok
+[387/420] e-b6 task_kill process rep=12 4.1s ok
+[388/420] e-b6 task_kill process rep=16 3.8s ok
+[389/420] e-b6 lease_lost_long process rep=3 3.6s ok
+[390/420] e-b6 task_abort process rep=13 4.5s ok
+[391/420] e-b6 crash_after_commit process rep=3 5.2s ok
+[392/420] e-b6 worker_sigkill process rep=18 4.3s ok
+[393/420] e-b6 checkpoint_over_charge process rep=10 4.4s ok
+[394/420] e-b6 frozen_worker process rep=17 3.1s ok
+[395/420] e-b6 garbage_frame process rep=9 1.8s ok
+[396/420] e-b6 reserve_reached process rep=17 5.1s ok
+[397/420] e-b6 task_kill process rep=2 3.8s ok
+[398/420] e-b6 stale_commit process rep=13 6.3s ok
+[399/420] e-b6 stale_commit process rep=11 6.2s ok
+[400/420] e-b6 crash_after_commit process rep=12 5.1s ok
+[401/420] e-b6 garbage_frame process rep=2 1.9s ok
+[402/420] e-b6 ignore_sigterm_grandchildren process rep=20 3.5s ok
+[403/420] e-b6 task_kill process rep=15 4.2s ok
+[404/420] e-b6 oversize_frame process rep=10 1.9s ok
+[405/420] e-b6 task_abort process rep=9 4.1s ok
+[406/420] e-b6 worker_sigkill process rep=8 3.8s ok
+[407/420] e-b6 binary_replaced process rep=4 2.2s ok
+[408/420] e-b6 ignore_sigterm_grandchildren process rep=15 3.4s ok
+[409/420] e-b6 disk_full process rep=14 5.0s ok
+[410/420] e-b6 oversize_frame process rep=2 1.8s ok
+[411/420] e-b6 garbage_frame process rep=11 1.9s ok
+[412/420] e-b6 stale_commit process rep=10 6.1s ok
+[413/420] e-b6 oversize_frame process rep=14 2.0s ok
+[414/420] e-b6 crash_after_effect process rep=1 2.1s ok
+[415/420] e-b6 frozen_worker process rep=11 3.1s ok
+[416/420] e-b6 task_segv process rep=13 4.0s ok
+[417/420] e-b6 stale_commit process rep=12 6.5s ok
+[418/420] e-b6 binary_replaced process rep=11 2.1s ok
+[419/420] e-b6 crash_before_commit process rep=12 5.6s ok
+[420/420] e-b6 crash_after_effect process rep=9 1.8s ok
+wrote docs/benchmarks/phase-b/summary.md
+=== e-b6-chaos 2026-12-30T00:47:05-05:00
+e-b6-chaos: 412 runs to go
+[1/412] e-b6-chaos workers=1,jobs=200,mode=epochflow process rep=15 44.9s ok
+[2/412] e-b6-chaos workers=1,jobs=200,mode=epochflow thread rep=15 47.6s ok
+[3/412] e-b6-chaos workers=6,jobs=1000,mode=naive thread rep=10 16.1s ok
+[4/412] e-b6-chaos workers=6,jobs=1000,mode=naive process rep=10 16.7s ok
+[5/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow process rep=4 39.4s ok
+[6/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow thread rep=4 41.0s ok
+[7/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow thread rep=2 20.1s ok
+[8/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow process rep=2 20.5s ok
+[9/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow thread rep=1 36.9s ok
+[10/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow process rep=1 36.9s ok
+[11/412] e-b6-chaos workers=6,jobs=200,mode=epochflow thread rep=20 6.2s ok
+[12/412] e-b6-chaos workers=6,jobs=200,mode=epochflow process rep=20 6.9s ok
+[13/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow thread rep=8 38.7s ok
+[14/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow process rep=8 36.7s ok
+[15/412] e-b6-chaos workers=6,jobs=1000,mode=naive process rep=2 20.2s ok
+[16/412] e-b6-chaos workers=6,jobs=1000,mode=naive thread rep=2 20.0s ok
+[17/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow thread rep=1 17.0s ok
+[18/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow process rep=1 18.3s ok
+[19/412] e-b6-chaos workers=3,jobs=1000,mode=naive process rep=12 34.4s ok
+[20/412] e-b6-chaos workers=3,jobs=1000,mode=naive thread rep=12 39.3s ok
+[21/412] e-b6-chaos workers=6,jobs=200,mode=naive thread rep=20 6.2s ok
+[22/412] e-b6-chaos workers=6,jobs=200,mode=naive process rep=20 6.9s ok
+[23/412] e-b6-chaos workers=1,jobs=200,mode=naive thread rep=13 39.8s ok
+[24/412] e-b6-chaos workers=1,jobs=200,mode=naive process rep=13 33.3s ok
+[25/412] e-b6-chaos workers=3,jobs=200,mode=naive thread rep=20 9.5s ok
+[26/412] e-b6-chaos workers=3,jobs=200,mode=naive process rep=20 8.7s ok
+[27/412] e-b6-chaos workers=6,jobs=1000,mode=naive process rep=8 17.0s ok
+[28/412] e-b6-chaos workers=6,jobs=1000,mode=naive thread rep=8 16.4s ok
+[29/412] e-b6-chaos workers=6,jobs=1000,mode=naive process rep=13 17.1s ok
+[30/412] e-b6-chaos workers=6,jobs=1000,mode=naive thread rep=13 16.1s ok
+[31/412] e-b6-chaos workers=1,jobs=200,mode=naive thread rep=1 41.9s ok
+[32/412] e-b6-chaos workers=1,jobs=200,mode=naive process rep=1 44.8s ok
+[33/412] e-b6-chaos workers=1,jobs=200,mode=naive thread rep=17 60.4s ok
+[34/412] e-b6-chaos workers=1,jobs=200,mode=naive process rep=17 46.6s ok
+[35/412] e-b6-chaos workers=1,jobs=200,mode=epochflow thread rep=20 51.4s ok
+[36/412] e-b6-chaos workers=1,jobs=200,mode=epochflow process rep=20 39.4s ok
+[37/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow process rep=7 36.4s ok
+[38/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow thread rep=7 37.5s ok
+[39/412] e-b6-chaos workers=6,jobs=200,mode=naive thread rep=1 5.3s ok
+[40/412] e-b6-chaos workers=6,jobs=200,mode=naive process rep=1 6.3s ok
+[41/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow process rep=17 20.0s ok
+[42/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow thread rep=17 19.3s ok
+[43/412] e-b6-chaos workers=1,jobs=200,mode=epochflow thread rep=14 62.7s ok
+waiting for a quiet host (2.7 cores busy elsewhere)
+[44/412] e-b6-chaos workers=1,jobs=200,mode=epochflow process rep=14 53.0s ok
+[45/412] e-b6-chaos workers=1,jobs=200,mode=naive thread rep=12 51.8s ok
+[46/412] e-b6-chaos workers=1,jobs=200,mode=naive process rep=12 42.6s ok
+[47/412] e-b6-chaos workers=1,jobs=200,mode=epochflow thread rep=13 39.9s ok
+[48/412] e-b6-chaos workers=1,jobs=200,mode=epochflow process rep=13 33.4s ok
+[49/412] e-b6-chaos workers=1,jobs=200,mode=epochflow process rep=10 36.7s ok
+[50/412] e-b6-chaos workers=1,jobs=200,mode=epochflow thread rep=10 38.1s ok
+[51/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow process rep=12 34.5s ok
+[52/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow thread rep=12 39.5s ok
+[53/412] e-b6-chaos workers=3,jobs=200,mode=naive process rep=8 9.1s ok
+[54/412] e-b6-chaos workers=3,jobs=200,mode=naive thread rep=8 9.9s ok
+[55/412] e-b6-chaos workers=6,jobs=1000,mode=naive process rep=5 17.7s ok
+[56/412] e-b6-chaos workers=6,jobs=1000,mode=naive thread rep=5 17.3s ok
+[57/412] e-b6-chaos workers=3,jobs=1000,mode=naive thread rep=14 36.2s ok
+[58/412] e-b6-chaos workers=3,jobs=1000,mode=naive process rep=14 37.5s ok
+[59/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow thread rep=17 37.2s ok
+[60/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow process rep=17 37.2s ok
+[61/412] e-b6-chaos workers=6,jobs=200,mode=naive thread rep=10 5.8s ok
+[62/412] e-b6-chaos workers=6,jobs=200,mode=naive process rep=10 6.8s ok
+[63/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow thread rep=3 18.4s ok
+[64/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow process rep=3 19.0s ok
+[65/412] e-b6-chaos workers=3,jobs=200,mode=epochflow process rep=1 11.4s ok
+[66/412] e-b6-chaos workers=3,jobs=200,mode=epochflow thread rep=1 9.9s ok
+[67/412] e-b6-chaos workers=3,jobs=1000,mode=naive process rep=17 36.9s ok
+[68/412] e-b6-chaos workers=3,jobs=1000,mode=naive thread rep=17 36.6s ok
+[69/412] e-b6-chaos workers=1,jobs=200,mode=naive process rep=18 47.9s ok
+[70/412] e-b6-chaos workers=1,jobs=200,mode=naive thread rep=18 68.9s ok
+[71/412] e-b6-chaos workers=1,jobs=200,mode=naive process rep=14 53.2s ok
+[72/412] e-b6-chaos workers=1,jobs=200,mode=naive thread rep=14 62.3s ok
+[73/412] e-b6-chaos workers=3,jobs=200,mode=epochflow process rep=18 10.7s ok
+[74/412] e-b6-chaos workers=3,jobs=200,mode=epochflow thread rep=18 10.0s ok
+[75/412] e-b6-chaos workers=1,jobs=200,mode=naive thread rep=19 53.5s ok
+[76/412] e-b6-chaos workers=1,jobs=200,mode=naive process rep=19 42.5s ok
+[77/412] e-b6-chaos workers=1,jobs=200,mode=epochflow thread rep=11 40.8s ok
+[78/412] e-b6-chaos workers=1,jobs=200,mode=epochflow process rep=11 34.6s ok
+[79/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow thread rep=12 18.4s ok
+[80/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow process rep=12 17.4s ok
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+[81/412] e-b6-chaos workers=1,jobs=200,mode=epochflow thread rep=19 53.5s ok
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+[82/412] e-b6-chaos workers=1,jobs=200,mode=epochflow process rep=19 44.8s ok
+[83/412] e-b6-chaos workers=3,jobs=1000,mode=naive process rep=20 34.5s ok
+waiting for a quiet host (2.4 cores busy elsewhere)
+[84/412] e-b6-chaos workers=3,jobs=1000,mode=naive thread rep=20 38.6s ok
+waiting for a quiet host (1.3 cores busy elsewhere)
+[85/412] e-b6-chaos workers=3,jobs=200,mode=naive process rep=4 13.1s ok
+[86/412] e-b6-chaos workers=3,jobs=200,mode=naive thread rep=4 13.5s ok
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+[87/412] e-b6-chaos workers=6,jobs=1000,mode=naive thread rep=17 19.2s ok
+waiting for a quiet host (2.1 cores busy elsewhere)
+[88/412] e-b6-chaos workers=6,jobs=1000,mode=naive process rep=17 19.7s ok
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+[89/412] e-b6-chaos workers=6,jobs=200,mode=epochflow process rep=14 7.0s ok
+[90/412] e-b6-chaos workers=6,jobs=200,mode=epochflow thread rep=14 6.0s ok
+waiting for a quiet host (1.3 cores busy elsewhere)
+[91/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow process rep=6 18.5s ok
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+[92/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow thread rep=6 16.2s ok
+[93/412] e-b6-chaos workers=1,jobs=200,mode=epochflow process rep=16 43.3s ok
+[94/412] e-b6-chaos workers=1,jobs=200,mode=epochflow thread rep=16 49.9s ok
+[95/412] e-b6-chaos workers=1,jobs=200,mode=epochflow thread rep=18 69.0s ok
+[96/412] e-b6-chaos workers=1,jobs=200,mode=epochflow process rep=18 48.2s ok
+[97/412] e-b6-chaos workers=6,jobs=200,mode=naive process rep=7 7.0s ok
+[98/412] e-b6-chaos workers=6,jobs=200,mode=naive thread rep=7 6.1s ok
+waiting for a quiet host (4.7 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (5.2 cores busy elsewhere)
+[99/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow thread rep=20 18.0s ok
+waiting for a quiet host (2.2 cores busy elsewhere)
+[100/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow process rep=20 17.2s ok
+[101/412] e-b6-chaos workers=1,jobs=200,mode=naive process rep=9 37.4s ok
+waiting for a quiet host (1.0 cores busy elsewhere)
+[102/412] e-b6-chaos workers=1,jobs=200,mode=naive thread rep=9 40.1s ok
+[103/412] e-b6-chaos workers=3,jobs=1000,mode=naive thread rep=19 35.1s ok
+[104/412] e-b6-chaos workers=3,jobs=1000,mode=naive process rep=19 34.0s ok
+[105/412] e-b6-chaos workers=6,jobs=200,mode=epochflow thread rep=2 5.5s ok
+waiting for a quiet host (2.0 cores busy elsewhere)
+[106/412] e-b6-chaos workers=6,jobs=200,mode=epochflow process rep=2 6.5s ok
+[107/412] e-b6-chaos workers=1,jobs=200,mode=epochflow thread rep=5 52.2s ok
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+[108/412] e-b6-chaos workers=1,jobs=200,mode=epochflow process rep=5 45.1s ok
+[109/412] e-b6-chaos workers=3,jobs=200,mode=epochflow process rep=4 13.1s ok
+[110/412] e-b6-chaos workers=3,jobs=200,mode=epochflow thread rep=4 13.4s ok
+[111/412] e-b6-chaos workers=6,jobs=1000,mode=naive thread rep=18 17.6s ok
+[112/412] e-b6-chaos workers=6,jobs=1000,mode=naive process rep=18 18.4s ok
+[113/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow thread rep=14 15.7s ok
+[114/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow process rep=14 17.5s ok
+[115/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow process rep=10 35.0s ok
+[116/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow thread rep=10 40.8s ok
+[117/412] e-b6-chaos workers=6,jobs=1000,mode=naive process rep=12 17.3s ok
+[118/412] e-b6-chaos workers=6,jobs=1000,mode=naive thread rep=12 17.9s ok
+[119/412] e-b6-chaos workers=6,jobs=200,mode=naive process rep=11 6.2s ok
+[120/412] e-b6-chaos workers=6,jobs=200,mode=naive thread rep=11 6.1s ok
+[121/412] e-b6-chaos workers=3,jobs=200,mode=naive thread rep=17 11.5s ok
+[122/412] e-b6-chaos workers=3,jobs=200,mode=naive process rep=17 11.3s ok
+[123/412] e-b6-chaos workers=1,jobs=200,mode=naive thread rep=16 54.4s ok
+[124/412] e-b6-chaos workers=1,jobs=200,mode=naive process rep=16 43.5s ok
+[125/412] e-b6-chaos workers=3,jobs=1000,mode=naive thread rep=3 39.4s ok
+[126/412] e-b6-chaos workers=3,jobs=1000,mode=naive process rep=3 36.6s ok
+[127/412] e-b6-chaos workers=1,jobs=200,mode=epochflow process rep=12 42.7s ok
+[128/412] e-b6-chaos workers=1,jobs=200,mode=epochflow thread rep=12 52.9s ok
+[129/412] e-b6-chaos workers=1,jobs=200,mode=naive process rep=4 35.3s ok
+[130/412] e-b6-chaos workers=1,jobs=200,mode=naive thread rep=4 54.9s ok
+[131/412] e-b6-chaos workers=6,jobs=200,mode=epochflow process rep=13 6.2s ok
+[132/412] e-b6-chaos workers=6,jobs=200,mode=epochflow thread rep=13 5.7s ok
+[133/412] e-b6-chaos workers=6,jobs=200,mode=epochflow thread rep=18 7.2s ok
+[134/412] e-b6-chaos workers=6,jobs=200,mode=epochflow process rep=18 7.3s ok
+[135/412] e-b6-chaos workers=6,jobs=200,mode=epochflow process rep=4 8.3s ok
+[136/412] e-b6-chaos workers=6,jobs=200,mode=epochflow thread rep=4 5.6s ok
+[137/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow process rep=13 16.8s ok
+[138/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow thread rep=13 16.6s ok
+[139/412] e-b6-chaos workers=3,jobs=200,mode=epochflow process rep=3 11.2s ok
+[140/412] e-b6-chaos workers=3,jobs=200,mode=epochflow thread rep=3 10.7s ok
+[141/412] e-b6-chaos workers=3,jobs=1000,mode=naive process rep=6 38.6s ok
+[142/412] e-b6-chaos workers=3,jobs=1000,mode=naive thread rep=6 41.0s ok
+[143/412] e-b6-chaos workers=6,jobs=1000,mode=naive thread rep=4 19.7s ok
+[144/412] e-b6-chaos workers=6,jobs=1000,mode=naive process rep=4 18.8s ok
+[145/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow thread rep=13 34.8s ok
+[146/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow process rep=13 35.9s ok
+[147/412] e-b6-chaos workers=6,jobs=200,mode=naive process rep=4 6.3s ok
+[148/412] e-b6-chaos workers=6,jobs=200,mode=naive thread rep=4 5.6s ok
+[149/412] e-b6-chaos workers=6,jobs=1000,mode=naive process rep=14 17.8s ok
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+[150/412] e-b6-chaos workers=6,jobs=1000,mode=naive thread rep=14 16.1s ok
+[151/412] e-b6-chaos workers=3,jobs=1000,mode=naive process rep=8 42.6s ok
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (5.0 cores busy elsewhere)
+[152/412] e-b6-chaos workers=3,jobs=1000,mode=naive thread rep=8 40.7s ok
+waiting for a quiet host (1.4 cores busy elsewhere)
+[153/412] e-b6-chaos workers=6,jobs=200,mode=epochflow process rep=6 7.6s ok
+waiting for a quiet host (10.6 cores busy elsewhere)
+waiting for a quiet host (9.5 cores busy elsewhere)
+waiting for a quiet host (9.6 cores busy elsewhere)
+waiting for a quiet host (10.0 cores busy elsewhere)
+waiting for a quiet host (8.2 cores busy elsewhere)
+waiting for a quiet host (8.7 cores busy elsewhere)
+waiting for a quiet host (9.6 cores busy elsewhere)
+waiting for a quiet host (15.6 cores busy elsewhere)
+waiting for a quiet host (14.3 cores busy elsewhere)
+waiting for a quiet host (14.2 cores busy elsewhere)
+waiting for a quiet host (9.8 cores busy elsewhere)
+waiting for a quiet host (8.8 cores busy elsewhere)
+waiting for a quiet host (8.7 cores busy elsewhere)
+waiting for a quiet host (8.5 cores busy elsewhere)
+waiting for a quiet host (9.5 cores busy elsewhere)
+waiting for a quiet host (9.5 cores busy elsewhere)
+waiting for a quiet host (13.6 cores busy elsewhere)
+waiting for a quiet host (10.7 cores busy elsewhere)
+[154/412] e-b6-chaos workers=6,jobs=200,mode=epochflow thread rep=6 6.6s ok
+[155/412] e-b6-chaos workers=3,jobs=200,mode=epochflow process rep=13 9.6s ok
+[156/412] e-b6-chaos workers=3,jobs=200,mode=epochflow thread rep=13 8.4s ok
+[157/412] e-b6-chaos workers=6,jobs=1000,mode=naive thread rep=9 18.1s ok
+[158/412] e-b6-chaos workers=6,jobs=1000,mode=naive process rep=9 17.7s ok
+[159/412] e-b6-chaos workers=6,jobs=200,mode=epochflow thread rep=17 5.7s ok
+[160/412] e-b6-chaos workers=6,jobs=200,mode=epochflow process rep=17 6.7s ok
+[161/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow process rep=15 42.7s ok
+waiting for a quiet host (6.5 cores busy elsewhere)
+[162/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow thread rep=15 43.1s ok
+waiting for a quiet host (8.9 cores busy elsewhere)
+waiting for a quiet host (8.7 cores busy elsewhere)
+waiting for a quiet host (8.6 cores busy elsewhere)
+waiting for a quiet host (8.6 cores busy elsewhere)
+waiting for a quiet host (8.6 cores busy elsewhere)
+waiting for a quiet host (8.3 cores busy elsewhere)
+waiting for a quiet host (8.7 cores busy elsewhere)
+waiting for a quiet host (8.7 cores busy elsewhere)
+waiting for a quiet host (9.7 cores busy elsewhere)
+waiting for a quiet host (8.7 cores busy elsewhere)
+waiting for a quiet host (8.7 cores busy elsewhere)
+waiting for a quiet host (8.6 cores busy elsewhere)
+waiting for a quiet host (8.3 cores busy elsewhere)
+waiting for a quiet host (6.3 cores busy elsewhere)
+waiting for a quiet host (8.5 cores busy elsewhere)
+waiting for a quiet host (8.3 cores busy elsewhere)
+waiting for a quiet host (8.8 cores busy elsewhere)
+waiting for a quiet host (8.7 cores busy elsewhere)
+waiting for a quiet host (8.8 cores busy elsewhere)
+waiting for a quiet host (8.4 cores busy elsewhere)
+waiting for a quiet host (8.6 cores busy elsewhere)
+waiting for a quiet host (8.5 cores busy elsewhere)
+waiting for a quiet host (8.6 cores busy elsewhere)
+waiting for a quiet host (8.7 cores busy elsewhere)
+waiting for a quiet host (8.2 cores busy elsewhere)
+waiting for a quiet host (8.4 cores busy elsewhere)
+waiting for a quiet host (7.2 cores busy elsewhere)
+waiting for a quiet host (8.3 cores busy elsewhere)
+waiting for a quiet host (7.6 cores busy elsewhere)
+[163/412] e-b6-chaos workers=6,jobs=200,mode=naive process rep=5 7.2s ok
+[164/412] e-b6-chaos workers=6,jobs=200,mode=naive thread rep=5 6.3s ok
+[165/412] e-b6-chaos workers=3,jobs=200,mode=epochflow thread rep=7 9.4s ok
+[166/412] e-b6-chaos workers=3,jobs=200,mode=epochflow process rep=7 11.1s ok
+[167/412] e-b6-chaos workers=3,jobs=200,mode=naive thread rep=2 11.5s ok
+[168/412] e-b6-chaos workers=3,jobs=200,mode=naive process rep=2 11.7s ok
+[169/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow thread rep=10 16.5s ok
+[170/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow process rep=10 16.7s ok
+waiting for a quiet host (1.5 cores busy elsewhere)
+[171/412] e-b6-chaos workers=3,jobs=200,mode=epochflow thread rep=15 10.6s ok
+[172/412] e-b6-chaos workers=3,jobs=200,mode=epochflow process rep=15 11.0s ok
+[173/412] e-b6-chaos workers=6,jobs=1000,mode=naive thread rep=1 16.8s ok
+[174/412] e-b6-chaos workers=6,jobs=1000,mode=naive process rep=1 18.4s ok
+[175/412] e-b6-chaos workers=3,jobs=200,mode=naive thread rep=12 10.9s ok
+[176/412] e-b6-chaos workers=3,jobs=200,mode=naive process rep=12 9.4s ok
+[177/412] e-b6-chaos workers=3,jobs=200,mode=naive process rep=7 11.2s ok
+[178/412] e-b6-chaos workers=3,jobs=200,mode=naive thread rep=7 9.3s ok
+[179/412] e-b6-chaos workers=1,jobs=1000,mode=epochflow process rep=3 237.1s ok
+[180/412] e-b6-chaos workers=1,jobs=1000,mode=epochflow thread rep=3 289.9s ok
+[181/412] e-b6-chaos workers=3,jobs=1000,mode=naive thread rep=2 41.3s ok
+[182/412] e-b6-chaos workers=3,jobs=1000,mode=naive process rep=2 37.8s ok
+waiting for a quiet host (5.0 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+[183/412] e-b6-chaos workers=3,jobs=200,mode=epochflow process rep=10 10.6s ok
+[184/412] e-b6-chaos workers=3,jobs=200,mode=epochflow thread rep=10 10.2s ok
+waiting for a quiet host (1.1 cores busy elsewhere)
+[185/412] e-b6-chaos workers=6,jobs=1000,mode=naive thread rep=7 17.3s ok
+[186/412] e-b6-chaos workers=6,jobs=1000,mode=naive process rep=7 18.4s ok
+[187/412] e-b6-chaos workers=1,jobs=1000,mode=naive thread rep=2 277.6s ok
+[188/412] e-b6-chaos workers=1,jobs=1000,mode=naive process rep=2 224.9s ok
+[189/412] e-b6-chaos workers=3,jobs=1000,mode=naive process rep=5 37.8s ok
+[190/412] e-b6-chaos workers=3,jobs=1000,mode=naive thread rep=5 39.2s ok
+[191/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow thread rep=5 38.8s ok
+[192/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow process rep=5 37.8s ok
+[193/412] e-b6-chaos workers=1,jobs=1000,mode=naive thread rep=3 253.4s ok
+[194/412] e-b6-chaos workers=1,jobs=1000,mode=naive process rep=3 226.7s ok
+[195/412] e-b6-chaos workers=6,jobs=1000,mode=naive thread rep=3 17.8s ok
+[196/412] e-b6-chaos workers=6,jobs=1000,mode=naive process rep=3 18.3s ok
+[197/412] e-b6-chaos workers=3,jobs=200,mode=epochflow process rep=6 11.0s ok
+[198/412] e-b6-chaos workers=3,jobs=200,mode=epochflow thread rep=6 9.4s ok
+[199/412] e-b6-chaos workers=3,jobs=200,mode=naive thread rep=14 8.9s ok
+[200/412] e-b6-chaos workers=3,jobs=200,mode=naive process rep=14 10.5s ok
+[201/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow process rep=9 17.6s ok
+[202/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow thread rep=9 17.9s ok
+[203/412] e-b6-chaos workers=1,jobs=1000,mode=epochflow thread rep=2 277.7s ok
+[204/412] e-b6-chaos workers=1,jobs=1000,mode=epochflow process rep=2 224.6s ok
+[205/412] e-b6-chaos workers=3,jobs=200,mode=epochflow process rep=12 9.5s ok
+[206/412] e-b6-chaos workers=3,jobs=200,mode=epochflow thread rep=12 10.9s ok
+[207/412] e-b6-chaos workers=3,jobs=1000,mode=naive process rep=10 35.0s ok
+[208/412] e-b6-chaos workers=3,jobs=1000,mode=naive thread rep=10 38.7s ok
+[209/412] e-b6-chaos workers=3,jobs=200,mode=naive process rep=11 9.8s ok
+[210/412] e-b6-chaos workers=3,jobs=200,mode=naive thread rep=11 9.6s ok
+[211/412] e-b6-chaos workers=3,jobs=200,mode=naive process rep=10 10.7s ok
+[212/412] e-b6-chaos workers=3,jobs=200,mode=naive thread rep=10 10.2s ok
+[213/412] e-b6-chaos workers=6,jobs=200,mode=naive process rep=15 7.3s ok
+[214/412] e-b6-chaos workers=6,jobs=200,mode=naive thread rep=15 5.5s ok
+[215/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow thread rep=19 34.6s ok
+[216/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow process rep=19 33.5s ok
+[217/412] e-b6-chaos workers=1,jobs=200,mode=epochflow process rep=2 41.8s ok
+[218/412] e-b6-chaos workers=1,jobs=200,mode=epochflow thread rep=2 75.0s ok
+[219/412] e-b6-chaos workers=1,jobs=200,mode=naive process rep=10 36.5s ok
+[220/412] e-b6-chaos workers=1,jobs=200,mode=naive thread rep=10 37.9s ok
+[221/412] e-b6-chaos workers=3,jobs=200,mode=naive thread rep=5 9.3s ok
+[222/412] e-b6-chaos workers=3,jobs=200,mode=naive process rep=5 10.6s ok
+[223/412] e-b6-chaos workers=6,jobs=200,mode=epochflow thread rep=12 5.8s ok
+[224/412] e-b6-chaos workers=6,jobs=200,mode=epochflow process rep=12 6.9s ok
+[225/412] e-b6-chaos workers=1,jobs=200,mode=naive thread rep=2 75.1s ok
+[226/412] e-b6-chaos workers=1,jobs=200,mode=naive process rep=2 42.0s ok
+[227/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow process rep=3 36.2s ok
+[228/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow thread rep=3 38.0s ok
+[229/412] e-b6-chaos workers=3,jobs=200,mode=epochflow process rep=11 9.8s ok
+[230/412] e-b6-chaos workers=3,jobs=200,mode=epochflow thread rep=11 9.6s ok
+[231/412] e-b6-chaos workers=6,jobs=200,mode=naive thread rep=19 7.0s ok
+[232/412] e-b6-chaos workers=6,jobs=200,mode=naive process rep=19 6.4s ok
+[233/412] e-b6-chaos workers=6,jobs=200,mode=naive process rep=13 6.1s ok
+[234/412] e-b6-chaos workers=6,jobs=200,mode=naive thread rep=13 5.8s ok
+[235/412] e-b6-chaos workers=3,jobs=200,mode=naive thread rep=19 9.3s ok
+[236/412] e-b6-chaos workers=3,jobs=200,mode=naive process rep=19 10.0s ok
+[237/412] e-b6-chaos workers=6,jobs=200,mode=naive process rep=9 6.7s ok
+[238/412] e-b6-chaos workers=6,jobs=200,mode=naive thread rep=9 5.5s ok
+[239/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow thread rep=11 36.5s ok
+[240/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow process rep=11 35.9s ok
+[241/412] e-b6-chaos workers=1,jobs=200,mode=naive process rep=20 39.5s ok
+[242/412] e-b6-chaos workers=1,jobs=200,mode=naive thread rep=20 51.3s ok
+[243/412] e-b6-chaos workers=6,jobs=200,mode=naive thread rep=18 6.0s ok
+[244/412] e-b6-chaos workers=6,jobs=200,mode=naive process rep=18 7.1s ok
+[245/412] e-b6-chaos workers=3,jobs=200,mode=naive process rep=1 10.9s ok
+[246/412] e-b6-chaos workers=3,jobs=200,mode=naive thread rep=1 9.9s ok
+[247/412] e-b6-chaos workers=1,jobs=200,mode=epochflow thread rep=4 54.7s ok
+[248/412] e-b6-chaos workers=1,jobs=200,mode=epochflow process rep=4 35.4s ok
+[249/412] e-b6-chaos workers=6,jobs=200,mode=epochflow thread rep=15 5.6s ok
+[250/412] e-b6-chaos workers=6,jobs=200,mode=epochflow process rep=15 7.3s ok
+[251/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow thread rep=15 16.7s ok
+[252/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow process rep=15 17.3s ok
+[253/412] e-b6-chaos workers=6,jobs=200,mode=naive process rep=14 7.1s ok
+[254/412] e-b6-chaos workers=6,jobs=200,mode=naive thread rep=14 6.0s ok
+[255/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow process rep=5 17.7s ok
+[256/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow thread rep=5 17.9s ok
+[257/412] e-b6-chaos workers=3,jobs=200,mode=epochflow thread rep=2 11.3s ok
+[258/412] e-b6-chaos workers=3,jobs=200,mode=epochflow process rep=2 11.7s ok
+[259/412] e-b6-chaos workers=1,jobs=200,mode=naive thread rep=8 55.5s ok
+[260/412] e-b6-chaos workers=1,jobs=200,mode=naive process rep=8 36.9s ok
+[261/412] e-b6-chaos workers=6,jobs=200,mode=epochflow process rep=11 6.3s ok
+[262/412] e-b6-chaos workers=6,jobs=200,mode=epochflow thread rep=11 6.1s ok
+waiting for a quiet host (6.4 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+[263/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow thread rep=16 16.3s ok
+waiting for a quiet host (2.2 cores busy elsewhere)
+[264/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow process rep=16 17.9s ok
+waiting for a quiet host (8.6 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+[265/412] e-b6-chaos workers=1,jobs=200,mode=naive process rep=3 53.9s ok
+[266/412] e-b6-chaos workers=1,jobs=200,mode=naive thread rep=3 60.0s ok
+waiting for a quiet host (11.4 cores busy elsewhere)
+waiting for a quiet host (8.7 cores busy elsewhere)
+waiting for a quiet host (8.4 cores busy elsewhere)
+waiting for a quiet host (9.3 cores busy elsewhere)
+waiting for a quiet host (8.4 cores busy elsewhere)
+waiting for a quiet host (15.2 cores busy elsewhere)
+waiting for a quiet host (15.1 cores busy elsewhere)
+waiting for a quiet host (14.3 cores busy elsewhere)
+waiting for a quiet host (14.3 cores busy elsewhere)
+waiting for a quiet host (14.5 cores busy elsewhere)
+waiting for a quiet host (15.4 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (15.6 cores busy elsewhere)
+waiting for a quiet host (15.6 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (15.1 cores busy elsewhere)
+waiting for a quiet host (5.5 cores busy elsewhere)
+waiting for a quiet host (8.4 cores busy elsewhere)
+waiting for a quiet host (15.3 cores busy elsewhere)
+waiting for a quiet host (13.7 cores busy elsewhere)
+waiting for a quiet host (14.0 cores busy elsewhere)
+waiting for a quiet host (12.3 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (11.2 cores busy elsewhere)
+waiting for a quiet host (12.9 cores busy elsewhere)
+waiting for a quiet host (15.7 cores busy elsewhere)
+waiting for a quiet host (15.5 cores busy elsewhere)
+waiting for a quiet host (15.2 cores busy elsewhere)
+waiting for a quiet host (14.8 cores busy elsewhere)
+waiting for a quiet host (15.6 cores busy elsewhere)
+waiting for a quiet host (15.7 cores busy elsewhere)
+waiting for a quiet host (15.2 cores busy elsewhere)
+waiting for a quiet host (15.1 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (15.7 cores busy elsewhere)
+waiting for a quiet host (15.7 cores busy elsewhere)
+waiting for a quiet host (9.6 cores busy elsewhere)
+waiting for a quiet host (8.5 cores busy elsewhere)
+waiting for a quiet host (15.7 cores busy elsewhere)
+waiting for a quiet host (15.1 cores busy elsewhere)
+waiting for a quiet host (15.5 cores busy elsewhere)
+waiting for a quiet host (14.1 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (15.1 cores busy elsewhere)
+waiting for a quiet host (15.3 cores busy elsewhere)
+waiting for a quiet host (15.2 cores busy elsewhere)
+waiting for a quiet host (14.9 cores busy elsewhere)
+waiting for a quiet host (15.2 cores busy elsewhere)
+waiting for a quiet host (15.4 cores busy elsewhere)
+waiting for a quiet host (14.8 cores busy elsewhere)
+waiting for a quiet host (15.0 cores busy elsewhere)
+waiting for a quiet host (15.4 cores busy elsewhere)
+waiting for a quiet host (13.5 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (8.6 cores busy elsewhere)
+waiting for a quiet host (8.4 cores busy elsewhere)
+waiting for a quiet host (8.2 cores busy elsewhere)
+waiting for a quiet host (8.5 cores busy elsewhere)
+waiting for a quiet host (8.4 cores busy elsewhere)
+waiting for a quiet host (8.9 cores busy elsewhere)
+waiting for a quiet host (8.5 cores busy elsewhere)
+waiting for a quiet host (8.5 cores busy elsewhere)
+waiting for a quiet host (8.6 cores busy elsewhere)
+waiting for a quiet host (8.5 cores busy elsewhere)
+waiting for a quiet host (8.7 cores busy elsewhere)
+waiting for a quiet host (8.3 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (8.2 cores busy elsewhere)
+waiting for a quiet host (8.5 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+[267/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow thread rep=16 35.0s ok
+[268/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow process rep=16 35.6s ok
+[269/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow process rep=14 37.0s ok
+[270/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow thread rep=14 35.3s ok
+[271/412] e-b6-chaos workers=3,jobs=200,mode=epochflow process rep=5 10.7s ok
+[272/412] e-b6-chaos workers=3,jobs=200,mode=epochflow thread rep=5 9.4s ok
+[273/412] e-b6-chaos workers=6,jobs=200,mode=naive thread rep=17 5.6s ok
+[274/412] e-b6-chaos workers=6,jobs=200,mode=naive process rep=17 6.7s ok
+[275/412] e-b6-chaos workers=3,jobs=1000,mode=naive process rep=4 39.3s ok
+[276/412] e-b6-chaos workers=3,jobs=1000,mode=naive thread rep=4 40.0s ok
+waiting for a quiet host (6.3 cores busy elsewhere)
+[277/412] e-b6-chaos workers=3,jobs=200,mode=naive process rep=3 11.3s ok
+waiting for a quiet host (7.5 cores busy elsewhere)
+[278/412] e-b6-chaos workers=3,jobs=200,mode=naive thread rep=3 10.1s ok
+waiting for a quiet host (2.6 cores busy elsewhere)
+[279/412] e-b6-chaos workers=6,jobs=200,mode=epochflow thread rep=3 5.5s ok
+[280/412] e-b6-chaos workers=6,jobs=200,mode=epochflow process rep=3 5.9s ok
+[281/412] e-b6-chaos workers=1,jobs=200,mode=epochflow process rep=9 37.4s ok
+[282/412] e-b6-chaos workers=1,jobs=200,mode=epochflow thread rep=9 34.2s ok
+[283/412] e-b6-chaos workers=3,jobs=1000,mode=naive process rep=1 37.5s ok
+[284/412] e-b6-chaos workers=3,jobs=1000,mode=naive thread rep=1 37.2s ok
+waiting for a quiet host (3.4 cores busy elsewhere)
+[285/412] e-b6-chaos workers=6,jobs=200,mode=naive process rep=8 6.2s ok
+[286/412] e-b6-chaos workers=6,jobs=200,mode=naive thread rep=8 5.4s ok
+waiting for a quiet host (2.2 cores busy elsewhere)
+[287/412] e-b6-chaos workers=6,jobs=200,mode=epochflow process rep=8 6.3s ok
+[288/412] e-b6-chaos workers=6,jobs=200,mode=epochflow thread rep=8 5.4s ok
+[289/412] e-b6-chaos workers=3,jobs=200,mode=naive thread rep=13 8.4s ok
+waiting for a quiet host (2.4 cores busy elsewhere)
+[290/412] e-b6-chaos workers=3,jobs=200,mode=naive process rep=13 9.5s ok
+[291/412] e-b6-chaos workers=3,jobs=200,mode=naive thread rep=18 10.1s ok
+[292/412] e-b6-chaos workers=3,jobs=200,mode=naive process rep=18 10.8s ok
+waiting for a quiet host (7.6 cores busy elsewhere)
+waiting for a quiet host (15.4 cores busy elsewhere)
+waiting for a quiet host (15.4 cores busy elsewhere)
+waiting for a quiet host (15.0 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (15.1 cores busy elsewhere)
+waiting for a quiet host (15.6 cores busy elsewhere)
+waiting for a quiet host (15.5 cores busy elsewhere)
+waiting for a quiet host (15.4 cores busy elsewhere)
+waiting for a quiet host (15.6 cores busy elsewhere)
+waiting for a quiet host (15.6 cores busy elsewhere)
+waiting for a quiet host (15.9 cores busy elsewhere)
+waiting for a quiet host (15.7 cores busy elsewhere)
+waiting for a quiet host (15.9 cores busy elsewhere)
+waiting for a quiet host (15.3 cores busy elsewhere)
+waiting for a quiet host (15.7 cores busy elsewhere)
+waiting for a quiet host (15.7 cores busy elsewhere)
+waiting for a quiet host (15.9 cores busy elsewhere)
+waiting for a quiet host (15.4 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (15.9 cores busy elsewhere)
+waiting for a quiet host (15.0 cores busy elsewhere)
+waiting for a quiet host (15.7 cores busy elsewhere)
+waiting for a quiet host (15.2 cores busy elsewhere)
+waiting for a quiet host (16.0 cores busy elsewhere)
+waiting for a quiet host (14.8 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (15.9 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (15.3 cores busy elsewhere)
+waiting for a quiet host (15.5 cores busy elsewhere)
+waiting for a quiet host (15.7 cores busy elsewhere)
+waiting for a quiet host (6.6 cores busy elsewhere)
+waiting for a quiet host (12.3 cores busy elsewhere)
+[293/412] e-b6-chaos workers=3,jobs=200,mode=epochflow process rep=9 12.1s ok
+waiting for a quiet host (6.5 cores busy elsewhere)
+[294/412] e-b6-chaos workers=3,jobs=200,mode=epochflow thread rep=9 11.8s ok
+[295/412] e-b6-chaos workers=6,jobs=200,mode=epochflow thread rep=10 6.0s ok
+[296/412] e-b6-chaos workers=6,jobs=200,mode=epochflow process rep=10 6.7s ok
+[297/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow process rep=11 16.9s ok
+[298/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow thread rep=11 15.7s ok
+[299/412] e-b6-chaos workers=6,jobs=200,mode=epochflow process rep=9 7.7s ok
+[300/412] e-b6-chaos workers=6,jobs=200,mode=epochflow thread rep=9 6.5s ok
+[301/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow thread rep=6 41.0s ok
+[302/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow process rep=6 38.5s ok
+[303/412] e-b6-chaos workers=1,jobs=1000,mode=epochflow thread rep=1 274.0s ok
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+[304/412] e-b6-chaos workers=1,jobs=1000,mode=epochflow process rep=1 222.5s ok
+waiting for a quiet host (11.6 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+[305/412] e-b6-chaos workers=3,jobs=200,mode=naive thread rep=16 9.2s ok
+[306/412] e-b6-chaos workers=3,jobs=200,mode=naive process rep=16 10.3s ok
+[307/412] e-b6-chaos workers=3,jobs=200,mode=epochflow thread rep=8 8.7s ok
+[308/412] e-b6-chaos workers=3,jobs=200,mode=epochflow process rep=8 9.1s ok
+[309/412] e-b6-chaos workers=1,jobs=200,mode=naive process rep=6 47.5s ok
+[310/412] e-b6-chaos workers=1,jobs=200,mode=naive thread rep=6 75.5s ok
+[311/412] e-b6-chaos workers=6,jobs=200,mode=naive thread rep=3 5.7s ok
+[312/412] e-b6-chaos workers=6,jobs=200,mode=naive process rep=3 6.0s ok
+waiting for a quiet host (5.4 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (6.3 cores busy elsewhere)
+[313/412] e-b6-chaos workers=3,jobs=1000,mode=naive process rep=7 36.0s ok
+[314/412] e-b6-chaos workers=3,jobs=1000,mode=naive thread rep=7 37.1s ok
+[315/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow process rep=18 18.3s ok
+[316/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow thread rep=18 17.6s ok
+[317/412] e-b6-chaos workers=3,jobs=200,mode=naive process rep=15 11.2s ok
+[318/412] e-b6-chaos workers=3,jobs=200,mode=naive thread rep=15 10.7s ok
+[319/412] e-b6-chaos workers=3,jobs=1000,mode=naive process rep=18 41.4s ok
+[320/412] e-b6-chaos workers=3,jobs=1000,mode=naive thread rep=18 39.5s ok
+[321/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow thread rep=8 16.5s ok
+[322/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow process rep=8 17.2s ok
+[323/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow thread rep=4 20.7s ok
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+[324/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow process rep=4 22.4s ok
+waiting for a quiet host (15.9 cores busy elsewhere)
+waiting for a quiet host (13.2 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+[325/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow thread rep=9 38.7s ok
+waiting for a quiet host (15.6 cores busy elsewhere)
+[326/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow process rep=9 40.0s ok
+[327/412] e-b6-chaos workers=3,jobs=200,mode=epochflow thread rep=20 9.4s ok
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (14.6 cores busy elsewhere)
+waiting for a quiet host (6.9 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+[328/412] e-b6-chaos workers=3,jobs=200,mode=epochflow process rep=20 8.6s ok
+[329/412] e-b6-chaos workers=6,jobs=200,mode=naive process rep=2 6.3s ok
+waiting for a quiet host (1.0 cores busy elsewhere)
+[330/412] e-b6-chaos workers=6,jobs=200,mode=naive thread rep=2 5.6s ok
+[331/412] e-b6-chaos workers=6,jobs=1000,mode=naive thread rep=20 17.4s ok
+waiting for a quiet host (1.3 cores busy elsewhere)
+[332/412] e-b6-chaos workers=6,jobs=1000,mode=naive process rep=20 17.3s ok
+[333/412] e-b6-chaos workers=3,jobs=1000,mode=naive process rep=13 36.0s ok
+[334/412] e-b6-chaos workers=3,jobs=1000,mode=naive thread rep=13 35.1s ok
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (15.9 cores busy elsewhere)
+waiting for a quiet host (14.3 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (5.8 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (13.3 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (10.1 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.0 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+[335/412] e-b6-chaos workers=3,jobs=200,mode=epochflow process rep=17 12.2s ok
+[336/412] e-b6-chaos workers=3,jobs=200,mode=epochflow thread rep=17 11.9s ok
+[337/412] e-b6-chaos workers=6,jobs=200,mode=epochflow thread rep=16 5.6s ok
+waiting for a quiet host (8.6 cores busy elsewhere)
+[338/412] e-b6-chaos workers=6,jobs=200,mode=epochflow process rep=16 6.5s ok
+[339/412] e-b6-chaos workers=6,jobs=1000,mode=naive process rep=6 18.6s ok
+[340/412] e-b6-chaos workers=6,jobs=1000,mode=naive thread rep=6 16.8s ok
+[341/412] e-b6-chaos workers=3,jobs=1000,mode=naive process rep=9 38.5s ok
+waiting for a quiet host (1.2 cores busy elsewhere)
+[342/412] e-b6-chaos workers=3,jobs=1000,mode=naive thread rep=9 37.9s ok
+[343/412] e-b6-chaos workers=3,jobs=200,mode=epochflow process rep=16 10.4s ok
+[344/412] e-b6-chaos workers=3,jobs=200,mode=epochflow thread rep=16 8.7s ok
+[345/412] e-b6-chaos workers=6,jobs=1000,mode=naive process rep=19 16.7s ok
+[346/412] e-b6-chaos workers=6,jobs=1000,mode=naive thread rep=19 16.0s ok
+[347/412] e-b6-chaos workers=1,jobs=200,mode=epochflow process rep=3 50.8s ok
+[348/412] e-b6-chaos workers=1,jobs=200,mode=epochflow thread rep=3 52.3s ok
+[349/412] e-b6-chaos workers=6,jobs=200,mode=epochflow thread rep=19 6.0s ok
+[350/412] e-b6-chaos workers=6,jobs=200,mode=epochflow process rep=19 6.5s ok
+[351/412] e-b6-chaos workers=1,jobs=1000,mode=naive process rep=1 216.9s ok
+[352/412] e-b6-chaos workers=1,jobs=1000,mode=naive thread rep=1 276.2s ok
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (4.3 cores busy elsewhere)
+waiting for a quiet host (4.1 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+[353/412] e-b6-chaos workers=1,jobs=200,mode=epochflow process rep=7 39.5s ok
+[354/412] e-b6-chaos workers=1,jobs=200,mode=epochflow thread rep=7 43.8s ok
+[355/412] e-b6-chaos workers=1,jobs=200,mode=epochflow process rep=6 47.8s ok
+waiting for a quiet host (2.9 cores busy elsewhere)
+[356/412] e-b6-chaos workers=1,jobs=200,mode=epochflow thread rep=6 75.5s ok
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+[357/412] e-b6-chaos workers=6,jobs=1000,mode=naive process rep=11 17.1s ok
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+[358/412] e-b6-chaos workers=6,jobs=1000,mode=naive thread rep=11 16.7s ok
+waiting for a quiet host (2.4 cores busy elsewhere)
+[359/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow process rep=2 38.4s ok
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+[360/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow thread rep=2 41.7s ok
+waiting for a quiet host (3.0 cores busy elsewhere)
+[361/412] e-b6-chaos workers=1,jobs=200,mode=naive process rep=7 39.6s ok
+waiting for a quiet host (1.9 cores busy elsewhere)
+[362/412] e-b6-chaos workers=1,jobs=200,mode=naive thread rep=7 43.8s ok
+[363/412] e-b6-chaos workers=6,jobs=200,mode=naive process rep=12 7.0s ok
+[364/412] e-b6-chaos workers=6,jobs=200,mode=naive thread rep=12 5.8s ok
+waiting for a quiet host (1.0 cores busy elsewhere)
+[365/412] e-b6-chaos workers=3,jobs=200,mode=epochflow thread rep=19 9.2s ok
+waiting for a quiet host (2.9 cores busy elsewhere)
+[366/412] e-b6-chaos workers=3,jobs=200,mode=epochflow process rep=19 10.8s ok
+waiting for a quiet host (1.0 cores busy elsewhere)
+[367/412] e-b6-chaos workers=3,jobs=200,mode=naive thread rep=9 11.6s ok
+[368/412] e-b6-chaos workers=3,jobs=200,mode=naive process rep=9 11.7s ok
+[369/412] e-b6-chaos workers=3,jobs=1000,mode=naive thread rep=15 40.6s ok
+[370/412] e-b6-chaos workers=3,jobs=1000,mode=naive process rep=15 39.9s ok
+[371/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow thread rep=19 17.0s ok
+[372/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow process rep=19 16.5s ok
+[373/412] e-b6-chaos workers=1,jobs=200,mode=epochflow process rep=1 44.8s ok
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (4.8 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+[374/412] e-b6-chaos workers=1,jobs=200,mode=epochflow thread rep=1 42.2s ok
+[375/412] e-b6-chaos workers=6,jobs=200,mode=naive thread rep=16 5.5s ok
+[376/412] e-b6-chaos workers=6,jobs=200,mode=naive process rep=16 6.5s ok
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (4.8 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+[377/412] e-b6-chaos workers=3,jobs=1000,mode=naive process rep=11 36.9s ok
+waiting for a quiet host (2.7 cores busy elsewhere)
+[378/412] e-b6-chaos workers=3,jobs=1000,mode=naive thread rep=11 36.6s ok
+waiting for a quiet host (2.6 cores busy elsewhere)
+[379/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow process rep=20 34.0s ok
+waiting for a quiet host (3.0 cores busy elsewhere)
+[380/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow thread rep=20 38.4s ok
+[381/412] e-b6-chaos workers=1,jobs=200,mode=epochflow thread rep=8 55.6s ok
+[382/412] e-b6-chaos workers=1,jobs=200,mode=epochflow process rep=8 36.9s ok
+[383/412] e-b6-chaos workers=6,jobs=200,mode=epochflow process rep=5 7.2s ok
+[384/412] e-b6-chaos workers=6,jobs=200,mode=epochflow thread rep=5 6.0s ok
+[385/412] e-b6-chaos workers=1,jobs=200,mode=naive thread rep=5 52.3s ok
+[386/412] e-b6-chaos workers=1,jobs=200,mode=naive process rep=5 45.0s ok
+[387/412] e-b6-chaos workers=3,jobs=200,mode=epochflow thread rep=14 8.9s ok
+[388/412] e-b6-chaos workers=3,jobs=200,mode=epochflow process rep=14 10.5s ok
+[389/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow thread rep=18 38.8s ok
+[390/412] e-b6-chaos workers=3,jobs=1000,mode=epochflow process rep=18 39.4s ok
+waiting for a quiet host (2.8 cores busy elsewhere)
+[391/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow thread rep=7 16.9s ok
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+[392/412] e-b6-chaos workers=6,jobs=1000,mode=epochflow process rep=7 17.5s ok
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+[393/412] e-b6-chaos workers=6,jobs=200,mode=epochflow thread rep=1 5.4s ok
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (4.8 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+[394/412] e-b6-chaos workers=6,jobs=200,mode=epochflow process rep=1 6.3s ok
+waiting for a quiet host (1.8 cores busy elsewhere)
+[395/412] e-b6-chaos workers=3,jobs=1000,mode=naive thread rep=16 34.5s ok
+waiting for a quiet host (2.8 cores busy elsewhere)
+[396/412] e-b6-chaos workers=3,jobs=1000,mode=naive process rep=16 35.3s ok
+[397/412] e-b6-chaos workers=6,jobs=1000,mode=naive thread rep=15 16.7s ok
+waiting for a quiet host (1.6 cores busy elsewhere)
+[398/412] e-b6-chaos workers=6,jobs=1000,mode=naive process rep=15 16.7s ok
+waiting for a quiet host (2.9 cores busy elsewhere)
+[399/412] e-b6-chaos workers=6,jobs=200,mode=epochflow process rep=7 6.9s ok
+waiting for a quiet host (3.0 cores busy elsewhere)
+[400/412] e-b6-chaos workers=6,jobs=200,mode=epochflow thread rep=7 5.9s ok
+[401/412] e-b6-chaos workers=1,jobs=200,mode=naive process rep=11 34.6s ok
+waiting for a quiet host (1.1 cores busy elsewhere)
+[402/412] e-b6-chaos workers=1,jobs=200,mode=naive thread rep=11 44.5s ok
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+[403/412] e-b6-chaos workers=3,jobs=200,mode=naive thread rep=6 9.3s ok
+[404/412] e-b6-chaos workers=3,jobs=200,mode=naive process rep=6 11.0s ok
+[405/412] e-b6-chaos workers=1,jobs=200,mode=epochflow process rep=17 46.3s ok
+waiting for a quiet host (3.2 cores busy elsewhere)
+[406/412] e-b6-chaos workers=1,jobs=200,mode=epochflow thread rep=17 48.0s ok
+[407/412] e-b6-chaos workers=6,jobs=1000,mode=naive thread rep=16 16.4s ok
+[408/412] e-b6-chaos workers=6,jobs=1000,mode=naive process rep=16 17.7s ok
+[409/412] e-b6-chaos workers=6,jobs=200,mode=naive process rep=6 7.1s ok
+[410/412] e-b6-chaos workers=6,jobs=200,mode=naive thread rep=6 5.8s ok
+[411/412] e-b6-chaos workers=1,jobs=200,mode=naive thread rep=15 47.9s ok
+[412/412] e-b6-chaos workers=1,jobs=200,mode=naive process rep=15 45.0s ok
+wrote docs/benchmarks/phase-b/summary.md
+=== e-b4 2026-12-30T17:14:18-05:00
+e-b4: 160 runs to go
+[1/160] e-b4 fault=drop-renewals,task=ignore-sigterm process rep=20 3.1s ok
+[2/160] e-b4 fault=lose-lease,task=in-flight process rep=17 3.0s ok
+[3/160] e-b4 fault=drop-renewals,task=grandchildren process rep=9 3.1s ok
+[4/160] e-b4 fault=drop-renewals,task=grandchildren process rep=13 3.3s ok
+[5/160] e-b4 fault=drop-renewals,task=ignore-sigterm process rep=10 3.1s ok
+[6/160] e-b4 fault=lose-lease,task=cooperating process rep=10 3.2s ok
+[7/160] e-b4 fault=drop-renewals,task=grandchildren process rep=17 3.2s ok
+[8/160] e-b4 fault=drop-renewals,task=cooperating process rep=5 3.2s ok
+[9/160] e-b4 fault=lose-lease,task=in-flight process rep=18 2.9s ok
+[10/160] e-b4 fault=lose-lease,task=cooperating process rep=19 3.3s ok
+[11/160] e-b4 fault=drop-renewals,task=ignore-sigterm process rep=5 3.2s ok
+[12/160] e-b4 fault=lose-lease,task=grandchildren process rep=9 3.1s ok
+[13/160] e-b4 fault=drop-renewals,task=in-flight process rep=14 2.9s ok
+[14/160] e-b4 fault=drop-renewals,task=ignore-sigterm process rep=17 3.1s ok
+[15/160] e-b4 fault=drop-renewals,task=grandchildren process rep=4 3.1s ok
+[16/160] e-b4 fault=drop-renewals,task=in-flight process rep=18 2.9s ok
+[17/160] e-b4 fault=drop-renewals,task=cooperating process rep=4 3.1s ok
+[18/160] e-b4 fault=drop-renewals,task=grandchildren process rep=12 3.1s ok
+[19/160] e-b4 fault=lose-lease,task=grandchildren process rep=13 3.1s ok
+[20/160] e-b4 fault=drop-renewals,task=cooperating process rep=9 3.2s ok
+[21/160] e-b4 fault=drop-renewals,task=ignore-sigterm process rep=12 3.1s ok
+[22/160] e-b4 fault=lose-lease,task=cooperating process rep=11 3.2s ok
+[23/160] e-b4 fault=lose-lease,task=grandchildren process rep=1 3.2s ok
+[24/160] e-b4 fault=lose-lease,task=cooperating process rep=20 3.2s ok
+[25/160] e-b4 fault=drop-renewals,task=grandchildren process rep=8 3.1s ok
+[26/160] e-b4 fault=lose-lease,task=in-flight process rep=14 2.9s ok
+[27/160] e-b4 fault=lose-lease,task=grandchildren process rep=6 3.1s ok
+[28/160] e-b4 fault=drop-renewals,task=in-flight process rep=3 2.9s ok
+[29/160] e-b4 fault=lose-lease,task=in-flight process rep=10 2.9s ok
+[30/160] e-b4 fault=drop-renewals,task=grandchildren process rep=20 3.2s ok
+[31/160] e-b4 fault=lose-lease,task=grandchildren process rep=2 3.1s ok
+[32/160] e-b4 fault=drop-renewals,task=cooperating process rep=10 3.1s ok
+[33/160] e-b4 fault=drop-renewals,task=in-flight process rep=1 2.9s ok
+[34/160] e-b4 fault=lose-lease,task=grandchildren process rep=4 3.1s ok
+[35/160] e-b4 fault=drop-renewals,task=cooperating process rep=11 3.1s ok
+[36/160] e-b4 fault=drop-renewals,task=grandchildren process rep=10 3.3s ok
+[37/160] e-b4 fault=drop-renewals,task=in-flight process rep=16 3.0s ok
+[38/160] e-b4 fault=lose-lease,task=in-flight process rep=13 2.9s ok
+[39/160] e-b4 fault=lose-lease,task=ignore-sigterm process rep=8 3.1s ok
+[40/160] e-b4 fault=lose-lease,task=in-flight process rep=19 2.9s ok
+[41/160] e-b4 fault=lose-lease,task=in-flight process rep=15 2.9s ok
+[42/160] e-b4 fault=lose-lease,task=ignore-sigterm process rep=14 3.2s ok
+[43/160] e-b4 fault=lose-lease,task=cooperating process rep=9 3.2s ok
+[44/160] e-b4 fault=drop-renewals,task=ignore-sigterm process rep=3 3.1s ok
+[45/160] e-b4 fault=drop-renewals,task=in-flight process rep=7 2.9s ok
+[46/160] e-b4 fault=drop-renewals,task=in-flight process rep=5 3.0s ok
+[47/160] e-b4 fault=drop-renewals,task=cooperating process rep=19 3.2s ok
+[48/160] e-b4 fault=lose-lease,task=grandchildren process rep=18 3.1s ok
+[49/160] e-b4 fault=drop-renewals,task=ignore-sigterm process rep=7 3.1s ok
+[50/160] e-b4 fault=lose-lease,task=cooperating process rep=18 3.2s ok
+[51/160] e-b4 fault=lose-lease,task=in-flight process rep=20 3.0s ok
+[52/160] e-b4 fault=drop-renewals,task=cooperating process rep=8 3.1s ok
+[53/160] e-b4 fault=drop-renewals,task=grandchildren process rep=3 3.1s ok
+[54/160] e-b4 fault=drop-renewals,task=in-flight process rep=9 2.9s ok
+[55/160] e-b4 fault=lose-lease,task=ignore-sigterm process rep=13 3.1s ok
+[56/160] e-b4 fault=lose-lease,task=ignore-sigterm process rep=6 3.1s ok
+[57/160] e-b4 fault=lose-lease,task=cooperating process rep=15 3.2s ok
+[58/160] e-b4 fault=lose-lease,task=ignore-sigterm process rep=16 3.1s ok
+[59/160] e-b4 fault=drop-renewals,task=grandchildren process rep=14 3.1s ok
+[60/160] e-b4 fault=drop-renewals,task=grandchildren process rep=2 3.1s ok
+[61/160] e-b4 fault=drop-renewals,task=in-flight process rep=20 3.0s ok
+[62/160] e-b4 fault=drop-renewals,task=ignore-sigterm process rep=14 3.1s ok
+[63/160] e-b4 fault=lose-lease,task=grandchildren process rep=10 3.1s ok
+[64/160] e-b4 fault=lose-lease,task=cooperating process rep=2 3.2s ok
+[65/160] e-b4 fault=drop-renewals,task=grandchildren process rep=6 3.1s ok
+[66/160] e-b4 fault=drop-renewals,task=cooperating process rep=15 3.2s ok
+[67/160] e-b4 fault=lose-lease,task=in-flight process rep=8 3.0s ok
+[68/160] e-b4 fault=lose-lease,task=ignore-sigterm process rep=2 3.2s ok
+[69/160] e-b4 fault=drop-renewals,task=ignore-sigterm process rep=6 3.1s ok
+[70/160] e-b4 fault=lose-lease,task=ignore-sigterm process rep=20 3.1s ok
+[71/160] e-b4 fault=drop-renewals,task=grandchildren process rep=18 3.1s ok
+[72/160] e-b4 fault=lose-lease,task=in-flight process rep=1 2.9s ok
+[73/160] e-b4 fault=lose-lease,task=cooperating process rep=4 3.1s ok
+[74/160] e-b4 fault=lose-lease,task=in-flight process rep=3 3.1s ok
+[75/160] e-b4 fault=drop-renewals,task=in-flight process rep=4 2.9s ok
+[76/160] e-b4 fault=drop-renewals,task=cooperating process rep=14 3.1s ok
+[77/160] e-b4 fault=lose-lease,task=in-flight process rep=7 3.0s ok
+[78/160] e-b4 fault=lose-lease,task=ignore-sigterm process rep=1 3.1s ok
+[79/160] e-b4 fault=lose-lease,task=cooperating process rep=14 3.1s ok
+[80/160] e-b4 fault=drop-renewals,task=in-flight process rep=17 3.1s ok
+[81/160] e-b4 fault=drop-renewals,task=grandchildren process rep=11 3.1s ok
+[82/160] e-b4 fault=lose-lease,task=cooperating process rep=12 3.2s ok
+[83/160] e-b4 fault=lose-lease,task=grandchildren process rep=8 3.1s ok
+[84/160] e-b4 fault=lose-lease,task=in-flight process rep=11 3.2s ok
+[85/160] e-b4 fault=lose-lease,task=grandchildren process rep=7 3.1s ok
+[86/160] e-b4 fault=lose-lease,task=ignore-sigterm process rep=3 3.1s ok
+[87/160] e-b4 fault=drop-renewals,task=ignore-sigterm process rep=1 3.2s ok
+[88/160] e-b4 fault=drop-renewals,task=ignore-sigterm process rep=18 3.1s ok
+[89/160] e-b4 fault=lose-lease,task=grandchildren process rep=12 3.1s ok
+[90/160] e-b4 fault=lose-lease,task=ignore-sigterm process rep=12 3.2s ok
+[91/160] e-b4 fault=lose-lease,task=in-flight process rep=2 3.0s ok
+[92/160] e-b4 fault=lose-lease,task=cooperating process rep=5 3.2s ok
+[93/160] e-b4 fault=drop-renewals,task=cooperating process rep=17 3.2s ok
+[94/160] e-b4 fault=lose-lease,task=grandchildren process rep=11 3.1s ok
+[95/160] e-b4 fault=drop-renewals,task=ignore-sigterm process rep=2 3.1s ok
+[96/160] e-b4 fault=lose-lease,task=in-flight process rep=4 2.9s ok
+[97/160] e-b4 fault=lose-lease,task=in-flight process rep=16 2.9s ok
+[98/160] e-b4 fault=lose-lease,task=ignore-sigterm process rep=17 3.1s ok
+[99/160] e-b4 fault=lose-lease,task=ignore-sigterm process rep=19 3.1s ok
+[100/160] e-b4 fault=drop-renewals,task=in-flight process rep=10 3.0s ok
+[101/160] e-b4 fault=drop-renewals,task=cooperating process rep=6 3.1s ok
+[102/160] e-b4 fault=drop-renewals,task=ignore-sigterm process rep=4 3.2s ok
+[103/160] e-b4 fault=lose-lease,task=grandchildren process rep=15 3.1s ok
+[104/160] e-b4 fault=lose-lease,task=in-flight process rep=5 3.1s ok
+[105/160] e-b4 fault=drop-renewals,task=cooperating process rep=12 3.1s ok
+[106/160] e-b4 fault=drop-renewals,task=in-flight process rep=19 3.0s ok
+[107/160] e-b4 fault=lose-lease,task=grandchildren process rep=3 3.1s ok
+[108/160] e-b4 fault=drop-renewals,task=cooperating process rep=16 3.1s ok
+[109/160] e-b4 fault=lose-lease,task=cooperating process rep=16 3.2s ok
+[110/160] e-b4 fault=drop-renewals,task=in-flight process rep=13 2.9s ok
+[111/160] e-b4 fault=drop-renewals,task=cooperating process rep=13 3.2s ok
+[112/160] e-b4 fault=drop-renewals,task=cooperating process rep=1 3.1s ok
+[113/160] e-b4 fault=lose-lease,task=ignore-sigterm process rep=4 3.2s ok
+[114/160] e-b4 fault=lose-lease,task=cooperating process rep=13 3.1s ok
+[115/160] e-b4 fault=drop-renewals,task=cooperating process rep=3 3.2s ok
+[116/160] e-b4 fault=lose-lease,task=in-flight process rep=12 2.9s ok
+[117/160] e-b4 fault=drop-renewals,task=ignore-sigterm process rep=8 3.2s ok
+[118/160] e-b4 fault=drop-renewals,task=in-flight process rep=11 2.9s ok
+[119/160] e-b4 fault=drop-renewals,task=grandchildren process rep=16 3.1s ok
+[120/160] e-b4 fault=drop-renewals,task=ignore-sigterm process rep=19 3.1s ok
+[121/160] e-b4 fault=lose-lease,task=ignore-sigterm process rep=18 3.1s ok
+[122/160] e-b4 fault=drop-renewals,task=in-flight process rep=2 3.0s ok
+[123/160] e-b4 fault=drop-renewals,task=grandchildren process rep=15 3.1s ok
+[124/160] e-b4 fault=lose-lease,task=ignore-sigterm process rep=9 3.1s ok
+[125/160] e-b4 fault=drop-renewals,task=cooperating process rep=7 3.1s ok
+[126/160] e-b4 fault=lose-lease,task=ignore-sigterm process rep=10 3.1s ok
+[127/160] e-b4 fault=lose-lease,task=grandchildren process rep=5 3.1s ok
+[128/160] e-b4 fault=lose-lease,task=grandchildren process rep=20 3.1s ok
+[129/160] e-b4 fault=drop-renewals,task=in-flight process rep=15 3.0s ok
+[130/160] e-b4 fault=drop-renewals,task=ignore-sigterm process rep=13 3.2s ok
+[131/160] e-b4 fault=lose-lease,task=grandchildren process rep=17 3.2s ok
+[132/160] e-b4 fault=drop-renewals,task=grandchildren process rep=19 3.2s ok
+[133/160] e-b4 fault=drop-renewals,task=ignore-sigterm process rep=9 3.2s ok
+[134/160] e-b4 fault=lose-lease,task=grandchildren process rep=16 3.1s ok
+[135/160] e-b4 fault=drop-renewals,task=in-flight process rep=12 3.0s ok
+[136/160] e-b4 fault=lose-lease,task=cooperating process rep=3 3.2s ok
+[137/160] e-b4 fault=lose-lease,task=cooperating process rep=7 3.1s ok
+[138/160] e-b4 fault=lose-lease,task=cooperating process rep=6 3.1s ok
+[139/160] e-b4 fault=drop-renewals,task=in-flight process rep=8 3.0s ok
+[140/160] e-b4 fault=drop-renewals,task=cooperating process rep=2 3.1s ok
+[141/160] e-b4 fault=lose-lease,task=ignore-sigterm process rep=7 3.1s ok
+[142/160] e-b4 fault=lose-lease,task=grandchildren process rep=19 3.1s ok
+[143/160] e-b4 fault=lose-lease,task=in-flight process rep=9 3.1s ok
+[144/160] e-b4 fault=drop-renewals,task=ignore-sigterm process rep=15 3.2s ok
+[145/160] e-b4 fault=lose-lease,task=cooperating process rep=1 3.2s ok
+[146/160] e-b4 fault=drop-renewals,task=ignore-sigterm process rep=11 3.2s ok
+[147/160] e-b4 fault=drop-renewals,task=cooperating process rep=20 3.1s ok
+[148/160] e-b4 fault=lose-lease,task=cooperating process rep=8 3.1s ok
+[149/160] e-b4 fault=drop-renewals,task=grandchildren process rep=5 3.1s ok
+[150/160] e-b4 fault=lose-lease,task=ignore-sigterm process rep=5 3.1s ok
+[151/160] e-b4 fault=lose-lease,task=grandchildren process rep=14 3.1s ok
+[152/160] e-b4 fault=drop-renewals,task=cooperating process rep=18 3.2s ok
+[153/160] e-b4 fault=drop-renewals,task=grandchildren process rep=1 3.2s ok
+[154/160] e-b4 fault=drop-renewals,task=ignore-sigterm process rep=16 3.1s ok
+[155/160] e-b4 fault=drop-renewals,task=grandchildren process rep=7 3.1s ok
+[156/160] e-b4 fault=lose-lease,task=ignore-sigterm process rep=11 3.2s ok
+[157/160] e-b4 fault=lose-lease,task=in-flight process rep=6 3.0s ok
+[158/160] e-b4 fault=lose-lease,task=cooperating process rep=17 3.2s ok
+[159/160] e-b4 fault=drop-renewals,task=in-flight process rep=6 3.0s ok
+[160/160] e-b4 fault=lose-lease,task=ignore-sigterm process rep=15 3.2s ok
+wrote docs/benchmarks/phase-b/summary.md
+=== e-b5 2026-12-30T17:27:54-05:00
+e-b5: 80 runs to go
+[1/80] e-b5 fixture=success-after-timeout process rep=7 3.8s ok
+[2/80] e-b5 fixture=allocate-256 process rep=5 2.5s ok
+[3/80] e-b5 fixture=allocate-256 process rep=12 2.5s ok
+[4/80] e-b5 fixture=allocate-256 process rep=3 2.5s ok
+[5/80] e-b5 fixture=spin process rep=5 6.0s ok
+[6/80] e-b5 fixture=allocate-1024 process rep=11 10.4s ok
+[7/80] e-b5 fixture=allocate-1024 process rep=17 5.4s ok
+[8/80] e-b5 fixture=success-after-timeout process rep=10 3.9s ok
+[9/80] e-b5 fixture=allocate-1024 process rep=6 4.6s ok
+[10/80] e-b5 fixture=allocate-256 process rep=8 2.5s ok
+[11/80] e-b5 fixture=spin process rep=11 5.9s ok
+[12/80] e-b5 fixture=allocate-256 process rep=20 2.5s ok
+[13/80] e-b5 fixture=success-after-timeout process rep=19 3.9s ok
+[14/80] e-b5 fixture=success-after-timeout process rep=18 3.8s ok
+[15/80] e-b5 fixture=spin process rep=1 5.9s ok
+[16/80] e-b5 fixture=success-after-timeout process rep=16 3.9s ok
+[17/80] e-b5 fixture=success-after-timeout process rep=9 3.8s ok
+[18/80] e-b5 fixture=success-after-timeout process rep=17 3.9s ok
+[19/80] e-b5 fixture=spin process rep=13 6.0s ok
+[20/80] e-b5 fixture=allocate-1024 process rep=2 4.0s ok
+[21/80] e-b5 fixture=spin process rep=8 6.0s ok
+[22/80] e-b5 fixture=allocate-256 process rep=17 2.5s ok
+[23/80] e-b5 fixture=allocate-1024 process rep=19 4.2s ok
+[24/80] e-b5 fixture=allocate-256 process rep=11 2.6s ok
+[25/80] e-b5 fixture=spin process rep=3 5.9s ok
+[26/80] e-b5 fixture=success-after-timeout process rep=8 3.8s ok
+[27/80] e-b5 fixture=allocate-256 process rep=10 2.5s ok
+[28/80] e-b5 fixture=success-after-timeout process rep=2 3.8s ok
+[29/80] e-b5 fixture=allocate-1024 process rep=4 4.1s ok
+[30/80] e-b5 fixture=spin process rep=17 6.0s ok
+[31/80] e-b5 fixture=allocate-256 process rep=6 2.5s ok
+[32/80] e-b5 fixture=success-after-timeout process rep=15 3.8s ok
+[33/80] e-b5 fixture=success-after-timeout process rep=11 3.8s ok
+[34/80] e-b5 fixture=spin process rep=6 5.9s ok
+[35/80] e-b5 fixture=allocate-256 process rep=19 2.5s ok
+[36/80] e-b5 fixture=allocate-1024 process rep=10 3.5s ok
+[37/80] e-b5 fixture=spin process rep=19 6.0s ok
+[38/80] e-b5 fixture=allocate-1024 process rep=20 3.4s ok
+[39/80] e-b5 fixture=allocate-1024 process rep=3 3.5s ok
+[40/80] e-b5 fixture=success-after-timeout process rep=12 3.9s ok
+[41/80] e-b5 fixture=allocate-1024 process rep=16 3.7s ok
+[42/80] e-b5 fixture=allocate-1024 process rep=12 3.6s ok
+[43/80] e-b5 fixture=allocate-1024 process rep=9 3.6s ok
+[44/80] e-b5 fixture=spin process rep=20 5.9s ok
+[45/80] e-b5 fixture=allocate-1024 process rep=14 3.8s ok
+[46/80] e-b5 fixture=spin process rep=14 6.1s ok
+[47/80] e-b5 fixture=allocate-1024 process rep=8 3.5s ok
+[48/80] e-b5 fixture=allocate-256 process rep=14 2.5s ok
+[49/80] e-b5 fixture=spin process rep=4 6.0s ok
+[50/80] e-b5 fixture=allocate-1024 process rep=5 3.7s ok
+[51/80] e-b5 fixture=success-after-timeout process rep=5 3.8s ok
+[52/80] e-b5 fixture=allocate-1024 process rep=15 3.6s ok
+[53/80] e-b5 fixture=spin process rep=2 6.0s ok
+[54/80] e-b5 fixture=spin process rep=15 5.9s ok
+[55/80] e-b5 fixture=success-after-timeout process rep=6 3.8s ok
+[56/80] e-b5 fixture=allocate-256 process rep=2 2.5s ok
+[57/80] e-b5 fixture=allocate-1024 process rep=1 3.5s ok
+[58/80] e-b5 fixture=allocate-256 process rep=7 2.5s ok
+[59/80] e-b5 fixture=allocate-1024 process rep=18 3.5s ok
+[60/80] e-b5 fixture=allocate-256 process rep=15 2.6s ok
+[61/80] e-b5 fixture=spin process rep=12 6.0s ok
+[62/80] e-b5 fixture=spin process rep=7 5.9s ok
+[63/80] e-b5 fixture=success-after-timeout process rep=20 3.8s ok
+[64/80] e-b5 fixture=success-after-timeout process rep=14 3.9s ok
+[65/80] e-b5 fixture=allocate-256 process rep=1 2.5s ok
+[66/80] e-b5 fixture=spin process rep=16 6.0s ok
+[67/80] e-b5 fixture=spin process rep=10 6.0s ok
+[68/80] e-b5 fixture=allocate-256 process rep=4 2.6s ok
+[69/80] e-b5 fixture=success-after-timeout process rep=3 3.9s ok
+[70/80] e-b5 fixture=allocate-256 process rep=13 2.5s ok
+[71/80] e-b5 fixture=allocate-1024 process rep=7 3.5s ok
+[72/80] e-b5 fixture=spin process rep=9 5.9s ok
+[73/80] e-b5 fixture=success-after-timeout process rep=1 3.9s ok
+[74/80] e-b5 fixture=spin process rep=18 6.0s ok
+[75/80] e-b5 fixture=success-after-timeout process rep=4 3.9s ok
+[76/80] e-b5 fixture=allocate-256 process rep=16 2.5s ok
+[77/80] e-b5 fixture=allocate-1024 process rep=13 3.5s ok
+[78/80] e-b5 fixture=allocate-256 process rep=9 2.5s ok
+[79/80] e-b5 fixture=success-after-timeout process rep=13 3.8s ok
+[80/80] e-b5 fixture=allocate-256 process rep=18 2.6s ok
+wrote docs/benchmarks/phase-b/summary.md
+=== e-b1 2026-12-30T17:36:03-05:00
+e-b1: 240 runs to go
+[1/240] e-b1 signal=SIGABRT,lease_ms=10000 thread rep=20 17.1s ok
+[2/240] e-b1 signal=SIGABRT,lease_ms=10000 process rep=20 9.3s ok
+[3/240] e-b1 signal=SIGABRT,lease_ms=1000 thread rep=2 8.3s ok
+[4/240] e-b1 signal=SIGABRT,lease_ms=1000 process rep=2 8.4s ok
+[5/240] e-b1 signal=SIGKILL,lease_ms=10000 process rep=1 7.9s ok
+[6/240] e-b1 signal=SIGKILL,lease_ms=10000 thread rep=1 17.1s ok
+[7/240] e-b1 signal=SIGABRT,lease_ms=1000 process rep=11 8.0s ok
+[8/240] e-b1 signal=SIGABRT,lease_ms=1000 thread rep=11 7.9s ok
+[9/240] e-b1 signal=SIGSEGV,lease_ms=10000 thread rep=9 17.2s ok
+[10/240] e-b1 signal=SIGSEGV,lease_ms=10000 process rep=9 7.8s ok
+[11/240] e-b1 signal=SIGSEGV,lease_ms=1000 process rep=2 9.6s ok
+[12/240] e-b1 signal=SIGSEGV,lease_ms=1000 thread rep=2 9.5s ok
+[13/240] e-b1 signal=SIGKILL,lease_ms=1000 process rep=5 8.5s ok
+[14/240] e-b1 signal=SIGKILL,lease_ms=1000 thread rep=5 8.2s ok
+[15/240] e-b1 signal=SIGSEGV,lease_ms=10000 thread rep=20 17.1s ok
+[16/240] e-b1 signal=SIGSEGV,lease_ms=10000 process rep=20 9.6s ok
+[17/240] e-b1 signal=SIGKILL,lease_ms=10000 process rep=19 8.0s ok
+[18/240] e-b1 signal=SIGKILL,lease_ms=10000 thread rep=19 17.1s ok
+[19/240] e-b1 signal=SIGKILL,lease_ms=1000 thread rep=11 8.2s ok
+[20/240] e-b1 signal=SIGKILL,lease_ms=1000 process rep=11 8.5s ok
+[21/240] e-b1 signal=SIGKILL,lease_ms=1000 thread rep=15 8.8s ok
+[22/240] e-b1 signal=SIGKILL,lease_ms=1000 process rep=15 8.8s ok
+[23/240] e-b1 signal=SIGABRT,lease_ms=1000 process rep=16 9.5s ok
+[24/240] e-b1 signal=SIGABRT,lease_ms=1000 thread rep=16 9.5s ok
+[25/240] e-b1 signal=SIGKILL,lease_ms=10000 thread rep=3 17.2s ok
+[26/240] e-b1 signal=SIGKILL,lease_ms=10000 process rep=3 8.1s ok
+[27/240] e-b1 signal=SIGSEGV,lease_ms=10000 thread rep=19 17.2s ok
+[28/240] e-b1 signal=SIGSEGV,lease_ms=10000 process rep=19 7.9s ok
+[29/240] e-b1 signal=SIGABRT,lease_ms=10000 thread rep=15 17.1s ok
+[30/240] e-b1 signal=SIGABRT,lease_ms=10000 process rep=15 8.4s ok
+[31/240] e-b1 signal=SIGSEGV,lease_ms=10000 thread rep=12 17.1s ok
+[32/240] e-b1 signal=SIGSEGV,lease_ms=10000 process rep=12 8.9s ok
+[33/240] e-b1 signal=SIGSEGV,lease_ms=10000 thread rep=14 17.1s ok
+[34/240] e-b1 signal=SIGSEGV,lease_ms=10000 process rep=14 8.9s ok
+[35/240] e-b1 signal=SIGSEGV,lease_ms=1000 process rep=13 9.0s ok
+[36/240] e-b1 signal=SIGSEGV,lease_ms=1000 thread rep=13 8.8s ok
+[37/240] e-b1 signal=SIGABRT,lease_ms=1000 thread rep=15 8.5s ok
+[38/240] e-b1 signal=SIGABRT,lease_ms=1000 process rep=15 8.7s ok
+[39/240] e-b1 signal=SIGKILL,lease_ms=1000 thread rep=10 7.9s ok
+[40/240] e-b1 signal=SIGKILL,lease_ms=1000 process rep=10 8.0s ok
+[41/240] e-b1 signal=SIGABRT,lease_ms=1000 thread rep=3 8.3s ok
+[42/240] e-b1 signal=SIGABRT,lease_ms=1000 process rep=3 8.3s ok
+[43/240] e-b1 signal=SIGABRT,lease_ms=10000 process rep=17 9.0s ok
+[44/240] e-b1 signal=SIGABRT,lease_ms=10000 thread rep=17 17.1s ok
+[45/240] e-b1 signal=SIGABRT,lease_ms=1000 process rep=17 8.1s ok
+[46/240] e-b1 signal=SIGABRT,lease_ms=1000 thread rep=17 8.2s ok
+[47/240] e-b1 signal=SIGABRT,lease_ms=1000 process rep=14 9.3s ok
+[48/240] e-b1 signal=SIGABRT,lease_ms=1000 thread rep=14 9.1s ok
+[49/240] e-b1 signal=SIGKILL,lease_ms=10000 thread rep=20 17.2s ok
+[50/240] e-b1 signal=SIGKILL,lease_ms=10000 process rep=20 8.2s ok
+[51/240] e-b1 signal=SIGKILL,lease_ms=10000 process rep=17 8.6s ok
+[52/240] e-b1 signal=SIGKILL,lease_ms=10000 thread rep=17 17.1s ok
+[53/240] e-b1 signal=SIGABRT,lease_ms=10000 process rep=6 9.5s ok
+[54/240] e-b1 signal=SIGABRT,lease_ms=10000 thread rep=6 17.1s ok
+[55/240] e-b1 signal=SIGSEGV,lease_ms=1000 process rep=11 9.0s ok
+[56/240] e-b1 signal=SIGSEGV,lease_ms=1000 thread rep=11 9.0s ok
+[57/240] e-b1 signal=SIGKILL,lease_ms=1000 process rep=17 8.1s ok
+[58/240] e-b1 signal=SIGKILL,lease_ms=1000 thread rep=17 7.9s ok
+[59/240] e-b1 signal=SIGKILL,lease_ms=10000 process rep=14 9.0s ok
+[60/240] e-b1 signal=SIGKILL,lease_ms=10000 thread rep=14 17.2s ok
+[61/240] e-b1 signal=SIGKILL,lease_ms=10000 thread rep=5 17.1s ok
+[62/240] e-b1 signal=SIGKILL,lease_ms=10000 process rep=5 9.4s ok
+[63/240] e-b1 signal=SIGKILL,lease_ms=1000 process rep=7 9.5s ok
+[64/240] e-b1 signal=SIGKILL,lease_ms=1000 thread rep=7 9.6s ok
+[65/240] e-b1 signal=SIGABRT,lease_ms=1000 thread rep=5 8.5s ok
+[66/240] e-b1 signal=SIGABRT,lease_ms=1000 process rep=5 8.5s ok
+[67/240] e-b1 signal=SIGKILL,lease_ms=1000 process rep=6 8.9s ok
+[68/240] e-b1 signal=SIGKILL,lease_ms=1000 thread rep=6 8.8s ok
+[69/240] e-b1 signal=SIGKILL,lease_ms=10000 thread rep=16 17.1s ok
+[70/240] e-b1 signal=SIGKILL,lease_ms=10000 process rep=16 9.2s ok
+[71/240] e-b1 signal=SIGSEGV,lease_ms=10000 thread rep=15 17.1s ok
+[72/240] e-b1 signal=SIGSEGV,lease_ms=10000 process rep=15 9.1s ok
+[73/240] e-b1 signal=SIGKILL,lease_ms=1000 process rep=12 9.5s ok
+[74/240] e-b1 signal=SIGKILL,lease_ms=1000 thread rep=12 9.1s ok
+[75/240] e-b1 signal=SIGABRT,lease_ms=10000 process rep=5 9.6s ok
+[76/240] e-b1 signal=SIGABRT,lease_ms=10000 thread rep=5 17.0s ok
+[77/240] e-b1 signal=SIGSEGV,lease_ms=1000 process rep=4 8.1s ok
+[78/240] e-b1 signal=SIGSEGV,lease_ms=1000 thread rep=4 7.8s ok
+[79/240] e-b1 signal=SIGABRT,lease_ms=10000 thread rep=13 17.1s ok
+[80/240] e-b1 signal=SIGABRT,lease_ms=10000 process rep=13 8.5s ok
+[81/240] e-b1 signal=SIGKILL,lease_ms=10000 process rep=11 9.5s ok
+[82/240] e-b1 signal=SIGKILL,lease_ms=10000 thread rep=11 17.1s ok
+[83/240] e-b1 signal=SIGSEGV,lease_ms=10000 thread rep=7 17.1s ok
+[84/240] e-b1 signal=SIGSEGV,lease_ms=10000 process rep=7 9.0s ok
+[85/240] e-b1 signal=SIGABRT,lease_ms=10000 process rep=18 8.7s ok
+[86/240] e-b1 signal=SIGABRT,lease_ms=10000 thread rep=18 17.1s ok
+[87/240] e-b1 signal=SIGKILL,lease_ms=10000 process rep=6 8.6s ok
+[88/240] e-b1 signal=SIGKILL,lease_ms=10000 thread rep=6 17.1s ok
+[89/240] e-b1 signal=SIGSEGV,lease_ms=1000 thread rep=12 8.8s ok
+[90/240] e-b1 signal=SIGSEGV,lease_ms=1000 process rep=12 9.0s ok
+[91/240] e-b1 signal=SIGKILL,lease_ms=10000 thread rep=12 17.1s ok
+[92/240] e-b1 signal=SIGKILL,lease_ms=10000 process rep=12 9.1s ok
+[93/240] e-b1 signal=SIGABRT,lease_ms=1000 process rep=19 9.6s ok
+[94/240] e-b1 signal=SIGABRT,lease_ms=1000 thread rep=19 9.6s ok
+[95/240] e-b1 signal=SIGSEGV,lease_ms=1000 thread rep=20 8.2s ok
+[96/240] e-b1 signal=SIGSEGV,lease_ms=1000 process rep=20 8.4s ok
+[97/240] e-b1 signal=SIGKILL,lease_ms=1000 thread rep=20 8.2s ok
+[98/240] e-b1 signal=SIGKILL,lease_ms=1000 process rep=20 8.5s ok
+[99/240] e-b1 signal=SIGSEGV,lease_ms=10000 thread rep=5 17.2s ok
+[100/240] e-b1 signal=SIGSEGV,lease_ms=10000 process rep=5 8.8s ok
+[101/240] e-b1 signal=SIGSEGV,lease_ms=1000 process rep=3 7.6s ok
+[102/240] e-b1 signal=SIGSEGV,lease_ms=1000 thread rep=3 7.4s ok
+[103/240] e-b1 signal=SIGSEGV,lease_ms=10000 process rep=6 7.8s ok
+[104/240] e-b1 signal=SIGSEGV,lease_ms=10000 thread rep=6 17.0s ok
+[105/240] e-b1 signal=SIGABRT,lease_ms=1000 process rep=1 8.7s ok
+[106/240] e-b1 signal=SIGABRT,lease_ms=1000 thread rep=1 8.5s ok
+[107/240] e-b1 signal=SIGABRT,lease_ms=10000 process rep=14 8.1s ok
+[108/240] e-b1 signal=SIGABRT,lease_ms=10000 thread rep=14 17.0s ok
+[109/240] e-b1 signal=SIGSEGV,lease_ms=1000 process rep=6 9.1s ok
+[110/240] e-b1 signal=SIGSEGV,lease_ms=1000 thread rep=6 8.9s ok
+[111/240] e-b1 signal=SIGSEGV,lease_ms=10000 process rep=2 8.1s ok
+[112/240] e-b1 signal=SIGSEGV,lease_ms=10000 thread rep=2 17.1s ok
+[113/240] e-b1 signal=SIGKILL,lease_ms=10000 thread rep=2 17.1s ok
+[114/240] e-b1 signal=SIGKILL,lease_ms=10000 process rep=2 8.8s ok
+[115/240] e-b1 signal=SIGSEGV,lease_ms=1000 process rep=8 8.0s ok
+[116/240] e-b1 signal=SIGSEGV,lease_ms=1000 thread rep=8 7.9s ok
+[117/240] e-b1 signal=SIGKILL,lease_ms=1000 process rep=8 9.6s ok
+[118/240] e-b1 signal=SIGKILL,lease_ms=1000 thread rep=8 9.5s ok
+[119/240] e-b1 signal=SIGKILL,lease_ms=1000 thread rep=19 7.4s ok
+[120/240] e-b1 signal=SIGKILL,lease_ms=1000 process rep=19 7.8s ok
+[121/240] e-b1 signal=SIGABRT,lease_ms=1000 thread rep=20 8.3s ok
+[122/240] e-b1 signal=SIGABRT,lease_ms=1000 process rep=20 8.1s ok
+[123/240] e-b1 signal=SIGSEGV,lease_ms=1000 process rep=7 8.9s ok
+[124/240] e-b1 signal=SIGSEGV,lease_ms=1000 thread rep=7 8.9s ok
+[125/240] e-b1 signal=SIGABRT,lease_ms=1000 thread rep=9 9.2s ok
+[126/240] e-b1 signal=SIGABRT,lease_ms=1000 process rep=9 9.6s ok
+[127/240] e-b1 signal=SIGKILL,lease_ms=10000 thread rep=4 17.2s ok
+[128/240] e-b1 signal=SIGKILL,lease_ms=10000 process rep=4 7.7s ok
+[129/240] e-b1 signal=SIGABRT,lease_ms=10000 thread rep=4 17.1s ok
+[130/240] e-b1 signal=SIGABRT,lease_ms=10000 process rep=4 7.9s ok
+[131/240] e-b1 signal=SIGSEGV,lease_ms=1000 thread rep=14 7.8s ok
+[132/240] e-b1 signal=SIGSEGV,lease_ms=1000 process rep=14 8.2s ok
+[133/240] e-b1 signal=SIGABRT,lease_ms=1000 process rep=7 8.8s ok
+[134/240] e-b1 signal=SIGABRT,lease_ms=1000 thread rep=7 8.9s ok
+[135/240] e-b1 signal=SIGKILL,lease_ms=10000 process rep=18 9.5s ok
+[136/240] e-b1 signal=SIGKILL,lease_ms=10000 thread rep=18 17.1s ok
+[137/240] e-b1 signal=SIGSEGV,lease_ms=1000 process rep=19 9.2s ok
+[138/240] e-b1 signal=SIGSEGV,lease_ms=1000 thread rep=19 9.3s ok
+[139/240] e-b1 signal=SIGSEGV,lease_ms=10000 thread rep=17 17.1s ok
+[140/240] e-b1 signal=SIGSEGV,lease_ms=10000 process rep=17 8.5s ok
+[141/240] e-b1 signal=SIGABRT,lease_ms=10000 thread rep=19 17.0s ok
+[142/240] e-b1 signal=SIGABRT,lease_ms=10000 process rep=19 8.0s ok
+[143/240] e-b1 signal=SIGSEGV,lease_ms=1000 thread rep=5 8.9s ok
+[144/240] e-b1 signal=SIGSEGV,lease_ms=1000 process rep=5 9.1s ok
+[145/240] e-b1 signal=SIGABRT,lease_ms=1000 process rep=12 8.7s ok
+[146/240] e-b1 signal=SIGABRT,lease_ms=1000 thread rep=12 8.5s ok
+[147/240] e-b1 signal=SIGSEGV,lease_ms=10000 process rep=11 7.9s ok
+[148/240] e-b1 signal=SIGSEGV,lease_ms=10000 thread rep=11 17.1s ok
+[149/240] e-b1 signal=SIGABRT,lease_ms=10000 process rep=12 9.5s ok
+[150/240] e-b1 signal=SIGABRT,lease_ms=10000 thread rep=12 17.1s ok
+[151/240] e-b1 signal=SIGSEGV,lease_ms=1000 thread rep=17 8.0s ok
+[152/240] e-b1 signal=SIGSEGV,lease_ms=1000 process rep=17 8.0s ok
+[153/240] e-b1 signal=SIGKILL,lease_ms=10000 thread rep=9 17.2s ok
+[154/240] e-b1 signal=SIGKILL,lease_ms=10000 process rep=9 8.6s ok
+waiting for a quiet host (1.8 cores busy elsewhere)
+[155/240] e-b1 signal=SIGSEGV,lease_ms=10000 thread rep=8 17.0s ok
+[156/240] e-b1 signal=SIGSEGV,lease_ms=10000 process rep=8 9.1s ok
+[157/240] e-b1 signal=SIGABRT,lease_ms=1000 thread rep=6 8.6s ok
+[158/240] e-b1 signal=SIGABRT,lease_ms=1000 process rep=6 8.7s ok
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (6.8 cores busy elsewhere)
+waiting for a quiet host (15.3 cores busy elsewhere)
+waiting for a quiet host (14.8 cores busy elsewhere)
+waiting for a quiet host (13.9 cores busy elsewhere)
+waiting for a quiet host (15.9 cores busy elsewhere)
+waiting for a quiet host (14.9 cores busy elsewhere)
+waiting for a quiet host (14.3 cores busy elsewhere)
+waiting for a quiet host (15.2 cores busy elsewhere)
+waiting for a quiet host (14.5 cores busy elsewhere)
+waiting for a quiet host (14.8 cores busy elsewhere)
+waiting for a quiet host (14.4 cores busy elsewhere)
+waiting for a quiet host (13.7 cores busy elsewhere)
+waiting for a quiet host (14.9 cores busy elsewhere)
+waiting for a quiet host (15.3 cores busy elsewhere)
+waiting for a quiet host (14.8 cores busy elsewhere)
+waiting for a quiet host (14.8 cores busy elsewhere)
+waiting for a quiet host (15.2 cores busy elsewhere)
+waiting for a quiet host (15.0 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+[159/240] e-b1 signal=SIGSEGV,lease_ms=1000 process rep=15 8.9s ok
+waiting for a quiet host (4.3 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (4.7 cores busy elsewhere)
+waiting for a quiet host (7.9 cores busy elsewhere)
+waiting for a quiet host (6.2 cores busy elsewhere)
+waiting for a quiet host (8.3 cores busy elsewhere)
+waiting for a quiet host (9.2 cores busy elsewhere)
+waiting for a quiet host (8.6 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (5.4 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (15.4 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (5.2 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (5.7 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (6.2 cores busy elsewhere)
+waiting for a quiet host (6.8 cores busy elsewhere)
+waiting for a quiet host (7.1 cores busy elsewhere)
+waiting for a quiet host (6.2 cores busy elsewhere)
+waiting for a quiet host (7.1 cores busy elsewhere)
+waiting for a quiet host (9.7 cores busy elsewhere)
+waiting for a quiet host (9.7 cores busy elsewhere)
+waiting for a quiet host (11.5 cores busy elsewhere)
+waiting for a quiet host (12.2 cores busy elsewhere)
+waiting for a quiet host (13.6 cores busy elsewhere)
+waiting for a quiet host (14.0 cores busy elsewhere)
+waiting for a quiet host (12.3 cores busy elsewhere)
+waiting for a quiet host (12.6 cores busy elsewhere)
+waiting for a quiet host (11.2 cores busy elsewhere)
+waiting for a quiet host (10.2 cores busy elsewhere)
+waiting for a quiet host (10.5 cores busy elsewhere)
+waiting for a quiet host (11.1 cores busy elsewhere)
+waiting for a quiet host (11.6 cores busy elsewhere)
+waiting for a quiet host (13.0 cores busy elsewhere)
+waiting for a quiet host (12.8 cores busy elsewhere)
+waiting for a quiet host (12.5 cores busy elsewhere)
+waiting for a quiet host (14.4 cores busy elsewhere)
+waiting for a quiet host (14.3 cores busy elsewhere)
+waiting for a quiet host (14.1 cores busy elsewhere)
+waiting for a quiet host (14.6 cores busy elsewhere)
+waiting for a quiet host (13.0 cores busy elsewhere)
+waiting for a quiet host (11.1 cores busy elsewhere)
+waiting for a quiet host (12.5 cores busy elsewhere)
+waiting for a quiet host (13.4 cores busy elsewhere)
+waiting for a quiet host (12.6 cores busy elsewhere)
+waiting for a quiet host (12.4 cores busy elsewhere)
+waiting for a quiet host (12.0 cores busy elsewhere)
+waiting for a quiet host (12.5 cores busy elsewhere)
+waiting for a quiet host (14.1 cores busy elsewhere)
+waiting for a quiet host (14.3 cores busy elsewhere)
+waiting for a quiet host (13.7 cores busy elsewhere)
+waiting for a quiet host (14.4 cores busy elsewhere)
+waiting for a quiet host (15.2 cores busy elsewhere)
+waiting for a quiet host (14.6 cores busy elsewhere)
+waiting for a quiet host (14.6 cores busy elsewhere)
+waiting for a quiet host (14.8 cores busy elsewhere)
+waiting for a quiet host (14.4 cores busy elsewhere)
+waiting for a quiet host (12.6 cores busy elsewhere)
+waiting for a quiet host (13.5 cores busy elsewhere)
+waiting for a quiet host (12.8 cores busy elsewhere)
+waiting for a quiet host (9.4 cores busy elsewhere)
+waiting for a quiet host (10.8 cores busy elsewhere)
+waiting for a quiet host (10.7 cores busy elsewhere)
+waiting for a quiet host (11.1 cores busy elsewhere)
+waiting for a quiet host (13.0 cores busy elsewhere)
+waiting for a quiet host (13.7 cores busy elsewhere)
+waiting for a quiet host (15.7 cores busy elsewhere)
+waiting for a quiet host (15.7 cores busy elsewhere)
+waiting for a quiet host (15.5 cores busy elsewhere)
+waiting for a quiet host (15.1 cores busy elsewhere)
+waiting for a quiet host (15.5 cores busy elsewhere)
+waiting for a quiet host (15.1 cores busy elsewhere)
+waiting for a quiet host (15.5 cores busy elsewhere)
+waiting for a quiet host (14.8 cores busy elsewhere)
+waiting for a quiet host (15.4 cores busy elsewhere)
+waiting for a quiet host (15.2 cores busy elsewhere)
+waiting for a quiet host (15.1 cores busy elsewhere)
+waiting for a quiet host (14.7 cores busy elsewhere)
+waiting for a quiet host (14.3 cores busy elsewhere)
+waiting for a quiet host (15.4 cores busy elsewhere)
+waiting for a quiet host (15.3 cores busy elsewhere)
+waiting for a quiet host (15.5 cores busy elsewhere)
+waiting for a quiet host (15.4 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (15.4 cores busy elsewhere)
+waiting for a quiet host (15.9 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (15.5 cores busy elsewhere)
+waiting for a quiet host (15.6 cores busy elsewhere)
+waiting for a quiet host (15.7 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (15.0 cores busy elsewhere)
+waiting for a quiet host (15.9 cores busy elsewhere)
+waiting for a quiet host (11.6 cores busy elsewhere)
+waiting for a quiet host (14.0 cores busy elsewhere)
+waiting for a quiet host (11.7 cores busy elsewhere)
+waiting for a quiet host (10.7 cores busy elsewhere)
+waiting for a quiet host (12.5 cores busy elsewhere)
+waiting for a quiet host (10.6 cores busy elsewhere)
+waiting for a quiet host (9.7 cores busy elsewhere)
+waiting for a quiet host (10.5 cores busy elsewhere)
+waiting for a quiet host (11.8 cores busy elsewhere)
+waiting for a quiet host (11.5 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (14.5 cores busy elsewhere)
+waiting for a quiet host (15.3 cores busy elsewhere)
+waiting for a quiet host (15.7 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (15.6 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (15.3 cores busy elsewhere)
+waiting for a quiet host (15.4 cores busy elsewhere)
+waiting for a quiet host (15.6 cores busy elsewhere)
+waiting for a quiet host (15.5 cores busy elsewhere)
+waiting for a quiet host (15.5 cores busy elsewhere)
+waiting for a quiet host (14.9 cores busy elsewhere)
+waiting for a quiet host (15.6 cores busy elsewhere)
+waiting for a quiet host (15.5 cores busy elsewhere)
+waiting for a quiet host (14.6 cores busy elsewhere)
+waiting for a quiet host (15.5 cores busy elsewhere)
+waiting for a quiet host (15.4 cores busy elsewhere)
+waiting for a quiet host (15.0 cores busy elsewhere)
+waiting for a quiet host (15.1 cores busy elsewhere)
+waiting for a quiet host (15.0 cores busy elsewhere)
+waiting for a quiet host (14.8 cores busy elsewhere)
+waiting for a quiet host (14.7 cores busy elsewhere)
+waiting for a quiet host (14.8 cores busy elsewhere)
+waiting for a quiet host (14.4 cores busy elsewhere)
+waiting for a quiet host (13.4 cores busy elsewhere)
+waiting for a quiet host (13.0 cores busy elsewhere)
+waiting for a quiet host (14.3 cores busy elsewhere)
+waiting for a quiet host (14.8 cores busy elsewhere)
+waiting for a quiet host (12.6 cores busy elsewhere)
+waiting for a quiet host (5.7 cores busy elsewhere)
+waiting for a quiet host (6.5 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (4.3 cores busy elsewhere)
+waiting for a quiet host (5.4 cores busy elsewhere)
+waiting for a quiet host (7.0 cores busy elsewhere)
+waiting for a quiet host (7.4 cores busy elsewhere)
+waiting for a quiet host (7.9 cores busy elsewhere)
+waiting for a quiet host (5.9 cores busy elsewhere)
+waiting for a quiet host (5.6 cores busy elsewhere)
+waiting for a quiet host (5.6 cores busy elsewhere)
+waiting for a quiet host (6.2 cores busy elsewhere)
+waiting for a quiet host (5.4 cores busy elsewhere)
+waiting for a quiet host (5.6 cores busy elsewhere)
+waiting for a quiet host (4.9 cores busy elsewhere)
+waiting for a quiet host (5.2 cores busy elsewhere)
+waiting for a quiet host (6.8 cores busy elsewhere)
+waiting for a quiet host (4.8 cores busy elsewhere)
+waiting for a quiet host (5.4 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (4.8 cores busy elsewhere)
+waiting for a quiet host (6.6 cores busy elsewhere)
+waiting for a quiet host (5.5 cores busy elsewhere)
+waiting for a quiet host (4.9 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (5.4 cores busy elsewhere)
+waiting for a quiet host (4.3 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (7.5 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (5.0 cores busy elsewhere)
+waiting for a quiet host (9.2 cores busy elsewhere)
+waiting for a quiet host (15.3 cores busy elsewhere)
+waiting for a quiet host (15.1 cores busy elsewhere)
+waiting for a quiet host (11.6 cores busy elsewhere)
+waiting for a quiet host (9.2 cores busy elsewhere)
+waiting for a quiet host (4.3 cores busy elsewhere)
+waiting for a quiet host (5.7 cores busy elsewhere)
+waiting for a quiet host (4.2 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+[160/240] e-b1 signal=SIGSEGV,lease_ms=1000 thread rep=15 10.1s ok
+waiting for a quiet host (1.8 cores busy elsewhere)
+[161/240] e-b1 signal=SIGKILL,lease_ms=10000 thread rep=8 17.2s ok
+[162/240] e-b1 signal=SIGKILL,lease_ms=10000 process rep=8 8.0s ok
+waiting for a quiet host (6.1 cores busy elsewhere)
+waiting for a quiet host (5.4 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (5.4 cores busy elsewhere)
+waiting for a quiet host (4.7 cores busy elsewhere)
+waiting for a quiet host (5.6 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (5.9 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (6.6 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (5.0 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+[163/240] e-b1 signal=SIGABRT,lease_ms=10000 process rep=7 9.7s ok
+[164/240] e-b1 signal=SIGABRT,lease_ms=10000 thread rep=7 17.1s ok
+[165/240] e-b1 signal=SIGKILL,lease_ms=1000 thread rep=2 8.7s ok
+[166/240] e-b1 signal=SIGKILL,lease_ms=1000 process rep=2 8.7s ok
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (6.8 cores busy elsewhere)
+waiting for a quiet host (5.9 cores busy elsewhere)
+waiting for a quiet host (8.1 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (5.5 cores busy elsewhere)
+waiting for a quiet host (7.2 cores busy elsewhere)
+waiting for a quiet host (5.9 cores busy elsewhere)
+waiting for a quiet host (5.6 cores busy elsewhere)
+waiting for a quiet host (5.4 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (4.1 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (6.4 cores busy elsewhere)
+waiting for a quiet host (4.1 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (4.1 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (5.9 cores busy elsewhere)
+waiting for a quiet host (5.3 cores busy elsewhere)
+waiting for a quiet host (6.3 cores busy elsewhere)
+waiting for a quiet host (9.3 cores busy elsewhere)
+waiting for a quiet host (9.6 cores busy elsewhere)
+waiting for a quiet host (11.0 cores busy elsewhere)
+waiting for a quiet host (5.6 cores busy elsewhere)
+waiting for a quiet host (5.4 cores busy elsewhere)
+waiting for a quiet host (5.5 cores busy elsewhere)
+waiting for a quiet host (4.2 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (4.9 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (4.3 cores busy elsewhere)
+waiting for a quiet host (5.5 cores busy elsewhere)
+waiting for a quiet host (5.9 cores busy elsewhere)
+waiting for a quiet host (5.8 cores busy elsewhere)
+waiting for a quiet host (5.6 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (4.7 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (4.7 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (5.6 cores busy elsewhere)
+waiting for a quiet host (6.3 cores busy elsewhere)
+waiting for a quiet host (6.6 cores busy elsewhere)
+waiting for a quiet host (6.5 cores busy elsewhere)
+waiting for a quiet host (6.5 cores busy elsewhere)
+waiting for a quiet host (6.6 cores busy elsewhere)
+waiting for a quiet host (6.8 cores busy elsewhere)
+waiting for a quiet host (6.4 cores busy elsewhere)
+waiting for a quiet host (5.9 cores busy elsewhere)
+waiting for a quiet host (5.7 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (6.1 cores busy elsewhere)
+waiting for a quiet host (6.5 cores busy elsewhere)
+waiting for a quiet host (6.5 cores busy elsewhere)
+waiting for a quiet host (6.4 cores busy elsewhere)
+waiting for a quiet host (5.5 cores busy elsewhere)
+waiting for a quiet host (5.5 cores busy elsewhere)
+waiting for a quiet host (5.3 cores busy elsewhere)
+waiting for a quiet host (5.5 cores busy elsewhere)
+waiting for a quiet host (5.4 cores busy elsewhere)
+waiting for a quiet host (5.4 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+[167/240] e-b1 signal=SIGSEGV,lease_ms=10000 thread rep=10 17.1s ok
+[168/240] e-b1 signal=SIGSEGV,lease_ms=10000 process rep=10 9.1s ok
+[169/240] e-b1 signal=SIGABRT,lease_ms=10000 thread rep=8 17.2s ok
+[170/240] e-b1 signal=SIGABRT,lease_ms=10000 process rep=8 7.8s ok
+[171/240] e-b1 signal=SIGABRT,lease_ms=1000 thread rep=8 8.3s ok
+[172/240] e-b1 signal=SIGABRT,lease_ms=1000 process rep=8 8.5s ok
+[173/240] e-b1 signal=SIGKILL,lease_ms=1000 thread rep=3 9.2s ok
+[174/240] e-b1 signal=SIGKILL,lease_ms=1000 process rep=3 9.4s ok
+[175/240] e-b1 signal=SIGABRT,lease_ms=10000 process rep=2 9.1s ok
+[176/240] e-b1 signal=SIGABRT,lease_ms=10000 thread rep=2 17.2s ok
+[177/240] e-b1 signal=SIGSEGV,lease_ms=1000 thread rep=1 7.8s ok
+[178/240] e-b1 signal=SIGSEGV,lease_ms=1000 process rep=1 8.0s ok
+[179/240] e-b1 signal=SIGKILL,lease_ms=1000 thread rep=14 8.2s ok
+[180/240] e-b1 signal=SIGKILL,lease_ms=1000 process rep=14 8.2s ok
+[181/240] e-b1 signal=SIGSEGV,lease_ms=10000 thread rep=16 17.2s ok
+[182/240] e-b1 signal=SIGSEGV,lease_ms=10000 process rep=16 8.4s ok
+[183/240] e-b1 signal=SIGKILL,lease_ms=10000 process rep=10 8.5s ok
+[184/240] e-b1 signal=SIGKILL,lease_ms=10000 thread rep=10 17.1s ok
+[185/240] e-b1 signal=SIGABRT,lease_ms=1000 process rep=13 8.1s ok
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+[186/240] e-b1 signal=SIGABRT,lease_ms=1000 thread rep=13 7.9s ok
+[187/240] e-b1 signal=SIGKILL,lease_ms=10000 process rep=15 8.8s ok
+[188/240] e-b1 signal=SIGKILL,lease_ms=10000 thread rep=15 17.0s ok
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (5.2 cores busy elsewhere)
+waiting for a quiet host (14.9 cores busy elsewhere)
+waiting for a quiet host (15.5 cores busy elsewhere)
+waiting for a quiet host (15.4 cores busy elsewhere)
+waiting for a quiet host (15.2 cores busy elsewhere)
+waiting for a quiet host (15.3 cores busy elsewhere)
+waiting for a quiet host (14.7 cores busy elsewhere)
+waiting for a quiet host (15.2 cores busy elsewhere)
+waiting for a quiet host (14.8 cores busy elsewhere)
+waiting for a quiet host (14.8 cores busy elsewhere)
+waiting for a quiet host (7.6 cores busy elsewhere)
+waiting for a quiet host (6.2 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+[189/240] e-b1 signal=SIGABRT,lease_ms=10000 thread rep=10 17.1s ok
+waiting for a quiet host (8.4 cores busy elsewhere)
+waiting for a quiet host (8.4 cores busy elsewhere)
+[190/240] e-b1 signal=SIGABRT,lease_ms=10000 process rep=10 9.3s ok
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (10.4 cores busy elsewhere)
+waiting for a quiet host (8.4 cores busy elsewhere)
+[191/240] e-b1 signal=SIGABRT,lease_ms=1000 process rep=10 9.0s ok
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (12.8 cores busy elsewhere)
+waiting for a quiet host (15.5 cores busy elsewhere)
+waiting for a quiet host (15.3 cores busy elsewhere)
+waiting for a quiet host (15.6 cores busy elsewhere)
+waiting for a quiet host (10.2 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+[192/240] e-b1 signal=SIGABRT,lease_ms=1000 thread rep=10 8.9s ok
+[193/240] e-b1 signal=SIGKILL,lease_ms=1000 thread rep=1 8.5s ok
+[194/240] e-b1 signal=SIGKILL,lease_ms=1000 process rep=1 8.7s ok
+[195/240] e-b1 signal=SIGABRT,lease_ms=10000 process rep=11 8.8s ok
+[196/240] e-b1 signal=SIGABRT,lease_ms=10000 thread rep=11 17.0s ok
+[197/240] e-b1 signal=SIGSEGV,lease_ms=10000 process rep=18 9.0s ok
+[198/240] e-b1 signal=SIGSEGV,lease_ms=10000 thread rep=18 17.0s ok
+[199/240] e-b1 signal=SIGSEGV,lease_ms=1000 process rep=16 9.7s ok
+[200/240] e-b1 signal=SIGSEGV,lease_ms=1000 thread rep=16 9.5s ok
+[201/240] e-b1 signal=SIGSEGV,lease_ms=1000 thread rep=10 10.0s ok
+waiting for a quiet host (12.7 cores busy elsewhere)
+waiting for a quiet host (11.5 cores busy elsewhere)
+waiting for a quiet host (11.7 cores busy elsewhere)
+waiting for a quiet host (10.5 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (15.6 cores busy elsewhere)
+waiting for a quiet host (14.9 cores busy elsewhere)
+waiting for a quiet host (15.5 cores busy elsewhere)
+waiting for a quiet host (15.5 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (15.9 cores busy elsewhere)
+waiting for a quiet host (15.9 cores busy elsewhere)
+waiting for a quiet host (15.4 cores busy elsewhere)
+waiting for a quiet host (15.5 cores busy elsewhere)
+waiting for a quiet host (15.7 cores busy elsewhere)
+waiting for a quiet host (15.9 cores busy elsewhere)
+waiting for a quiet host (15.7 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (15.9 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (5.0 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (11.4 cores busy elsewhere)
+waiting for a quiet host (13.4 cores busy elsewhere)
+waiting for a quiet host (11.3 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (7.6 cores busy elsewhere)
+waiting for a quiet host (6.1 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (4.2 cores busy elsewhere)
+waiting for a quiet host (5.6 cores busy elsewhere)
+waiting for a quiet host (5.9 cores busy elsewhere)
+waiting for a quiet host (5.4 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (4.3 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (4.3 cores busy elsewhere)
+waiting for a quiet host (4.7 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (4.7 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+[202/240] e-b1 signal=SIGSEGV,lease_ms=1000 process rep=10 9.1s ok
+[203/240] e-b1 signal=SIGKILL,lease_ms=1000 process rep=4 8.6s ok
+[204/240] e-b1 signal=SIGKILL,lease_ms=1000 thread rep=4 8.5s ok
+[205/240] e-b1 signal=SIGSEGV,lease_ms=10000 thread rep=3 17.1s ok
+waiting for a quiet host (1.5 cores busy elsewhere)
+[206/240] e-b1 signal=SIGSEGV,lease_ms=10000 process rep=3 8.3s ok
+waiting for a quiet host (1.6 cores busy elsewhere)
+[207/240] e-b1 signal=SIGKILL,lease_ms=1000 thread rep=13 8.3s ok
+[208/240] e-b1 signal=SIGKILL,lease_ms=1000 process rep=13 8.3s ok
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (7.4 cores busy elsewhere)
+waiting for a quiet host (7.6 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+[209/240] e-b1 signal=SIGKILL,lease_ms=10000 process rep=7 9.1s ok
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (10.4 cores busy elsewhere)
+waiting for a quiet host (10.6 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (4.1 cores busy elsewhere)
+waiting for a quiet host (6.3 cores busy elsewhere)
+waiting for a quiet host (10.4 cores busy elsewhere)
+waiting for a quiet host (10.5 cores busy elsewhere)
+waiting for a quiet host (10.7 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (13.9 cores busy elsewhere)
+waiting for a quiet host (12.6 cores busy elsewhere)
+waiting for a quiet host (10.6 cores busy elsewhere)
+waiting for a quiet host (10.3 cores busy elsewhere)
+waiting for a quiet host (4.1 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (5.5 cores busy elsewhere)
+waiting for a quiet host (9.1 cores busy elsewhere)
+waiting for a quiet host (6.7 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+[210/240] e-b1 signal=SIGKILL,lease_ms=10000 thread rep=7 17.1s ok
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (7.9 cores busy elsewhere)
+waiting for a quiet host (9.3 cores busy elsewhere)
+waiting for a quiet host (8.5 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+[211/240] e-b1 signal=SIGABRT,lease_ms=10000 thread rep=1 17.1s ok
+[212/240] e-b1 signal=SIGABRT,lease_ms=10000 process rep=1 9.0s ok
+[213/240] e-b1 signal=SIGSEGV,lease_ms=1000 process rep=9 8.0s ok
+[214/240] e-b1 signal=SIGSEGV,lease_ms=1000 thread rep=9 7.8s ok
+[215/240] e-b1 signal=SIGABRT,lease_ms=1000 thread rep=4 8.8s ok
+[216/240] e-b1 signal=SIGABRT,lease_ms=1000 process rep=4 9.1s ok
+[217/240] e-b1 signal=SIGSEGV,lease_ms=10000 thread rep=1 17.1s ok
+[218/240] e-b1 signal=SIGSEGV,lease_ms=10000 process rep=1 8.8s ok
+[219/240] e-b1 signal=SIGSEGV,lease_ms=1000 thread rep=18 8.2s ok
+[220/240] e-b1 signal=SIGSEGV,lease_ms=1000 process rep=18 8.3s ok
+[221/240] e-b1 signal=SIGABRT,lease_ms=10000 thread rep=16 17.1s ok
+[222/240] e-b1 signal=SIGABRT,lease_ms=10000 process rep=16 8.9s ok
+[223/240] e-b1 signal=SIGSEGV,lease_ms=10000 thread rep=4 17.1s ok
+[224/240] e-b1 signal=SIGSEGV,lease_ms=10000 process rep=4 9.4s ok
+[225/240] e-b1 signal=SIGKILL,lease_ms=1000 process rep=16 8.1s ok
+[226/240] e-b1 signal=SIGKILL,lease_ms=1000 thread rep=16 7.8s ok
+[227/240] e-b1 signal=SIGKILL,lease_ms=10000 process rep=13 8.8s ok
+[228/240] e-b1 signal=SIGKILL,lease_ms=10000 thread rep=13 17.1s ok
+[229/240] e-b1 signal=SIGKILL,lease_ms=1000 process rep=9 8.4s ok
+[230/240] e-b1 signal=SIGKILL,lease_ms=1000 thread rep=9 8.2s ok
+[231/240] e-b1 signal=SIGABRT,lease_ms=1000 thread rep=18 8.5s ok
+[232/240] e-b1 signal=SIGABRT,lease_ms=1000 process rep=18 8.6s ok
+[233/240] e-b1 signal=SIGABRT,lease_ms=10000 thread rep=3 17.1s ok
+[234/240] e-b1 signal=SIGABRT,lease_ms=10000 process rep=3 9.3s ok
+[235/240] e-b1 signal=SIGABRT,lease_ms=10000 thread rep=9 17.0s ok
+[236/240] e-b1 signal=SIGABRT,lease_ms=10000 process rep=9 8.8s ok
+[237/240] e-b1 signal=SIGSEGV,lease_ms=10000 thread rep=13 17.1s ok
+[238/240] e-b1 signal=SIGSEGV,lease_ms=10000 process rep=13 7.9s ok
+[239/240] e-b1 signal=SIGKILL,lease_ms=1000 process rep=18 8.0s ok
+[240/240] e-b1 signal=SIGKILL,lease_ms=1000 thread rep=18 7.9s ok
+wrote docs/benchmarks/phase-b/summary.md
+=== e-b0 2026-12-30T20:59:16-05:00
+e-b0: 40 runs to go
+[1/40] e-b0 task=payment,workers=1 thread rep=2 12.3s ok
+[2/40] e-b0 task=payment,workers=1 baseline rep=2 11.7s ok
+[3/40] e-b0 task=echo,workers=16 baseline rep=1 11.8s ok
+[4/40] e-b0 task=echo,workers=16 thread rep=1 11.8s ok
+[5/40] e-b0 task=payment,workers=16 thread rep=3 11.9s ok
+[6/40] e-b0 task=payment,workers=16 baseline rep=3 11.9s ok
+[7/40] e-b0 task=payment,workers=16 baseline rep=5 11.9s ok
+[8/40] e-b0 task=payment,workers=16 thread rep=5 11.9s ok
+[9/40] e-b0 task=echo,workers=16 baseline rep=5 11.8s ok
+[10/40] e-b0 task=echo,workers=16 thread rep=5 11.8s ok
+[11/40] e-b0 task=echo,workers=1 baseline rep=1 11.5s ok
+[12/40] e-b0 task=echo,workers=1 thread rep=1 11.5s ok
+waiting for a quiet host (1.3 cores busy elsewhere)
+[13/40] e-b0 task=payment,workers=16 baseline rep=2 13.3s ok
+[14/40] e-b0 task=payment,workers=16 thread rep=2 12.5s ok
+[15/40] e-b0 task=echo,workers=1 thread rep=2 12.1s ok
+[16/40] e-b0 task=echo,workers=1 baseline rep=2 11.7s ok
+[17/40] e-b0 task=payment,workers=16 baseline rep=1 12.1s ok
+[18/40] e-b0 task=payment,workers=16 thread rep=1 11.9s ok
+[19/40] e-b0 task=echo,workers=16 baseline rep=2 11.8s ok
+[20/40] e-b0 task=echo,workers=16 thread rep=2 11.7s ok
+[21/40] e-b0 task=payment,workers=1 thread rep=1 11.6s ok
+[22/40] e-b0 task=payment,workers=1 baseline rep=1 11.7s ok
+[23/40] e-b0 task=payment,workers=1 baseline rep=4 11.7s ok
+[24/40] e-b0 task=payment,workers=1 thread rep=4 11.7s ok
+[25/40] e-b0 task=payment,workers=1 baseline rep=5 12.0s ok
+[26/40] e-b0 task=payment,workers=1 thread rep=5 12.3s ok
+[27/40] e-b0 task=payment,workers=1 thread rep=3 11.9s ok
+[28/40] e-b0 task=payment,workers=1 baseline rep=3 12.2s ok
+[29/40] e-b0 task=echo,workers=16 thread rep=3 12.4s ok
+[30/40] e-b0 task=echo,workers=16 baseline rep=3 12.4s ok
+[31/40] e-b0 task=echo,workers=1 baseline rep=4 12.6s ok
+[32/40] e-b0 task=echo,workers=1 thread rep=4 12.0s ok
+[33/40] e-b0 task=echo,workers=16 thread rep=4 12.2s ok
+[34/40] e-b0 task=echo,workers=16 baseline rep=4 12.3s ok
+[35/40] e-b0 task=echo,workers=1 thread rep=3 12.3s ok
+[36/40] e-b0 task=echo,workers=1 baseline rep=3 11.6s ok
+[37/40] e-b0 task=payment,workers=16 thread rep=4 12.3s ok
+[38/40] e-b0 task=payment,workers=16 baseline rep=4 12.3s ok
+[39/40] e-b0 task=echo,workers=1 thread rep=5 11.6s ok
+[40/40] e-b0 task=echo,workers=1 baseline rep=5 11.7s ok
+wrote docs/benchmarks/phase-b/summary.md
+=== e-b2a 2026-12-30T21:17:10-05:00
+e-b2a: 40 runs to go
+[1/40] e-b2a task=payment,workers=1 process rep=2 11.8s ok
+[2/40] e-b2a task=payment,workers=1 thread rep=2 11.7s ok
+[3/40] e-b2a task=echo,workers=16 thread rep=1 11.8s ok
+[4/40] e-b2a task=echo,workers=16 process rep=1 11.9s ok
+[5/40] e-b2a task=payment,workers=16 process rep=3 12.0s ok
+[6/40] e-b2a task=payment,workers=16 thread rep=3 11.9s ok
+[7/40] e-b2a task=payment,workers=16 thread rep=5 11.9s ok
+[8/40] e-b2a task=payment,workers=16 process rep=5 11.9s ok
+[9/40] e-b2a task=echo,workers=16 thread rep=5 11.8s ok
+[10/40] e-b2a task=echo,workers=16 process rep=5 11.9s ok
+[11/40] e-b2a task=echo,workers=1 thread rep=1 11.6s ok
+[12/40] e-b2a task=echo,workers=1 process rep=1 11.6s ok
+[13/40] e-b2a task=payment,workers=16 thread rep=2 11.9s ok
+[14/40] e-b2a task=payment,workers=16 process rep=2 12.0s ok
+[15/40] e-b2a task=echo,workers=1 process rep=2 11.8s ok
+[16/40] e-b2a task=echo,workers=1 thread rep=2 11.7s ok
+[17/40] e-b2a task=payment,workers=16 thread rep=1 11.9s ok
+[18/40] e-b2a task=payment,workers=16 process rep=1 11.9s ok
+[19/40] e-b2a task=echo,workers=16 thread rep=2 12.0s ok
+[20/40] e-b2a task=echo,workers=16 process rep=2 11.9s ok
+[21/40] e-b2a task=payment,workers=1 process rep=1 11.7s ok
+[22/40] e-b2a task=payment,workers=1 thread rep=1 11.6s ok
+[23/40] e-b2a task=payment,workers=1 thread rep=4 11.7s ok
+[24/40] e-b2a task=payment,workers=1 process rep=4 11.7s ok
+[25/40] e-b2a task=payment,workers=1 thread rep=5 11.7s ok
+[26/40] e-b2a task=payment,workers=1 process rep=5 11.7s ok
+[27/40] e-b2a task=payment,workers=1 process rep=3 11.8s ok
+[28/40] e-b2a task=payment,workers=1 thread rep=3 11.7s ok
+[29/40] e-b2a task=echo,workers=16 process rep=3 11.8s ok
+[30/40] e-b2a task=echo,workers=16 thread rep=3 11.8s ok
+[31/40] e-b2a task=echo,workers=1 thread rep=4 11.6s ok
+[32/40] e-b2a task=echo,workers=1 process rep=4 11.7s ok
+[33/40] e-b2a task=echo,workers=16 process rep=4 11.8s ok
+[34/40] e-b2a task=echo,workers=16 thread rep=4 11.8s ok
+[35/40] e-b2a task=echo,workers=1 process rep=3 11.7s ok
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (6.3 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (7.2 cores busy elsewhere)
+waiting for a quiet host (9.5 cores busy elsewhere)
+waiting for a quiet host (9.9 cores busy elsewhere)
+waiting for a quiet host (7.4 cores busy elsewhere)
+waiting for a quiet host (6.0 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (14.4 cores busy elsewhere)
+waiting for a quiet host (14.5 cores busy elsewhere)
+waiting for a quiet host (15.5 cores busy elsewhere)
+waiting for a quiet host (15.4 cores busy elsewhere)
+waiting for a quiet host (15.2 cores busy elsewhere)
+waiting for a quiet host (15.6 cores busy elsewhere)
+waiting for a quiet host (15.4 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (15.7 cores busy elsewhere)
+waiting for a quiet host (15.2 cores busy elsewhere)
+waiting for a quiet host (15.9 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (15.7 cores busy elsewhere)
+waiting for a quiet host (15.7 cores busy elsewhere)
+waiting for a quiet host (15.6 cores busy elsewhere)
+waiting for a quiet host (14.6 cores busy elsewhere)
+waiting for a quiet host (13.8 cores busy elsewhere)
+waiting for a quiet host (14.1 cores busy elsewhere)
+waiting for a quiet host (14.8 cores busy elsewhere)
+waiting for a quiet host (14.9 cores busy elsewhere)
+waiting for a quiet host (13.7 cores busy elsewhere)
+waiting for a quiet host (14.8 cores busy elsewhere)
+waiting for a quiet host (15.0 cores busy elsewhere)
+waiting for a quiet host (15.5 cores busy elsewhere)
+waiting for a quiet host (15.4 cores busy elsewhere)
+waiting for a quiet host (15.1 cores busy elsewhere)
+waiting for a quiet host (14.2 cores busy elsewhere)
+waiting for a quiet host (9.5 cores busy elsewhere)
+waiting for a quiet host (9.1 cores busy elsewhere)
+waiting for a quiet host (8.8 cores busy elsewhere)
+waiting for a quiet host (8.9 cores busy elsewhere)
+waiting for a quiet host (7.6 cores busy elsewhere)
+waiting for a quiet host (6.5 cores busy elsewhere)
+waiting for a quiet host (6.6 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (5.8 cores busy elsewhere)
+waiting for a quiet host (5.8 cores busy elsewhere)
+waiting for a quiet host (6.3 cores busy elsewhere)
+waiting for a quiet host (7.7 cores busy elsewhere)
+waiting for a quiet host (5.7 cores busy elsewhere)
+waiting for a quiet host (5.8 cores busy elsewhere)
+waiting for a quiet host (6.1 cores busy elsewhere)
+waiting for a quiet host (6.7 cores busy elsewhere)
+waiting for a quiet host (5.5 cores busy elsewhere)
+waiting for a quiet host (6.0 cores busy elsewhere)
+waiting for a quiet host (6.0 cores busy elsewhere)
+waiting for a quiet host (5.0 cores busy elsewhere)
+waiting for a quiet host (8.2 cores busy elsewhere)
+waiting for a quiet host (7.6 cores busy elsewhere)
+waiting for a quiet host (13.2 cores busy elsewhere)
+waiting for a quiet host (13.4 cores busy elsewhere)
+waiting for a quiet host (13.5 cores busy elsewhere)
+waiting for a quiet host (13.2 cores busy elsewhere)
+waiting for a quiet host (7.2 cores busy elsewhere)
+waiting for a quiet host (7.6 cores busy elsewhere)
+waiting for a quiet host (6.9 cores busy elsewhere)
+waiting for a quiet host (13.5 cores busy elsewhere)
+waiting for a quiet host (12.9 cores busy elsewhere)
+waiting for a quiet host (13.3 cores busy elsewhere)
+waiting for a quiet host (12.5 cores busy elsewhere)
+waiting for a quiet host (5.6 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (5.0 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (5.8 cores busy elsewhere)
+waiting for a quiet host (7.3 cores busy elsewhere)
+waiting for a quiet host (6.8 cores busy elsewhere)
+waiting for a quiet host (7.0 cores busy elsewhere)
+waiting for a quiet host (6.6 cores busy elsewhere)
+waiting for a quiet host (5.8 cores busy elsewhere)
+waiting for a quiet host (5.7 cores busy elsewhere)
+waiting for a quiet host (5.8 cores busy elsewhere)
+waiting for a quiet host (6.3 cores busy elsewhere)
+waiting for a quiet host (6.2 cores busy elsewhere)
+waiting for a quiet host (5.6 cores busy elsewhere)
+waiting for a quiet host (5.7 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (4.3 cores busy elsewhere)
+waiting for a quiet host (4.1 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+[36/40] e-b2a task=echo,workers=1 thread rep=3 13.0s ok
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (7.6 cores busy elsewhere)
+waiting for a quiet host (4.7 cores busy elsewhere)
+waiting for a quiet host (4.8 cores busy elsewhere)
+waiting for a quiet host (6.5 cores busy elsewhere)
+waiting for a quiet host (6.6 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (6.1 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (4.7 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (5.0 cores busy elsewhere)
+waiting for a quiet host (5.7 cores busy elsewhere)
+waiting for a quiet host (6.3 cores busy elsewhere)
+waiting for a quiet host (6.6 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (11.6 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (4.9 cores busy elsewhere)
+waiting for a quiet host (6.2 cores busy elsewhere)
+waiting for a quiet host (7.1 cores busy elsewhere)
+waiting for a quiet host (4.8 cores busy elsewhere)
+waiting for a quiet host (8.1 cores busy elsewhere)
+waiting for a quiet host (7.0 cores busy elsewhere)
+waiting for a quiet host (5.6 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (4.7 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (7.7 cores busy elsewhere)
+waiting for a quiet host (7.9 cores busy elsewhere)
+waiting for a quiet host (7.8 cores busy elsewhere)
+waiting for a quiet host (4.8 cores busy elsewhere)
+waiting for a quiet host (4.9 cores busy elsewhere)
+waiting for a quiet host (4.9 cores busy elsewhere)
+waiting for a quiet host (4.8 cores busy elsewhere)
+waiting for a quiet host (5.7 cores busy elsewhere)
+waiting for a quiet host (11.9 cores busy elsewhere)
+waiting for a quiet host (10.8 cores busy elsewhere)
+waiting for a quiet host (10.6 cores busy elsewhere)
+waiting for a quiet host (10.9 cores busy elsewhere)
+waiting for a quiet host (9.3 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (7.5 cores busy elsewhere)
+waiting for a quiet host (8.1 cores busy elsewhere)
+waiting for a quiet host (7.8 cores busy elsewhere)
+waiting for a quiet host (11.1 cores busy elsewhere)
+waiting for a quiet host (8.2 cores busy elsewhere)
+waiting for a quiet host (8.2 cores busy elsewhere)
+waiting for a quiet host (6.9 cores busy elsewhere)
+waiting for a quiet host (6.0 cores busy elsewhere)
+waiting for a quiet host (4.8 cores busy elsewhere)
+waiting for a quiet host (5.9 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (6.8 cores busy elsewhere)
+waiting for a quiet host (6.5 cores busy elsewhere)
+waiting for a quiet host (5.6 cores busy elsewhere)
+waiting for a quiet host (6.9 cores busy elsewhere)
+waiting for a quiet host (7.6 cores busy elsewhere)
+waiting for a quiet host (7.1 cores busy elsewhere)
+waiting for a quiet host (7.0 cores busy elsewhere)
+waiting for a quiet host (6.5 cores busy elsewhere)
+waiting for a quiet host (6.4 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (4.8 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (4.8 cores busy elsewhere)
+waiting for a quiet host (6.0 cores busy elsewhere)
+waiting for a quiet host (5.9 cores busy elsewhere)
+waiting for a quiet host (5.7 cores busy elsewhere)
+waiting for a quiet host (7.9 cores busy elsewhere)
+waiting for a quiet host (6.0 cores busy elsewhere)
+waiting for a quiet host (8.2 cores busy elsewhere)
+waiting for a quiet host (6.6 cores busy elsewhere)
+waiting for a quiet host (7.0 cores busy elsewhere)
+waiting for a quiet host (6.6 cores busy elsewhere)
+waiting for a quiet host (5.8 cores busy elsewhere)
+waiting for a quiet host (5.8 cores busy elsewhere)
+waiting for a quiet host (5.7 cores busy elsewhere)
+waiting for a quiet host (5.8 cores busy elsewhere)
+waiting for a quiet host (5.9 cores busy elsewhere)
+waiting for a quiet host (5.9 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (5.0 cores busy elsewhere)
+waiting for a quiet host (4.7 cores busy elsewhere)
+waiting for a quiet host (7.8 cores busy elsewhere)
+waiting for a quiet host (7.0 cores busy elsewhere)
+waiting for a quiet host (6.6 cores busy elsewhere)
+waiting for a quiet host (6.5 cores busy elsewhere)
+waiting for a quiet host (7.8 cores busy elsewhere)
+waiting for a quiet host (7.8 cores busy elsewhere)
+waiting for a quiet host (7.3 cores busy elsewhere)
+waiting for a quiet host (5.7 cores busy elsewhere)
+waiting for a quiet host (5.2 cores busy elsewhere)
+waiting for a quiet host (4.7 cores busy elsewhere)
+waiting for a quiet host (6.1 cores busy elsewhere)
+waiting for a quiet host (15.6 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (15.3 cores busy elsewhere)
+waiting for a quiet host (15.6 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (15.6 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (15.0 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (15.7 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (9.0 cores busy elsewhere)
+waiting for a quiet host (15.7 cores busy elsewhere)
+waiting for a quiet host (15.7 cores busy elsewhere)
+waiting for a quiet host (15.6 cores busy elsewhere)
+waiting for a quiet host (14.1 cores busy elsewhere)
+waiting for a quiet host (6.1 cores busy elsewhere)
+waiting for a quiet host (6.9 cores busy elsewhere)
+waiting for a quiet host (6.4 cores busy elsewhere)
+waiting for a quiet host (6.1 cores busy elsewhere)
+waiting for a quiet host (4.9 cores busy elsewhere)
+waiting for a quiet host (5.9 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (4.3 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (4.2 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (4.1 cores busy elsewhere)
+[37/40] e-b2a task=payment,workers=16 process rep=4 15.2s ok
+[38/40] e-b2a task=payment,workers=16 thread rep=4 12.2s ok
+[39/40] e-b2a task=echo,workers=1 process rep=5 11.6s ok
+[40/40] e-b2a task=echo,workers=1 thread rep=5 11.6s ok
+wrote docs/benchmarks/phase-b/summary.md
+=== e-b2b 2026-12-30T22:56:16-05:00
+e-b2b: 40 runs to go
+[1/40] e-b2b task=payment,workers=1 process rep=2 11.3s ok
+[2/40] e-b2b task=payment,workers=1 thread rep=2 11.1s ok
+[3/40] e-b2b task=echo,workers=16 thread rep=1 11.6s ok
+[4/40] e-b2b task=echo,workers=16 process rep=1 11.8s ok
+[5/40] e-b2b task=payment,workers=16 process rep=3 11.7s ok
+[6/40] e-b2b task=payment,workers=16 thread rep=3 11.7s ok
+[7/40] e-b2b task=payment,workers=16 thread rep=5 11.7s ok
+[8/40] e-b2b task=payment,workers=16 process rep=5 11.7s ok
+[9/40] e-b2b task=echo,workers=16 thread rep=5 11.7s ok
+[10/40] e-b2b task=echo,workers=16 process rep=5 11.7s ok
+waiting for a quiet host (1.4 cores busy elsewhere)
+[11/40] e-b2b task=echo,workers=1 thread rep=1 10.9s ok
+[12/40] e-b2b task=echo,workers=1 process rep=1 11.0s ok
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+[13/40] e-b2b task=payment,workers=16 thread rep=2 11.6s ok
+[14/40] e-b2b task=payment,workers=16 process rep=2 11.7s ok
+[15/40] e-b2b task=echo,workers=1 process rep=2 11.0s ok
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (7.2 cores busy elsewhere)
+waiting for a quiet host (7.9 cores busy elsewhere)
+waiting for a quiet host (5.3 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+[16/40] e-b2b task=echo,workers=1 thread rep=2 11.1s ok
+waiting for a quiet host (4.9 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (5.3 cores busy elsewhere)
+waiting for a quiet host (12.4 cores busy elsewhere)
+waiting for a quiet host (6.4 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (6.1 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (13.6 cores busy elsewhere)
+waiting for a quiet host (13.8 cores busy elsewhere)
+waiting for a quiet host (13.9 cores busy elsewhere)
+waiting for a quiet host (13.9 cores busy elsewhere)
+waiting for a quiet host (13.6 cores busy elsewhere)
+waiting for a quiet host (6.0 cores busy elsewhere)
+waiting for a quiet host (11.4 cores busy elsewhere)
+waiting for a quiet host (8.0 cores busy elsewhere)
+waiting for a quiet host (13.0 cores busy elsewhere)
+waiting for a quiet host (14.6 cores busy elsewhere)
+waiting for a quiet host (15.2 cores busy elsewhere)
+waiting for a quiet host (15.3 cores busy elsewhere)
+waiting for a quiet host (15.6 cores busy elsewhere)
+waiting for a quiet host (14.7 cores busy elsewhere)
+waiting for a quiet host (6.9 cores busy elsewhere)
+waiting for a quiet host (5.6 cores busy elsewhere)
+waiting for a quiet host (4.9 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (4.2 cores busy elsewhere)
+waiting for a quiet host (4.7 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (5.0 cores busy elsewhere)
+waiting for a quiet host (5.3 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (10.9 cores busy elsewhere)
+waiting for a quiet host (8.8 cores busy elsewhere)
+waiting for a quiet host (9.2 cores busy elsewhere)
+waiting for a quiet host (7.5 cores busy elsewhere)
+waiting for a quiet host (6.0 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (4.1 cores busy elsewhere)
+[17/40] e-b2b task=payment,workers=16 thread rep=1 11.8s ok
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (4.3 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+[18/40] e-b2b task=payment,workers=16 process rep=1 11.8s ok
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+[19/40] e-b2b task=echo,workers=16 thread rep=2 11.6s ok
+[20/40] e-b2b task=echo,workers=16 process rep=2 11.6s ok
+[21/40] e-b2b task=payment,workers=1 process rep=1 11.0s ok
+[22/40] e-b2b task=payment,workers=1 thread rep=1 10.9s ok
+[23/40] e-b2b task=payment,workers=1 thread rep=4 11.0s ok
+[24/40] e-b2b task=payment,workers=1 process rep=4 11.0s ok
+[25/40] e-b2b task=payment,workers=1 thread rep=5 11.0s ok
+[26/40] e-b2b task=payment,workers=1 process rep=5 11.1s ok
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (10.8 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (5.6 cores busy elsewhere)
+waiting for a quiet host (5.7 cores busy elsewhere)
+waiting for a quiet host (6.5 cores busy elsewhere)
+waiting for a quiet host (4.8 cores busy elsewhere)
+waiting for a quiet host (5.2 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (7.2 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (11.8 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+[27/40] e-b2b task=payment,workers=1 process rep=3 13.1s ok
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+[28/40] e-b2b task=payment,workers=1 thread rep=3 11.8s ok
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (7.8 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (5.3 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (5.0 cores busy elsewhere)
+waiting for a quiet host (4.8 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (6.0 cores busy elsewhere)
+waiting for a quiet host (10.6 cores busy elsewhere)
+waiting for a quiet host (7.4 cores busy elsewhere)
+waiting for a quiet host (9.8 cores busy elsewhere)
+waiting for a quiet host (7.4 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (5.8 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (4.3 cores busy elsewhere)
+waiting for a quiet host (4.3 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (14.8 cores busy elsewhere)
+waiting for a quiet host (13.0 cores busy elsewhere)
+waiting for a quiet host (14.9 cores busy elsewhere)
+waiting for a quiet host (14.4 cores busy elsewhere)
+waiting for a quiet host (12.8 cores busy elsewhere)
+waiting for a quiet host (11.9 cores busy elsewhere)
+waiting for a quiet host (14.1 cores busy elsewhere)
+waiting for a quiet host (13.9 cores busy elsewhere)
+waiting for a quiet host (11.8 cores busy elsewhere)
+waiting for a quiet host (15.2 cores busy elsewhere)
+waiting for a quiet host (15.0 cores busy elsewhere)
+waiting for a quiet host (13.6 cores busy elsewhere)
+waiting for a quiet host (14.7 cores busy elsewhere)
+waiting for a quiet host (13.5 cores busy elsewhere)
+waiting for a quiet host (14.3 cores busy elsewhere)
+waiting for a quiet host (13.3 cores busy elsewhere)
+waiting for a quiet host (14.1 cores busy elsewhere)
+waiting for a quiet host (12.5 cores busy elsewhere)
+waiting for a quiet host (12.3 cores busy elsewhere)
+waiting for a quiet host (11.3 cores busy elsewhere)
+waiting for a quiet host (12.4 cores busy elsewhere)
+waiting for a quiet host (6.4 cores busy elsewhere)
+waiting for a quiet host (11.9 cores busy elsewhere)
+waiting for a quiet host (13.4 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (4.9 cores busy elsewhere)
+waiting for a quiet host (4.1 cores busy elsewhere)
+waiting for a quiet host (9.0 cores busy elsewhere)
+waiting for a quiet host (6.3 cores busy elsewhere)
+waiting for a quiet host (6.2 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (7.7 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (6.6 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (1.0 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+[29/40] e-b2b task=echo,workers=16 process rep=3 9.0s Command '['docker', 'exec', 'epochflow-bench-postgres-1', 'cat', '/sys/fs/cgroup/cpu.stat']' returned non-zero exit status 1.
+waiting for a quiet host (3.3 cores busy elsewhere)
+[30/40] e-b2b task=echo,workers=16 thread rep=3 0.0s [Errno 2] No such file or directory: 'docker'
+[31/40] e-b2b task=echo,workers=1 thread rep=4 0.0s [Errno 2] No such file or directory: 'docker'
+[32/40] e-b2b task=echo,workers=1 process rep=4 0.0s [Errno 2] No such file or directory: 'docker'
+waiting for a quiet host (2.7 cores busy elsewhere)
+[33/40] e-b2b task=echo,workers=16 process rep=4 0.0s [Errno 2] No such file or directory: 'docker'
+[34/40] e-b2b task=echo,workers=16 thread rep=4 0.0s [Errno 2] No such file or directory: 'docker'
+waiting for a quiet host (1.0 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (11.7 cores busy elsewhere)
+waiting for a quiet host (12.8 cores busy elsewhere)
+waiting for a quiet host (10.8 cores busy elsewhere)
+waiting for a quiet host (10.9 cores busy elsewhere)
+waiting for a quiet host (10.3 cores busy elsewhere)
+[35/40] e-b2b task=echo,workers=1 process rep=3 0.0s [Errno 2] No such file or directory: 'docker'
+[36/40] e-b2b task=echo,workers=1 thread rep=3 0.0s [Errno 2] No such file or directory: 'docker'
+[37/40] e-b2b task=payment,workers=16 process rep=4 0.0s [Errno 2] No such file or directory: 'docker'
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+[38/40] e-b2b task=payment,workers=16 thread rep=4 0.0s [Errno 2] No such file or directory: 'docker'
+[39/40] e-b2b task=echo,workers=1 process rep=5 0.0s [Errno 2] No such file or directory: 'docker'
+[40/40] e-b2b task=echo,workers=1 thread rep=5 0.0s [Errno 2] No such file or directory: 'docker'
+wrote docs/benchmarks/phase-b/summary.md
+=== e-b2c 2026-12-31T00:01:30-05:00
+e-b2c: 40 runs to go
+waiting for a quiet host (1.0 cores busy elsewhere)
+[1/40] e-b2c job=long,ckpt=off process rep=2 0.0s [Errno 2] No such file or directory: 'docker'
+[2/40] e-b2c job=long,ckpt=off thread rep=2 0.0s [Errno 2] No such file or directory: 'docker'
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (7.8 cores busy elsewhere)
+waiting for a quiet host (8.4 cores busy elsewhere)
+waiting for a quiet host (8.1 cores busy elsewhere)
+waiting for a quiet host (4.2 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (10.6 cores busy elsewhere)
+waiting for a quiet host (11.1 cores busy elsewhere)
+waiting for a quiet host (11.4 cores busy elsewhere)
+waiting for a quiet host (10.9 cores busy elsewhere)
+waiting for a quiet host (11.3 cores busy elsewhere)
+waiting for a quiet host (16.1 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (12.6 cores busy elsewhere)
+waiting for a quiet host (13.1 cores busy elsewhere)
+waiting for a quiet host (8.7 cores busy elsewhere)
+waiting for a quiet host (12.5 cores busy elsewhere)
+waiting for a quiet host (13.9 cores busy elsewhere)
+waiting for a quiet host (15.8 cores busy elsewhere)
+waiting for a quiet host (13.2 cores busy elsewhere)
+waiting for a quiet host (14.7 cores busy elsewhere)
+waiting for a quiet host (15.1 cores busy elsewhere)
+waiting for a quiet host (14.2 cores busy elsewhere)
+waiting for a quiet host (13.9 cores busy elsewhere)
+waiting for a quiet host (14.3 cores busy elsewhere)
+waiting for a quiet host (14.6 cores busy elsewhere)
+waiting for a quiet host (14.2 cores busy elsewhere)
+waiting for a quiet host (14.6 cores busy elsewhere)
+waiting for a quiet host (13.9 cores busy elsewhere)
+waiting for a quiet host (13.1 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+[3/40] e-b2c job=short,ckpt=on thread rep=1 0.0s [Errno 2] No such file or directory: 'docker'
+[4/40] e-b2c job=short,ckpt=on process rep=1 0.0s [Errno 2] No such file or directory: 'docker'
+[5/40] e-b2c job=long,ckpt=on process rep=3 0.0s [Errno 2] No such file or directory: 'docker'
+waiting for a quiet host (6.9 cores busy elsewhere)
+[6/40] e-b2c job=long,ckpt=on thread rep=3 0.0s [Errno 2] No such file or directory: 'docker'
+[7/40] e-b2c job=long,ckpt=on thread rep=5 0.0s [Errno 2] No such file or directory: 'docker'
+[8/40] e-b2c job=long,ckpt=on process rep=5 0.0s [Errno 2] No such file or directory: 'docker'
+[9/40] e-b2c job=short,ckpt=on thread rep=5 0.0s [Errno 2] No such file or directory: 'docker'
+[10/40] e-b2c job=short,ckpt=on process rep=5 0.0s [Errno 2] No such file or directory: 'docker'
+[11/40] e-b2c job=short,ckpt=off thread rep=1 0.0s [Errno 2] No such file or directory: 'docker'
+[12/40] e-b2c job=short,ckpt=off process rep=1 0.0s [Errno 2] No such file or directory: 'docker'
+[13/40] e-b2c job=long,ckpt=on thread rep=2 0.0s [Errno 2] No such file or directory: 'docker'
+[14/40] e-b2c job=long,ckpt=on process rep=2 0.0s [Errno 2] No such file or directory: 'docker'
+waiting for a quiet host (1.0 cores busy elsewhere)
+[15/40] e-b2c job=short,ckpt=off process rep=2 0.0s [Errno 2] No such file or directory: 'docker'
+[16/40] e-b2c job=short,ckpt=off thread rep=2 0.0s [Errno 2] No such file or directory: 'docker'
+[17/40] e-b2c job=long,ckpt=on thread rep=1 0.0s [Errno 2] No such file or directory: 'docker'
+[18/40] e-b2c job=long,ckpt=on process rep=1 0.0s [Errno 2] No such file or directory: 'docker'
+[19/40] e-b2c job=short,ckpt=on thread rep=2 0.0s [Errno 2] No such file or directory: 'docker'
+[20/40] e-b2c job=short,ckpt=on process rep=2 0.0s [Errno 2] No such file or directory: 'docker'
+[21/40] e-b2c job=long,ckpt=off process rep=1 0.0s [Errno 2] No such file or directory: 'docker'
+[22/40] e-b2c job=long,ckpt=off thread rep=1 0.0s [Errno 2] No such file or directory: 'docker'
+[23/40] e-b2c job=long,ckpt=off thread rep=4 0.0s [Errno 2] No such file or directory: 'docker'
+[24/40] e-b2c job=long,ckpt=off process rep=4 0.0s [Errno 2] No such file or directory: 'docker'
+[25/40] e-b2c job=long,ckpt=off thread rep=5 0.0s [Errno 2] No such file or directory: 'docker'
+[26/40] e-b2c job=long,ckpt=off process rep=5 0.0s [Errno 2] No such file or directory: 'docker'
+[27/40] e-b2c job=long,ckpt=off process rep=3 0.0s [Errno 2] No such file or directory: 'docker'
+[28/40] e-b2c job=long,ckpt=off thread rep=3 0.0s [Errno 2] No such file or directory: 'docker'
+[29/40] e-b2c job=short,ckpt=on process rep=3 0.0s [Errno 2] No such file or directory: 'docker'
+[30/40] e-b2c job=short,ckpt=on thread rep=3 0.0s [Errno 2] No such file or directory: 'docker'
+[31/40] e-b2c job=short,ckpt=off thread rep=4 0.0s [Errno 2] No such file or directory: 'docker'
+[32/40] e-b2c job=short,ckpt=off process rep=4 0.0s [Errno 2] No such file or directory: 'docker'
+[33/40] e-b2c job=short,ckpt=on process rep=4 0.0s [Errno 2] No such file or directory: 'docker'
+[34/40] e-b2c job=short,ckpt=on thread rep=4 0.0s [Errno 2] No such file or directory: 'docker'
+[35/40] e-b2c job=short,ckpt=off process rep=3 0.0s [Errno 2] No such file or directory: 'docker'
+[36/40] e-b2c job=short,ckpt=off thread rep=3 0.0s [Errno 2] No such file or directory: 'docker'
+[37/40] e-b2c job=long,ckpt=on process rep=4 0.0s [Errno 2] No such file or directory: 'docker'
+[38/40] e-b2c job=long,ckpt=on thread rep=4 0.0s [Errno 2] No such file or directory: 'docker'
+[39/40] e-b2c job=short,ckpt=off process rep=5 0.0s [Errno 2] No such file or directory: 'docker'
+[40/40] e-b2c job=short,ckpt=off thread rep=5 0.0s [Errno 2] No such file or directory: 'docker'
+wrote docs/benchmarks/phase-b/summary.md
+=== e-b3 2026-12-31T00:12:31-05:00
+e-b3: 6 runs to go
+[1/6] e-b3 jobs=10000 process rep=2 0.0s [Errno 2] No such file or directory: 'docker'
+[2/6] e-b3 jobs=10000 thread rep=2 0.0s [Errno 2] No such file or directory: 'docker'
+[3/6] e-b3 jobs=10000 process rep=3 0.0s [Errno 2] No such file or directory: 'docker'
+[4/6] e-b3 jobs=10000 thread rep=3 0.0s [Errno 2] No such file or directory: 'docker'
+[5/6] e-b3 jobs=10000 process rep=1 0.0s [Errno 2] No such file or directory: 'docker'
+[6/6] e-b3 jobs=10000 thread rep=1 0.0s [Errno 2] No such file or directory: 'docker'
+wrote docs/benchmarks/phase-b/summary.md
+=== done 2026-12-31T00:12:43-05:00
+=== resume after docker restart 2026-12-31T02:32:23-05:00
+=== start 2026-12-31T02:32:26-05:00 commit 122da3c
+=== e-b6 2026-12-31T02:32:26-05:00
+e-b6: 0 runs to go
+wrote docs/benchmarks/phase-b/summary.md
+=== e-b6-chaos 2026-12-31T02:32:26-05:00
+e-b6-chaos: 0 runs to go
+wrote docs/benchmarks/phase-b/summary.md
+=== e-b4 2026-12-31T02:32:27-05:00
+e-b4: 0 runs to go
+wrote docs/benchmarks/phase-b/summary.md
+=== e-b5 2026-12-31T02:32:27-05:00
+e-b5: 0 runs to go
+wrote docs/benchmarks/phase-b/summary.md
+=== e-b1 2026-12-31T02:32:27-05:00
+e-b1: 0 runs to go
+wrote docs/benchmarks/phase-b/summary.md
+=== e-b0 2026-12-31T02:32:27-05:00
+e-b0: 0 runs to go
+wrote docs/benchmarks/phase-b/summary.md
+=== e-b2a 2026-12-31T02:32:28-05:00
+e-b2a: 0 runs to go
+wrote docs/benchmarks/phase-b/summary.md
+=== e-b2b 2026-12-31T02:32:28-05:00
+e-b2b: 12 runs to go
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (4.3 cores busy elsewhere)
+[1/12] e-b2b task=echo,workers=16 process rep=3 12.1s ok
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (5.7 cores busy elsewhere)
+[2/12] e-b2b task=echo,workers=16 thread rep=3 11.9s ok
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (5.7 cores busy elsewhere)
+waiting for a quiet host (5.9 cores busy elsewhere)
+waiting for a quiet host (5.3 cores busy elsewhere)
+waiting for a quiet host (5.0 cores busy elsewhere)
+waiting for a quiet host (5.5 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (6.3 cores busy elsewhere)
+[3/12] e-b2b task=echo,workers=1 thread rep=4 11.0s ok
+waiting for a quiet host (6.2 cores busy elsewhere)
+waiting for a quiet host (7.7 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (4.9 cores busy elsewhere)
+[4/12] e-b2b task=echo,workers=1 process rep=4 11.0s ok
+[5/12] e-b2b task=echo,workers=16 process rep=4 11.6s ok
+[6/12] e-b2b task=echo,workers=16 thread rep=4 11.6s ok
+[7/12] e-b2b task=echo,workers=1 process rep=3 11.0s ok
+[8/12] e-b2b task=echo,workers=1 thread rep=3 11.1s ok
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+[9/12] e-b2b task=payment,workers=16 process rep=4 12.0s ok
+[10/12] e-b2b task=payment,workers=16 thread rep=4 11.7s ok
+[11/12] e-b2b task=echo,workers=1 process rep=5 11.0s ok
+[12/12] e-b2b task=echo,workers=1 thread rep=5 11.0s ok
+wrote docs/benchmarks/phase-b/summary.md
+=== e-b2c 2026-12-31T02:44:30-05:00
+durability differs from the recorded runs; use another --out
+=== e-b2c FAILED at 2026-12-31T02:44:30-05:00; stopping
+=== resume after moving the outage-only e-b2c/e-b3 attempts to aborted/ 2026-12-31T02:44:47-05:00
+=== start 2026-12-31T02:44:50-05:00 commit 122da3c
+=== e-b6 2026-12-31T02:44:50-05:00
+e-b6: 0 runs to go
+wrote docs/benchmarks/phase-b/summary.md
+=== e-b6-chaos 2026-12-31T02:44:50-05:00
+e-b6-chaos: 0 runs to go
+wrote docs/benchmarks/phase-b/summary.md
+=== e-b4 2026-12-31T02:44:51-05:00
+e-b4: 0 runs to go
+wrote docs/benchmarks/phase-b/summary.md
+=== e-b5 2026-12-31T02:44:51-05:00
+e-b5: 0 runs to go
+wrote docs/benchmarks/phase-b/summary.md
+=== e-b1 2026-12-31T02:44:51-05:00
+e-b1: 0 runs to go
+wrote docs/benchmarks/phase-b/summary.md
+=== e-b0 2026-12-31T02:44:51-05:00
+e-b0: 0 runs to go
+wrote docs/benchmarks/phase-b/summary.md
+=== e-b2a 2026-12-31T02:44:52-05:00
+e-b2a: 0 runs to go
+wrote docs/benchmarks/phase-b/summary.md
+=== e-b2b 2026-12-31T02:44:52-05:00
+e-b2b: 0 runs to go
+wrote docs/benchmarks/phase-b/summary.md
+=== e-b2c 2026-12-31T02:44:52-05:00
+e-b2c: 40 runs to go
+waiting for a quiet host (2.1 cores busy elsewhere)
+[1/40] e-b2c job=long,ckpt=off process rep=2 123.8s ok
+[2/40] e-b2c job=long,ckpt=off thread rep=2 60.8s ok
+[3/40] e-b2c job=short,ckpt=on thread rep=1 38.4s ok
+waiting for a quiet host (3.2 cores busy elsewhere)
+[4/40] e-b2c job=short,ckpt=on process rep=1 38.2s ok
+[5/40] e-b2c job=long,ckpt=on process rep=3 63.5s ok
+[6/40] e-b2c job=long,ckpt=on thread rep=3 61.8s ok
+[7/40] e-b2c job=long,ckpt=on thread rep=5 61.3s ok
+waiting for a quiet host (1.4 cores busy elsewhere)
+[8/40] e-b2c job=long,ckpt=on process rep=5 62.8s ok
+[9/40] e-b2c job=short,ckpt=on thread rep=5 36.6s ok
+[10/40] e-b2c job=short,ckpt=on process rep=5 37.7s ok
+[11/40] e-b2c job=short,ckpt=off thread rep=1 32.4s ok
+[12/40] e-b2c job=short,ckpt=off process rep=1 32.8s ok
+[13/40] e-b2c job=long,ckpt=on thread rep=2 61.2s ok
+[14/40] e-b2c job=long,ckpt=on process rep=2 62.2s ok
+[15/40] e-b2c job=short,ckpt=off process rep=2 33.6s ok
+[16/40] e-b2c job=short,ckpt=off thread rep=2 31.9s ok
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+[17/40] e-b2c job=long,ckpt=on thread rep=1 60.2s ok
+waiting for a quiet host (4.1 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (4.2 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (4.2 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (4.1 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (5.0 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (4.8 cores busy elsewhere)
+waiting for a quiet host (10.4 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+waiting for a quiet host (3.1 cores busy elsewhere)
+waiting for a quiet host (3.9 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+[18/40] e-b2c job=long,ckpt=on process rep=1 62.3s ok
+[19/40] e-b2c job=short,ckpt=on thread rep=2 37.8s ok
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (2.2 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+[20/40] e-b2c job=short,ckpt=on process rep=2 37.2s ok
+[21/40] e-b2c job=long,ckpt=off process rep=1 61.6s ok
+[22/40] e-b2c job=long,ckpt=off thread rep=1 61.3s ok
+waiting for a quiet host (1.1 cores busy elsewhere)
+[23/40] e-b2c job=long,ckpt=off thread rep=4 70.9s ok
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (3.4 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (5.3 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (2.6 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (4.7 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+[24/40] e-b2c job=long,ckpt=off process rep=4 62.4s ok
+waiting for a quiet host (1.0 cores busy elsewhere)
+[25/40] e-b2c job=long,ckpt=off thread rep=5 61.7s ok
+[26/40] e-b2c job=long,ckpt=off process rep=5 62.7s ok
+waiting for a quiet host (1.5 cores busy elsewhere)
+[27/40] e-b2c job=long,ckpt=off process rep=3 62.3s ok
+[28/40] e-b2c job=long,ckpt=off thread rep=3 61.7s ok
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+[29/40] e-b2c job=short,ckpt=on process rep=3 40.8s ok
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (4.8 cores busy elsewhere)
+waiting for a quiet host (4.3 cores busy elsewhere)
+waiting for a quiet host (4.5 cores busy elsewhere)
+waiting for a quiet host (4.2 cores busy elsewhere)
+waiting for a quiet host (4.6 cores busy elsewhere)
+waiting for a quiet host (4.7 cores busy elsewhere)
+waiting for a quiet host (4.4 cores busy elsewhere)
+waiting for a quiet host (4.2 cores busy elsewhere)
+waiting for a quiet host (4.2 cores busy elsewhere)
+waiting for a quiet host (4.3 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (9.1 cores busy elsewhere)
+waiting for a quiet host (5.7 cores busy elsewhere)
+waiting for a quiet host (5.1 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (5.2 cores busy elsewhere)
+[30/40] e-b2c job=short,ckpt=on thread rep=3 38.0s ok
+waiting for a quiet host (5.4 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.0 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (8.9 cores busy elsewhere)
+waiting for a quiet host (7.4 cores busy elsewhere)
+waiting for a quiet host (7.3 cores busy elsewhere)
+waiting for a quiet host (4.1 cores busy elsewhere)
+waiting for a quiet host (10.0 cores busy elsewhere)
+waiting for a quiet host (11.8 cores busy elsewhere)
+waiting for a quiet host (5.8 cores busy elsewhere)
+waiting for a quiet host (9.2 cores busy elsewhere)
+waiting for a quiet host (6.2 cores busy elsewhere)
+waiting for a quiet host (2.4 cores busy elsewhere)
+waiting for a quiet host (5.3 cores busy elsewhere)
+waiting for a quiet host (6.2 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (7.4 cores busy elsewhere)
+waiting for a quiet host (2.3 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+[31/40] e-b2c job=short,ckpt=off thread rep=4 33.8s ok
+waiting for a quiet host (5.2 cores busy elsewhere)
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+[32/40] e-b2c job=short,ckpt=off process rep=4 32.9s ok
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (4.1 cores busy elsewhere)
+[33/40] e-b2c job=short,ckpt=on process rep=4 41.8s ok
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (3.2 cores busy elsewhere)
+waiting for a quiet host (2.9 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+waiting for a quiet host (3.3 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+[34/40] e-b2c job=short,ckpt=on thread rep=4 36.8s ok
+waiting for a quiet host (2.5 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+[35/40] e-b2c job=short,ckpt=off process rep=3 34.1s ok
+waiting for a quiet host (2.7 cores busy elsewhere)
+waiting for a quiet host (5.7 cores busy elsewhere)
+[36/40] e-b2c job=short,ckpt=off thread rep=3 32.9s ok
+waiting for a quiet host (1.7 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+[37/40] e-b2c job=long,ckpt=on process rep=4 63.4s ok
+waiting for a quiet host (4.9 cores busy elsewhere)
+waiting for a quiet host (1.5 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.0 cores busy elsewhere)
+[38/40] e-b2c job=long,ckpt=on thread rep=4 65.3s ok
+waiting for a quiet host (4.1 cores busy elsewhere)
+waiting for a quiet host (4.0 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (3.8 cores busy elsewhere)
+waiting for a quiet host (3.5 cores busy elsewhere)
+waiting for a quiet host (1.2 cores busy elsewhere)
+waiting for a quiet host (4.1 cores busy elsewhere)
+waiting for a quiet host (3.6 cores busy elsewhere)
+[39/40] e-b2c job=short,ckpt=off process rep=5 33.5s ok
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+[40/40] e-b2c job=short,ckpt=off thread rep=5 32.5s ok
+wrote docs/benchmarks/phase-b/summary.md
+=== e-b3 2026-12-31T04:04:12-05:00
+e-b3: 6 runs to go
+waiting for a quiet host (5.3 cores busy elsewhere)
+waiting for a quiet host (2.8 cores busy elsewhere)
+[1/6] e-b3 jobs=10000 process rep=2 67.4s ok
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+[2/6] e-b3 jobs=10000 thread rep=2 33.9s ok
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+[3/6] e-b3 jobs=10000 process rep=3 58.8s ok
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (1.7 cores busy elsewhere)
+[4/6] e-b3 jobs=10000 thread rep=3 33.9s ok
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (3.7 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.1 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (2.1 cores busy elsewhere)
+waiting for a quiet host (1.3 cores busy elsewhere)
+waiting for a quiet host (1.8 cores busy elsewhere)
+waiting for a quiet host (1.4 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (2.0 cores busy elsewhere)
+waiting for a quiet host (3.0 cores busy elsewhere)
+[5/6] e-b3 jobs=10000 process rep=1 60.2s ok
+waiting for a quiet host (1.6 cores busy elsewhere)
+waiting for a quiet host (1.9 cores busy elsewhere)
+[6/6] e-b3 jobs=10000 thread rep=1 32.3s ok
+wrote docs/benchmarks/phase-b/summary.md
+=== done 2026-12-31T04:16:50-05:00

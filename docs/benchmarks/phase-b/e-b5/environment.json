@@ -1,0 +1,475 @@
+{
+  "command": "scripts/bench_phase_b.py run --experiment e-b5 --bin build-release/bin --dsn=$DSN --pg-container epochflow-bench-postgres-1 --out docs/benchmarks/phase-b",
+  "git": "122da3c",
+  "os": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "cpu": "Intel(R) Core(TM) Ultra 7 255H, 16 logical CPUs",
+  "memory": "20001 MiB",
+  "python": "3.13.13",
+  "started_at": "2026-12-30T22:27:55+00:00",
+  "kernel": "6.18.58.1-microsoft-standard-WSL2",
+  "core_pattern": "|/wsl-capture-crash %t %E %p %s",
+  "database": {
+    "host": "127.0.0.1",
+    "port": "15433",
+    "dbname": "epochflow_bench"
+  },
+  "postgres": "16.15 (Debian 16.15-1.pgdg13+2)",
+  "durability": {
+    "fsync": "on",
+    "full_page_writes": "on",
+    "max_wal_size": "1GB",
+    "shared_buffers": "128MB",
+    "synchronous_commit": "on",
+    "wal_sync_method": "fdatasync"
+  },
+  "build_type": {
+    "phase-b": "Release"
+  },
+  "artifact_filesystem": "ext4",
+  "artifact_fdatasync_ms": 0.607,
+  "order_seed": 1,
+  "smoke": false,
+  "parameters": {
+    "reps": 20,
+    "memory_mb": [
+      256,
+      1024
+    ],
+    "timeout_ms": 2000,
+    "grace_ms": 1000
+  },
+  "binaries": {
+    "phase-b": {
+      "epochflow-coordinator": "e6a5b818cec99a771de087007e8c576663041873d6d6027f401cfb161d76c698",
+      "epochflow-worker": "98c5ab7c6394a694cae471b197578086672e434bbda185e6d703f999259a5929",
+      "epochflow-task": "6b217098917eedeb6c2561d1250bc641b68a1de032094979370ae6e81bffa477",
+      "epochflowctl": "66e04d00308639c41491ad0f6c75ddce0a4da1b3ca43fd3e1ffbdab9a1e8fce0",
+      "epochflow_fixture_task": "92acfed2ae0542a6850767aa04832bcb1f104db3882e521f10c96d4afddf8b8c"
+    }
+  },
+  "planned": [
+    [
+      "fixture=success-after-timeout",
+      "process",
+      7
+    ],
+    [
+      "fixture=allocate-256",
+      "process",
+      5
+    ],
+    [
+      "fixture=allocate-256",
+      "process",
+      12
+    ],
+    [
+      "fixture=allocate-256",
+      "process",
+      3
+    ],
+    [
+      "fixture=spin",
+      "process",
+      5
+    ],
+    [
+      "fixture=allocate-1024",
+      "process",
+      11
+    ],
+    [
+      "fixture=allocate-1024",
+      "process",
+      17
+    ],
+    [
+      "fixture=success-after-timeout",
+      "process",
+      10
+    ],
+    [
+      "fixture=allocate-1024",
+      "process",
+      6
+    ],
+    [
+      "fixture=allocate-256",
+      "process",
+      8
+    ],
+    [
+      "fixture=spin",
+      "process",
+      11
+    ],
+    [
+      "fixture=allocate-256",
+      "process",
+      20
+    ],
+    [
+      "fixture=success-after-timeout",
+      "process",
+      19
+    ],
+    [
+      "fixture=success-after-timeout",
+      "process",
+      18
+    ],
+    [
+      "fixture=spin",
+      "process",
+      1
+    ],
+    [
+      "fixture=success-after-timeout",
+      "process",
+      16
+    ],
+    [
+      "fixture=success-after-timeout",
+      "process",
+      9
+    ],
+    [
+      "fixture=success-after-timeout",
+      "process",
+      17
+    ],
+    [
+      "fixture=spin",
+      "process",
+      13
+    ],
+    [
+      "fixture=allocate-1024",
+      "process",
+      2
+    ],
+    [
+      "fixture=spin",
+      "process",
+      8
+    ],
+    [
+      "fixture=allocate-256",
+      "process",
+      17
+    ],
+    [
+      "fixture=allocate-1024",
+      "process",
+      19
+    ],
+    [
+      "fixture=allocate-256",
+      "process",
+      11
+    ],
+    [
+      "fixture=spin",
+      "process",
+      3
+    ],
+    [
+      "fixture=success-after-timeout",
+      "process",
+      8
+    ],
+    [
+      "fixture=allocate-256",
+      "process",
+      10
+    ],
+    [
+      "fixture=success-after-timeout",
+      "process",
+      2
+    ],
+    [
+      "fixture=allocate-1024",
+      "process",
+      4
+    ],
+    [
+      "fixture=spin",
+      "process",
+      17
+    ],
+    [
+      "fixture=allocate-256",
+      "process",
+      6
+    ],
+    [
+      "fixture=success-after-timeout",
+      "process",
+      15
+    ],
+    [
+      "fixture=success-after-timeout",
+      "process",
+      11
+    ],
+    [
+      "fixture=spin",
+      "process",
+      6
+    ],
+    [
+      "fixture=allocate-256",
+      "process",
+      19
+    ],
+    [
+      "fixture=allocate-1024",
+      "process",
+      10
+    ],
+    [
+      "fixture=spin",
+      "process",
+      19
+    ],
+    [
+      "fixture=allocate-1024",
+      "process",
+      20
+    ],
+    [
+      "fixture=allocate-1024",
+      "process",
+      3
+    ],
+    [
+      "fixture=success-after-timeout",
+      "process",
+      12
+    ],
+    [
+      "fixture=allocate-1024",
+      "process",
+      16
+    ],
+    [
+      "fixture=allocate-1024",
+      "process",
+      12
+    ],
+    [
+      "fixture=allocate-1024",
+      "process",
+      9
+    ],
+    [
+      "fixture=spin",
+      "process",
+      20
+    ],
+    [
+      "fixture=allocate-1024",
+      "process",
+      14
+    ],
+    [
+      "fixture=spin",
+      "process",
+      14
+    ],
+    [
+      "fixture=allocate-1024",
+      "process",
+      8
+    ],
+    [
+      "fixture=allocate-256",
+      "process",
+      14
+    ],
+    [
+      "fixture=spin",
+      "process",
+      4
+    ],
+    [
+      "fixture=allocate-1024",
+      "process",
+      5
+    ],
+    [
+      "fixture=success-after-timeout",
+      "process",
+      5
+    ],
+    [
+      "fixture=allocate-1024",
+      "process",
+      15
+    ],
+    [
+      "fixture=spin",
+      "process",
+      2
+    ],
+    [
+      "fixture=spin",
+      "process",
+      15
+    ],
+    [
+      "fixture=success-after-timeout",
+      "process",
+      6
+    ],
+    [
+      "fixture=allocate-256",
+      "process",
+      2
+    ],
+    [
+      "fixture=allocate-1024",
+      "process",
+      1
+    ],
+    [
+      "fixture=allocate-256",
+      "process",
+      7
+    ],
+    [
+      "fixture=allocate-1024",
+      "process",
+      18
+    ],
+    [
+      "fixture=allocate-256",
+      "process",
+      15
+    ],
+    [
+      "fixture=spin",
+      "process",
+      12
+    ],
+    [
+      "fixture=spin",
+      "process",
+      7
+    ],
+    [
+      "fixture=success-after-timeout",
+      "process",
+      20
+    ],
+    [
+      "fixture=success-after-timeout",
+      "process",
+      14
+    ],
+    [
+      "fixture=allocate-256",
+      "process",
+      1
+    ],
+    [
+      "fixture=spin",
+      "process",
+      16
+    ],
+    [
+      "fixture=spin",
+      "process",
+      10
+    ],
+    [
+      "fixture=allocate-256",
+      "process",
+      4
+    ],
+    [
+      "fixture=success-after-timeout",
+      "process",
+      3
+    ],
+    [
+      "fixture=allocate-256",
+      "process",
+      13
+    ],
+    [
+      "fixture=allocate-1024",
+      "process",
+      7
+    ],
+    [
+      "fixture=spin",
+      "process",
+      9
+    ],
+    [
+      "fixture=success-after-timeout",
+      "process",
+      1
+    ],
+    [
+      "fixture=spin",
+      "process",
+      18
+    ],
+    [
+      "fixture=success-after-timeout",
+      "process",
+      4
+    ],
+    [
+      "fixture=allocate-256",
+      "process",
+      16
+    ],
+    [
+      "fixture=allocate-1024",
+      "process",
+      13
+    ],
+    [
+      "fixture=allocate-256",
+      "process",
+      9
+    ],
+    [
+      "fixture=success-after-timeout",
+      "process",
+      13
+    ],
+    [
+      "fixture=allocate-256",
+      "process",
+      18
+    ]
+  ],
+  "revisions": [
+    {
+      "at": "2026-12-30T22:27:55+00:00",
+      "command": "scripts/bench_phase_b.py run --experiment e-b5 --bin build-release/bin --dsn=$DSN --pg-container epochflow-bench-postgres-1 --out docs/benchmarks/phase-b",
+      "git": "122da3c"
+    },
+    {
+      "at": "2026-12-31T07:32:27+00:00",
+      "command": "scripts/bench_phase_b.py run --experiment e-b5 --bin build-release/bin --dsn=$DSN --pg-container epochflow-bench-postgres-1 --out docs/benchmarks/phase-b",
+      "git": "122da3c",
+      "changed": {
+        "artifact_fdatasync_ms": 1.183
+      }
+    },
+    {
+      "at": "2026-12-31T07:44:51+00:00",
+      "command": "scripts/bench_phase_b.py run --experiment e-b5 --bin build-release/bin --dsn=$DSN --pg-container epochflow-bench-postgres-1 --out docs/benchmarks/phase-b",
+      "git": "122da3c",
+      "changed": {
+        "artifact_fdatasync_ms": 1.073
+      }
+    }
+  ]
+}

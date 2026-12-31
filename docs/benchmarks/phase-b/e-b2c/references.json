@@ -1,0 +1,4 @@
+{
+  "task=train;steps=21916;state_mib=16;seed=1": "train_digest=7564e228a2019113395fa3c316d5b0cbc2535f6e391e43b846a39b92242f88df;steps=21916",
+  "task=train;steps=365;state_mib=16;seed=1": "train_digest=6359eb0f8b92cdb8c24cb903c5bcda3576c89e6b5168b7d924400bcddeb3e222;steps=365"
+}

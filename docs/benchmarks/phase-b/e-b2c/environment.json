@@ -1,0 +1,259 @@
+{
+  "command": "scripts/bench_phase_b.py run --experiment e-b2c --bin build-release/bin --dsn=$DSN --pg-container epochflow-bench-postgres-1 --out docs/benchmarks/phase-b",
+  "git": "122da3c",
+  "os": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "cpu": "Intel(R) Core(TM) Ultra 7 255H, 16 logical CPUs",
+  "memory": "20001 MiB",
+  "python": "3.13.13",
+  "started_at": "2026-12-31T07:44:52+00:00",
+  "kernel": "6.18.58.1-microsoft-standard-WSL2",
+  "core_pattern": "|/wsl-capture-crash %t %E %p %s",
+  "database": {
+    "host": "127.0.0.1",
+    "port": "15433",
+    "dbname": "epochflow_bench"
+  },
+  "postgres": "16.15 (Debian 16.15-1.pgdg13+2)",
+  "durability": {
+    "fsync": "on",
+    "full_page_writes": "on",
+    "max_wal_size": "1GB",
+    "shared_buffers": "128MB",
+    "synchronous_commit": "on",
+    "wal_sync_method": "fdatasync"
+  },
+  "build_type": {
+    "phase-b": "Release"
+  },
+  "artifact_filesystem": "ext4",
+  "artifact_fdatasync_ms": 2.025,
+  "order_seed": 1,
+  "smoke": false,
+  "parameters": {
+    "reps": 5,
+    "state_mib": 16,
+    "job_s": {
+      "short": 1,
+      "long": 60
+    },
+    "short_jobs": 30
+  },
+  "binaries": {
+    "phase-b": {
+      "epochflow-coordinator": "e6a5b818cec99a771de087007e8c576663041873d6d6027f401cfb161d76c698",
+      "epochflow-worker": "98c5ab7c6394a694cae471b197578086672e434bbda185e6d703f999259a5929",
+      "epochflow-task": "6b217098917eedeb6c2561d1250bc641b68a1de032094979370ae6e81bffa477",
+      "epochflowctl": "66e04d00308639c41491ad0f6c75ddce0a4da1b3ca43fd3e1ffbdab9a1e8fce0",
+      "epochflow_fixture_task": "92acfed2ae0542a6850767aa04832bcb1f104db3882e521f10c96d4afddf8b8c"
+    }
+  },
+  "planned": [
+    [
+      "job=long,ckpt=off",
+      "process",
+      2
+    ],
+    [
+      "job=long,ckpt=off",
+      "thread",
+      2
+    ],
+    [
+      "job=short,ckpt=on",
+      "thread",
+      1
+    ],
+    [
+      "job=short,ckpt=on",
+      "process",
+      1
+    ],
+    [
+      "job=long,ckpt=on",
+      "process",
+      3
+    ],
+    [
+      "job=long,ckpt=on",
+      "thread",
+      3
+    ],
+    [
+      "job=long,ckpt=on",
+      "thread",
+      5
+    ],
+    [
+      "job=long,ckpt=on",
+      "process",
+      5
+    ],
+    [
+      "job=short,ckpt=on",
+      "thread",
+      5
+    ],
+    [
+      "job=short,ckpt=on",
+      "process",
+      5
+    ],
+    [
+      "job=short,ckpt=off",
+      "thread",
+      1
+    ],
+    [
+      "job=short,ckpt=off",
+      "process",
+      1
+    ],
+    [
+      "job=long,ckpt=on",
+      "thread",
+      2
+    ],
+    [
+      "job=long,ckpt=on",
+      "process",
+      2
+    ],
+    [
+      "job=short,ckpt=off",
+      "process",
+      2
+    ],
+    [
+      "job=short,ckpt=off",
+      "thread",
+      2
+    ],
+    [
+      "job=long,ckpt=on",
+      "thread",
+      1
+    ],
+    [
+      "job=long,ckpt=on",
+      "process",
+      1
+    ],
+    [
+      "job=short,ckpt=on",
+      "thread",
+      2
+    ],
+    [
+      "job=short,ckpt=on",
+      "process",
+      2
+    ],
+    [
+      "job=long,ckpt=off",
+      "process",
+      1
+    ],
+    [
+      "job=long,ckpt=off",
+      "thread",
+      1
+    ],
+    [
+      "job=long,ckpt=off",
+      "thread",
+      4
+    ],
+    [
+      "job=long,ckpt=off",
+      "process",
+      4
+    ],
+    [
+      "job=long,ckpt=off",
+      "thread",
+      5
+    ],
+    [
+      "job=long,ckpt=off",
+      "process",
+      5
+    ],
+    [
+      "job=long,ckpt=off",
+      "process",
+      3
+    ],
+    [
+      "job=long,ckpt=off",
+      "thread",
+      3
+    ],
+    [
+      "job=short,ckpt=on",
+      "process",
+      3
+    ],
+    [
+      "job=short,ckpt=on",
+      "thread",
+      3
+    ],
+    [
+      "job=short,ckpt=off",
+      "thread",
+      4
+    ],
+    [
+      "job=short,ckpt=off",
+      "process",
+      4
+    ],
+    [
+      "job=short,ckpt=on",
+      "process",
+      4
+    ],
+    [
+      "job=short,ckpt=on",
+      "thread",
+      4
+    ],
+    [
+      "job=short,ckpt=off",
+      "process",
+      3
+    ],
+    [
+      "job=short,ckpt=off",
+      "thread",
+      3
+    ],
+    [
+      "job=long,ckpt=on",
+      "process",
+      4
+    ],
+    [
+      "job=long,ckpt=on",
+      "thread",
+      4
+    ],
+    [
+      "job=short,ckpt=off",
+      "process",
+      5
+    ],
+    [
+      "job=short,ckpt=off",
+      "thread",
+      5
+    ]
+  ],
+  "revisions": [
+    {
+      "at": "2026-12-31T07:44:52+00:00",
+      "command": "scripts/bench_phase_b.py run --experiment e-b2c --bin build-release/bin --dsn=$DSN --pg-container epochflow-bench-postgres-1 --out docs/benchmarks/phase-b",
+      "git": "122da3c"
+    }
+  ]
+}
